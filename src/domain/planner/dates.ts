@@ -1,5 +1,5 @@
 const DAY_MS = 86_400_000;
-const DATE_RE = /^\\d{4}-\\d{2}-\\d{2}$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function parseLocalDate(value: string): Date {
   if (!DATE_RE.test(value)) throw new Error(`Invalid date "${value}"; expected YYYY-MM-DD`);
