@@ -7,6 +7,7 @@ import { bavaria2027 } from "@/domain/planner/calendars/bavaria-2027";
 import { generateOpportunities } from "@/domain/planner/opportunities";
 import { optimizeAnnualPlan } from "@/domain/planner/optimizer";
 import type { OptimizationMode } from "@/domain/planner/types";
+import { recommendDestinations, type TravelProfileSignals } from "@/domain/planner/recommendations";
 
 const fmt = (date: string) => new Date(date + "T12:00:00Z").toLocaleDateString("en-GB", { day:"numeric", month:"short" });
 const modeLabels: Record<OptimizationMode,string> = {
@@ -25,9 +26,10 @@ export default function AnnualPlannerPage() {
   const [homeRegionCode,setHomeRegionCode] = useState("DE-BY");
   const [homeCountry,setHomeCountry] = useState("DE");
   const [familyLoaded,setFamilyLoaded] = useState(false);
+  const [travelProfile,setTravelProfile] = useState<TravelProfileSignals|null>(null);
   const [schoolCalendars,setSchoolCalendars] = useState<{childId:string;childName:string;closedDates:string[];sourceName:string;sourceUrl?:string;verifiedAt?:string}[]>([]);
   const [schoolEvents,setSchoolEvents] = useState<typeof bavaria2027.events>([]);
-  useEffect(()=>{fetch("/api/family/calendar-settings?year=2027").then(async r=>{if(!r.ok)return null;return r.json();}).then(data=>{if(!data)return;if(Array.isArray(data.adults)&&data.adults.length)setAdults(data.adults);if(data.household){setBudget(Number(data.household.annual_budget_eur)||7000);setHomeCountry(data.household.home_country??"DE");setHomeRegionCode(data.household.home_region_code??"");}if(Array.isArray(data.schoolCalendars))setSchoolCalendars(data.schoolCalendars);if(Array.isArray(data.schoolEvents))setSchoolEvents(data.schoolEvents);setFamilyLoaded(true);}).catch(()=>{});},[]);
+  useEffect(()=>{fetch("/api/family/calendar-settings?year=2027").then(async r=>{if(!r.ok)return null;return r.json();}).then(data=>{if(!data)return;if(Array.isArray(data.adults)&&data.adults.length)setAdults(data.adults);if(data.household){setBudget(Number(data.household.annual_budget_eur)||7000);setHomeCountry(data.household.home_country??"DE");setHomeRegionCode(data.household.home_region_code??"");}if(Array.isArray(data.schoolCalendars))setSchoolCalendars(data.schoolCalendars);if(Array.isArray(data.schoolEvents))setSchoolEvents(data.schoolEvents);if(data.travelProfile)setTravelProfile(data.travelProfile);setFamilyLoaded(true);}).catch(()=>{});},[]);
   const calendar = useMemo(()=>({...bavaria2027,countryCode:homeCountry,regionCode:homeRegionCode,events:[...(homeCountry==="DE"&&homeRegionCode==="DE-BY"?bavaria2027.events:[]),...schoolEvents],schoolCalendars,adults}),[adults,homeCountry,homeRegionCode,schoolCalendars,schoolEvents]);
   const opportunities = useMemo(()=>generateOpportunities(calendar,{maxDays:10,maxExtensionDays:3,minimumDays:3}),[calendar]);
   const selected = opportunities.filter(o=>selectedIds.includes(o.id));
@@ -113,7 +115,7 @@ export default function AnnualPlannerPage() {
               const leaveTotal=Object.values(item.leaveByAdult).reduce((a,b)=>a+b,0);
               return <article key={item.id} className={`rounded-2xl border p-4 ${active?"border-ocean/35 bg-[#F0F6F4]":"border-ink/10 bg-white"}`}>
                 <div className="flex items-start justify-between gap-3"><div><div className="text-xs font-semibold text-ink/45">{fmt(item.startDate)} – {fmt(item.endDate)}</div><h3 className="mt-1 font-semibold">{item.title}</h3><div className="mt-2 flex flex-wrap gap-2 text-[11px] text-ink/55"><span>{item.calendarDays} calendar days</span><span>·</span><span>{leaveTotal} leave days total</span><span>·</span><span>~€{item.estimatedCostEur.toLocaleString("en-GB")}</span></div></div><button onClick={()=>toggle(item.id)} aria-label={active?"Remove opportunity":"Add opportunity"} className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${active?"bg-ocean text-white":"bg-sand text-ink"}`}>{active?<Check size={17}/>:<span className="text-lg">+</span>}</button></div>
-                <div className="mt-3 flex flex-wrap gap-2">{adults.map(a=><span key={a.id} className="rounded-full bg-white px-2.5 py-1 text-[10px] text-ink/60">{a.name}: {item.leaveByAdult[a.id]??0} leave days</span>)}</div>
+                <div className="mt-3 flex flex-wrap gap-2">{adults.map(a=><span key={a.id} className="rounded-full bg-white px-2.5 py-1 text-[10px] text-ink/60">{a.name}: {item.leaveByAdult[a.id]??0} leave days</span>)}</div>\n                {(()=>{const suggestions=recommendDestinations(item,travelProfile,2);return suggestions.length>0?<div className="mt-4 border-t border-ink/5 pt-3"><div className="mb-2 flex items-center gap-1.5 text-[10px] font-bold tracking-[.12em] text-ocean"><Compass size={12}/> DESTINATION IDEAS · PROFILE MATCH</div><div className="grid gap-2 sm:grid-cols-2">{suggestions.map(place=><div key={place.name} className="rounded-xl bg-white/80 p-3"><div className="text-xs font-semibold">{place.name} <span className="font-normal text-ink/45">· {place.country}</span></div><p className="mt-1 text-[11px] leading-4 text-ink/55">{place.summary}</p><p className="mt-1 text-[10px] text-ocean">{place.reasons.slice(0,2).join(" · ")}</p></div>)}</div></div>:null})()}
               </article>;
             })}</div>
           </div>
