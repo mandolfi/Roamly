@@ -36,7 +36,11 @@ export default function TripPlannerPage() {
   const [trip,setTrip] = useState<TripPlan>(initialTrip);
   const [saved,setSaved] = useState(false);
   const [newStop,setNewStop] = useState("");
-  const [newCountry,setNewCountry] = useState("SE");\n  const [placeQueries,setPlaceQueries] = useState<Record<string,string>>({});\n  const [placeResults,setPlaceResults] = useState<Record<string,{label:string;latitude:number;longitude:number}[]>>({});\n  const [placeMessages,setPlaceMessages] = useState<Record<string,string>>({});\n  const [searchingPlace,setSearchingPlace] = useState<string | null>(null);
+  const [newCountry,setNewCountry] = useState("SE");
+  const [placeQueries,setPlaceQueries] = useState<Record<string,string>>({});
+  const [placeResults,setPlaceResults] = useState<Record<string,{label:string;latitude:number;longitude:number}[]>>({});
+  const [placeMessages,setPlaceMessages] = useState<Record<string,string>>({});
+  const [searchingPlace,setSearchingPlace] = useState<string | null>(null);
   const [newActivity,setNewActivity] = useState("");
   const [activityStop,setActivityStop] = useState("s1");
   const [activityDate,setActivityDate] = useState("2027-08-15");
@@ -55,7 +59,26 @@ export default function TripPlannerPage() {
   const accommodationCost = trip.accommodations.reduce((sum,item)=>sum+item.estimatedTotalEur,0);
   const activityCost = trip.activities.reduce((sum,item)=>sum+item.estimatedCostEur,0);
   const totalCost = transportCost+accommodationCost+activityCost;
-  function updateStop(id:string,patch:Partial<TripStop>){setTrip(t=>({...t,stops:t.stops.map(s=>s.id===id?{...s,...patch}:s)}));setSaved(false);}\n  async function searchPlace(stop:TripStop){\n    const query=(placeQueries[stop.id]??stop.name).trim();\n    if(!query)return;\n    setSearchingPlace(stop.id);setPlaceMessages(m=>({...m,[stop.id]:"Searching places…"}));\n    try{\n      const response=await fetch(`/api/geocode?q=${encodeURIComponent(query)}&country=${encodeURIComponent(stop.countryCode)}`);\n      const data=await response.json() as {results?:{label:string;latitude:number;longitude:number}[];error?:string};\n      if(!response.ok)throw new Error(data.error??"Place search failed.");\n      setPlaceResults(r=>({...r,[stop.id]:data.results??[]}));\n      setPlaceMessages(m=>({...m,[stop.id]:(data.results?.length??0)?"Choose the correct match.":"No places found. Try adding a region or country."}));\n    }catch(error){setPlaceMessages(m=>({...m,[stop.id]:error instanceof Error?error.message:"Place search failed."}));}\n    finally{setSearchingPlace(null);}\n  }\n  function selectPlace(stopId:string,result:{label:string;latitude:number;longitude:number}){\n    updateStop(stopId,{latitude:result.latitude,longitude:result.longitude});\n    setPlaceQueries(q=>({...q,[stopId]:result.label}));\n    setPlaceResults(r=>({...r,[stopId]:[]}));\n    setPlaceMessages(m=>({...m,[stopId]:"Coordinates added to this stop."}));\n  }
+  function updateStop(id:string,patch:Partial<TripStop>){setTrip(t=>({...t,stops:t.stops.map(s=>s.id===id?{...s,...patch}:s)}));setSaved(false);}
+  async function searchPlace(stop:TripStop){
+    const query=(placeQueries[stop.id]??stop.name).trim();
+    if(!query)return;
+    setSearchingPlace(stop.id);setPlaceMessages(m=>({...m,[stop.id]:"Searching places…"}));
+    try{
+      const response=await fetch(`/api/geocode?q=${encodeURIComponent(query)}&country=${encodeURIComponent(stop.countryCode)}`);
+      const data=await response.json() as {results?:{label:string;latitude:number;longitude:number}[];error?:string};
+      if(!response.ok)throw new Error(data.error??"Place search failed.");
+      setPlaceResults(r=>({...r,[stop.id]:data.results??[]}));
+      setPlaceMessages(m=>({...m,[stop.id]:(data.results?.length??0)?"Choose the correct match.":"No places found. Try adding a region or country."}));
+    }catch(error){setPlaceMessages(m=>({...m,[stop.id]:error instanceof Error?error.message:"Place search failed."}));}
+    finally{setSearchingPlace(null);}
+  }
+  function selectPlace(stopId:string,result:{label:string;latitude:number;longitude:number}){
+    updateStop(stopId,{latitude:result.latitude,longitude:result.longitude});
+    setPlaceQueries(q=>({...q,[stopId]:result.label}));
+    setPlaceResults(r=>({...r,[stopId]:[]}));
+    setPlaceMessages(m=>({...m,[stopId]:"Coordinates added to this stop."}));
+  }
   function addStop(){if(!newStop.trim())return;const id="s"+(Date.now());setTrip(t=>({...t,stops:[...t.stops,{id,name:newStop.trim(),countryCode:newCountry,arrivalDate:t.endDate,departureDate:t.endDate}]}));setNewStop("");setSaved(false);}
   function removeStop(id:string){setTrip(t=>({...t,stops:t.stops.filter(s=>s.id!==id),transportLegs:t.transportLegs.filter(l=>l.fromStopId!==id&&l.toStopId!==id),accommodations:t.accommodations.filter(a=>a.stopId!==id),activities:t.activities.filter(a=>a.stopId!==id)}));setSaved(false);}
   function moveStop(id:string,direction:-1|1){setTrip(t=>{const old=t.stops;const from=old.findIndex(s=>s.id===id);const to=from+direction;if(from<0||to<0||to>=old.length)return t;const reordered=[...old];[reordered[from],reordered[to]]=[reordered[to],reordered[from]];const existing=new Map(t.transportLegs.map(l=>[l.fromStopId+"→"+l.toStopId,l]));const legs=reordered.slice(0,-1).map((stop,i)=>{const next=reordered[i+1];return existing.get(stop.id+"→"+next.id)??{id:"l"+stop.id+next.id,fromStopId:stop.id,toStopId:next.id,mode:"car" as const,distanceKm:0,estimatedCostEur:0,travellers:t.travellers.length,vehicleOccupancy:t.travellers.length,fuelType:"petrol" as const};});return {...t,stops:reordered,transportLegs:legs};});setSaved(false);}
