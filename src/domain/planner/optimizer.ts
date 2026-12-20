@@ -9,7 +9,7 @@ function scoreOpportunity(item: Opportunity, mode: OptimizationMode, costWeight:
   const efficiency = item.calendarDays / Math.max(1, leave);
   const costPerDay = item.estimatedCostEur / Math.max(1, item.calendarDays);
   if (mode === "maximum-time-off") return item.calendarDays * 100 + efficiency * 12 - costPerDay * 0.015 * costWeight;
-  if (mode === "budget-conscious") return -(item.estimatedCostEur * costWeight) + item.calendarDays * 180 + efficiency * 30;
+  if (mode === "budget-conscious") return item.calendarDays * 100 + efficiency * 30 - costPerDay * 0.15 * costWeight;
   return item.calendarDays * 100 + efficiency * 35 - item.estimatedCostEur * 0.035 * costWeight;
 }
 
@@ -28,7 +28,7 @@ export function optimizeAnnualPlan(
     scoreOpportunity(b, constraints.mode, costWeight) - scoreOpportunity(a, constraints.mode, costWeight));
   let best: Opportunity[] = [];
   let bestScore = 0;
-  let bestCost = 0;
+  let bestCost = 0;\n  let visitedNodes = 0;\n  const nodeLimit = 250_000;
   const usedLeave: Record<string, number> = Object.fromEntries(calendar.adults.map(a => [a.id, 0]));
   const selected: Opportunity[] = [];
 
