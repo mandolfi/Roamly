@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, CalendarDays, Check, Compass, Save, Sparkles, Users } from "lucide-react";
 import Link from "next/link";
 import { bavaria2027 } from "@/domain/planner/calendars/bavaria-2027";
@@ -22,7 +22,11 @@ export default function AnnualPlannerPage() {
   const [selectedIds,setSelectedIds] = useState<string[]>([]);
   const [hasGenerated,setHasGenerated] = useState(false);
   const [saved,setSaved] = useState(false);
-  const calendar = useMemo(()=>({...bavaria2027,adults}),[adults]);
+  const [homeRegionCode,setHomeRegionCode] = useState("DE-BY");
+  const [homeCountry,setHomeCountry] = useState("DE");
+  const [familyLoaded,setFamilyLoaded] = useState(false);
+  useEffect(()=>{fetch("/api/family/calendar-settings?year=2027").then(async r=>{if(!r.ok)return null;return r.json();}).then(data=>{if(!data)return;if(Array.isArray(data.adults)&&data.adults.length)setAdults(data.adults);if(data.household){setBudget(Number(data.household.annual_budget_eur)||7000);setHomeCountry(data.household.home_country??"DE");setHomeRegionCode(data.household.home_region_code??"");}setFamilyLoaded(true);}).catch(()=>{});},[]);
+  const calendar = useMemo(()=>({...bavaria2027,countryCode:homeCountry,regionCode:homeRegionCode,events:homeCountry==="DE"&&homeRegionCode==="DE-BY"?bavaria2027.events:[],adults}),[adults,homeCountry,homeRegionCode]);
   const opportunities = useMemo(()=>generateOpportunities(calendar,{maxDays:10,maxExtensionDays:3,minimumDays:3}),[calendar]);
   const selected = opportunities.filter(o=>selectedIds.includes(o.id));
   const plan = optimizeAnnualPlan(calendar,selected,{mode,annualBudgetEur:budget});
@@ -73,8 +77,8 @@ export default function AnnualPlannerPage() {
       <div className="mb-8 rounded-[2rem] bg-ink p-7 text-white md:p-10">
         <div className="flex items-center gap-2 text-xs font-bold tracking-[.18em] text-[#A9D3D0]"><Sparkles size={14}/> ANNUAL PLANNER · 2027</div>
         <h1 className="mt-4 max-w-3xl text-4xl font-semibold tracking-tight md:text-5xl">Make your days off go further.</h1>
-        <p className="mt-4 max-w-2xl text-sm leading-6 text-white/65">A deterministic planner that finds date windows and selects a compatible set within each adult’s leave allowance and your household budget.</p>
-        <div className="mt-7 flex flex-wrap gap-3 text-xs text-white/65"><span className="rounded-full bg-white/10 px-3 py-2"><CalendarDays className="mr-1 inline" size={14}/> Bavaria · Germany</span><span className="rounded-full bg-white/10 px-3 py-2"><Users className="mr-1 inline" size={14}/> Per-adult leave limits</span><span className="rounded-full bg-white/10 px-3 py-2">No bookings, no commitments</span></div>
+        <p className="mt-4 max-w-2xl text-sm leading-6 text-white/65">A deterministic planner that finds date windows and selects a compatible set within each adult’s leave allowance and your household budget. School calendars and verified regional holidays are being connected separately; unsupported regions are not silently treated as Bavaria.</p>
+        <div className="mt-7 flex flex-wrap gap-3 text-xs text-white/65"><span className="rounded-full bg-white/10 px-3 py-2"><CalendarDays className="mr-1 inline" size={14}/> {homeRegionCode || homeCountry} · {homeCountry}</span><span className="rounded-full bg-white/10 px-3 py-2"><Users className="mr-1 inline" size={14}/> Per-adult leave limits</span><span className="rounded-full bg-white/10 px-3 py-2">No bookings, no commitments</span>{familyLoaded?<span className="rounded-full bg-white/10 px-3 py-2">Family profile connected</span>:null}</div>
       </div>
 
       <section className="grid gap-5 lg:grid-cols-[.8fr_1.2fr]">
