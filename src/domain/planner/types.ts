@@ -66,5 +66,5 @@ export interface OptimizedPlan {
   unusedBudgetEur: number;
   score: number;
   mode: OptimizationMode;
-  rejected: Array<{ opportunityId: string; reason: string }>;
+  rejected: Array<{ opportunityId: string; reason: string }> ;\n  searchComplete: boolean;
 }
