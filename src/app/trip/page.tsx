@@ -66,7 +66,7 @@ export default function TripPlannerPage() {
   function updateLeg(id:string,patch:Partial<TransportLeg>){setTrip(t=>({...t,transportLegs:t.transportLegs.map(l=>l.id===id?{...l,...patch}:l)}));setSaved(false);}
   function addAccommodation(stopId:string){const stop=trip.stops.find(s=>s.id===stopId);if(!stop)return;const item:Accommodation={id:"h"+Date.now(),stopId,name:"New accommodation",checkIn:stop.arrivalDate,checkOut:stop.departureDate,estimatedTotalEur:0,bookingStatus:"idea"};setTrip(t=>({...t,accommodations:[...t.accommodations,item]}));setSaved(false);}
   async function save(){
-    const draft={...trip,budgetEur:budget};
+    const draft={...trip,budgetEur:budget,days:dailyItinerary};
     if(cloudEnabled && selectedHousehold){
       setCloudMessage("Saving shared trip…");
       const result=await saveHouseholdTrip(selectedHousehold,draft);
