@@ -117,7 +117,7 @@ export default function AnnualPlannerPage() {
           </div>
         </div>
       </section>
-      <p className="mt-7 text-xs leading-5 text-ink/45">Data coverage note: this is a Bavaria 2027 public-holiday baseline, not yet a complete official calendar feed. School holidays, company closures, local exceptions, part-time schedules and verified source links are not yet integrated. Cost estimates are illustrative, rounded planning estimates—not live prices. The optimizer enforces date overlap, per-adult leave and annual budget constraints for the candidates shown.</p>
+      <p className="mt-7 text-xs leading-5 text-ink/45">{visiblePlan.searchComplete ? "Optimizer search completed for this candidate set. " : "Optimizer reached its deterministic search limit; this is the best plan found so far, not a proven global optimum. " }Data coverage note: this is a Bavaria 2027 public-holiday baseline, not yet a complete official calendar feed. School holidays, company closures, local exceptions, part-time schedules and verified source links are not yet integrated. Cost estimates are illustrative, rounded planning estimates—not live prices. The optimizer enforces date overlap, per-adult leave and annual budget constraints for the candidates shown.</p>
     </div>
   </main>;
 }
