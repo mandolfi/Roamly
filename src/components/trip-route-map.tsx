@@ -10,11 +10,13 @@ type LeafletMap = {
   remove(): void;
 };
 type LeafletLayer = { addTo(map: LeafletMap): LeafletLayer; bindTooltip(content: HTMLElement): LeafletLayer };
+type RoadRoute = { coordinates: [number, number][]; distanceKm: number; durationMinutes: number };
+type OsrmResponse = { code?: string; routes?: { distance: number; duration: number; geometry: { coordinates: [number, number][] } }[] };
 type LeafletApi = {
   map(element: HTMLElement, options?: Record<string, unknown>): LeafletMap;
   tileLayer(url: string, options: Record<string, unknown>): LeafletLayer;
   marker(position: LatLng, options?: Record<string, unknown>): LeafletLayer;
-  polyline(points: LatLng[], options?: Record<string, unknown>): LeafletLayer;
+  polyline(points: LatLng[] | LatLng[][], options?: Record<string, unknown>): LeafletLayer;
   divIcon(options: Record<string, unknown>): unknown;
   latLngBounds(points: LatLng[]): unknown;
 };
@@ -55,6 +57,8 @@ export function TripRouteMap({ stops }: { stops: TripStop[] }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletMap | null>(null);
   const [error, setError] = useState("");
+  const [roadRoute, setRoadRoute] = useState<RoadRoute | null>(null);
+  const [routeStatus, setRouteStatus] = useState<"idle" | "loading" | "ready" | "unavailable">("idle");
   const mappedStops = stops.filter((stop) =>
     Number.isFinite(stop.latitude) && Number.isFinite(stop.longitude)
     && stop.latitude! >= -90 && stop.latitude! <= 90
@@ -82,7 +86,7 @@ export function TripRouteMap({ stops }: { stops: TripStop[] }) {
       }
       if (points.length === 1) map.setView(points[0], 9);
       else map.fitBounds(L.latLngBounds(points), { padding: [36, 36], maxZoom: 8 });
-      if (points.length > 1) L.polyline(points, { color: "#E97955", weight: 4, opacity: 0.9 }).addTo(map);
+      if (points.length > 1) L.polyline(points, { color: "#E97955", weight: 3, opacity: 0.45, dashArray: "7 8" }).addTo(map);
       mappedStops.forEach((stop, index) => {
         const icon = L.divIcon({
           className: "",
@@ -103,11 +107,11 @@ export function TripRouteMap({ stops }: { stops: TripStop[] }) {
       activeMap?.remove();
       if (mapRef.current === activeMap) mapRef.current = null;
     };
-  }, [mappedStops.map(s => s.id + ":" + s.latitude + ":" + s.longitude + ":" + s.name).join("|")]);
+  }, [mappedStops.map(s => s.id + ":" + s.latitude + ":" + s.longitude + ":" + s.name).join("|")]);\n\n  useEffect(() => {\n    if (!roadRoute || !mapRef.current || !window.L) return;\n    const line = window.L.polyline(roadRoute.coordinates.map(([longitude, latitude]) => [latitude, longitude]), { color: "#E97955", weight: 5, opacity: 0.95 });\n    line.addTo(mapRef.current);\n    return () => { /* The map is rebuilt when stop coordinates change. */ };\n  }, [roadRoute]);\n\n  const formatDuration = (minutes: number) => {\n    const hours = Math.floor(minutes / 60);\n    const remaining = Math.round(minutes % 60);\n    return hours ? `${hours} h ${remaining} min` : `${remaining} min`;\n  };
 
   return <div className="relative overflow-hidden rounded-2xl bg-[#E8EFEA]">
     <div ref={containerRef} className="h-[340px] w-full md:h-[430px]" role="region" aria-label="Interactive trip route map" />
-    {error ? <div className="absolute inset-x-3 bottom-3 rounded-xl bg-white/95 p-3 text-xs text-ink shadow">{error} Check your internet connection and reload the page.</div> : null}
+    {error ? <div className="absolute inset-x-3 bottom-3 rounded-xl bg-white/95 p-3 text-xs text-ink shadow">{error} Check your internet connection and reload the page.</div> : null}\n    {mappedStops.length > 1 ? <div className="absolute right-3 top-3 max-w-[230px] rounded-xl bg-white/95 px-3 py-2 text-[10px] text-ink shadow">{routeStatus === "loading" ? "Calculating indicative driving route…" : routeStatus === "ready" && roadRoute ? <><strong>{Math.round(roadRoute.distanceKm)} km</strong> driving · <strong>{formatDuration(roadRoute.durationMinutes)}</strong><div className="mt-1 text-[9px] text-ink/50">Indicative OSRM estimate, not live traffic.</div></> : routeStatus === "unavailable" ? "Driving route unavailable; showing straight-line stop connections." : "Driving route not available."}</div> : null}
     {!mappedStops.length ? <div className="absolute left-3 top-3 rounded-xl bg-white/95 px-3 py-2 text-[10px] text-ink/60">Add latitude and longitude to a stop to show it on the map.</div> : null}
     {mappedStops.length < stops.length ? <div className="absolute bottom-3 left-3 rounded-xl bg-white/95 px-3 py-2 text-[10px] text-ink/60">{stops.length - mappedStops.length} stop(s) without coordinates are not shown.</div> : null}
   </div>;
