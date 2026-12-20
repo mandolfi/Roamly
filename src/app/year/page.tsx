@@ -28,7 +28,7 @@ export default function AnnualPlannerPage() {
   const [schoolCalendars,setSchoolCalendars] = useState<{childId:string;childName:string;closedDates:string[];sourceName:string;sourceUrl?:string;verifiedAt?:string}[]>([]);
   const [schoolEvents,setSchoolEvents] = useState<typeof bavaria2027.events>([]);
   useEffect(()=>{fetch("/api/family/calendar-settings?year=2027").then(async r=>{if(!r.ok)return null;return r.json();}).then(data=>{if(!data)return;if(Array.isArray(data.adults)&&data.adults.length)setAdults(data.adults);if(data.household){setBudget(Number(data.household.annual_budget_eur)||7000);setHomeCountry(data.household.home_country??"DE");setHomeRegionCode(data.household.home_region_code??"");}if(Array.isArray(data.schoolCalendars))setSchoolCalendars(data.schoolCalendars);if(Array.isArray(data.schoolEvents))setSchoolEvents(data.schoolEvents);setFamilyLoaded(true);}).catch(()=>{});},[]);
-  const calendar = useMemo(()=>({...bavaria2027,countryCode:homeCountry,regionCode:homeRegionCode,events:homeCountry==="DE"&&homeRegionCode==="DE-BY"?[...bavaria2027.events,...schoolEvents]:[],schoolCalendars,adults}),[adults,homeCountry,homeRegionCode,schoolCalendars,schoolEvents]);
+  const calendar = useMemo(()=>({...bavaria2027,countryCode:homeCountry,regionCode:homeRegionCode,events:[...(homeCountry==="DE"&&homeRegionCode==="DE-BY"?bavaria2027.events:[]),...schoolEvents],schoolCalendars,adults}),[adults,homeCountry,homeRegionCode,schoolCalendars,schoolEvents]);
   const opportunities = useMemo(()=>generateOpportunities(calendar,{maxDays:10,maxExtensionDays:3,minimumDays:3}),[calendar]);
   const selected = opportunities.filter(o=>selectedIds.includes(o.id));
   const plan = optimizeAnnualPlan(calendar,selected,{mode,annualBudgetEur:budget});
