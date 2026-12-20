@@ -22,3 +22,19 @@ describe("official Bavarian school calendar",()=>{
     expect(opportunities.every(x=>x.includedChildIds.includes("child"))).toBe(true);
   });
 });
+
+import { germanSchoolEvents2027,germanSchoolEventsForRegion2027 } from "./calendars/germany-school-2027";
+
+describe("official German school calendars 2027",()=>{
+  it("covers all 16 Länder with KMK-sourced, jurisdiction-specific events",()=>{
+    const regions=new Set(germanSchoolEvents2027.map(event=>event.jurisdiction));
+    expect(regions.size).toBe(16);
+    expect(germanSchoolEventsForRegion2027("DE-BY").some(event=>event.startDate==="2027-08-02"&&event.endDate==="2027-09-13")).toBe(true);
+    expect(germanSchoolEventsForRegion2027("DE-HH").some(event=>event.startDate==="2027-03-01"&&event.endDate==="2027-03-12")).toBe(true);
+    expect(germanSchoolEventsForRegion2027("DE-BE").some(event=>event.startDate==="2027-07-01"&&event.endDate==="2027-08-14")).toBe(true);
+    expect(germanSchoolEventsForRegion2027("DE-NW").some(event=>event.startDate==="2027-07-19"&&event.endDate==="2027-08-31")).toBe(true);
+  });
+  it("retains provenance on every imported event",()=>{
+    expect(germanSchoolEvents2027.every(event=>event.sourceName==="Kultusministerkonferenz (KMK)"&&event.sourceUrl?.includes("kmk.org")&&event.verifiedAt==="2026-12-20")).toBe(true);
+  });
+});
