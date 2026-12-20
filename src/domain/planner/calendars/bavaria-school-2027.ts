@@ -12,3 +12,15 @@ export const bavariaSchoolEvents2027:CalendarEvent[]=[
   {id:"de-by-school-2027-pentecost",name:"Whitsun holidays",startDate:"2027-05-18",endDate:"2027-05-28",kind:"school-holiday",jurisdiction:"DE-BY",sourceName,sourceUrl,verifiedAt},
   {id:"de-by-school-2027-summer",name:"Summer holidays",startDate:"2027-08-02",endDate:"2027-09-13",kind:"school-holiday",jurisdiction:"DE-BY",sourceName,sourceUrl,verifiedAt},
 ];
+
+export function datesInSchoolEvents(events:CalendarEvent[],year:number):string[]{
+  const dates=new Set<string>();
+  for(const event of events){
+    const start=new Date(event.startDate+"T12:00:00Z");
+    const end=new Date(event.endDate+"T12:00:00Z");
+    for(let d=new Date(start);d<=end;d.setUTCDate(d.getUTCDate()+1)){
+      if(d.getUTCFullYear()===year)dates.add(d.toISOString().slice(0,10));
+    }
+  }
+  return [...dates].sort();
+}
