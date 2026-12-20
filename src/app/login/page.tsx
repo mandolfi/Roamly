@@ -16,9 +16,11 @@ export default function LoginPage() {
     setError("");
     try {
       const supabase = createClient();
+      const next = new URLSearchParams(window.location.search).get("next") ?? "/account";
+      const safeNext = next.startsWith("/") && !next.startsWith("//") ? next : "/account";
       const { error: authError } = await supabase.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: window.location.origin + "/auth/callback?next=/account" },
+        options: { redirectTo: window.location.origin + "/auth/callback?next=" + encodeURIComponent(safeNext) },
       });
       if (authError) throw authError;
     } catch (e) {
