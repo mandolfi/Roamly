@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { Compass, LogOut, Users } from "lucide-react";
+import InviteLinkNotice from "./invite-link-notice";
 import { createClient } from "@/lib/supabase/server";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
-import { createHousehold, signOut } from "./actions";
+import { createHousehold, createInvitation, signOut } from "./actions";
 
 export default async function AccountPage() {
   if (!hasSupabaseEnv()) return <main className="min-h-screen bg-sand p-8 text-ink"><div className="mx-auto max-w-xl rounded-3xl bg-white p-8"><h1 className="text-2xl font-semibold">Account setup pending</h1><p className="mt-3 text-sm text-ink/60">Configure Supabase environment variables and Google OAuth before using accounts.</p><Link className="mt-5 inline-block font-semibold text-ocean" href="/login">Back to sign in</Link></div></main>;
@@ -21,7 +22,14 @@ export default async function AccountPage() {
           <label className="text-xs font-semibold text-ink/55">Country code<input name="country" maxLength={2} placeholder="DE" className="mt-1 w-full rounded-xl bg-white px-3 py-3 text-sm uppercase text-ink outline-none"/></label>
           <div className="flex items-end"><button className="w-full rounded-full bg-coral px-4 py-3 text-sm font-bold text-white">Create household</button></div>
         </form>
-        <p className="mt-3 text-[11px] leading-5 text-ink/45">This requires the Supabase migration to have been applied. Invitations for the other adults are the next step; no invitation email is sent yet.</p>}</div>
+        <p className="mt-3 text-[11px] leading-5 text-ink/45">Household setup requires migrations 0001 and 0002. Invite links expire after seven days and can be accepted only by the invited email address. Roamly does not send invitation emails yet; copy the generated link and share it yourself.</p>
+        {memberships?.map((m)=> <form key={m.household_id} action={createInvitation} className="mt-4 grid gap-2 rounded-2xl bg-sand p-4 sm:grid-cols-[1fr_1fr_auto]">
+          <input type="hidden" name="householdId" value={m.household_id}/>
+          <label className="text-[10px] font-semibold text-ink/50">Adult's email<input required type="email" name="email" placeholder="partner@example.com" className="mt-1 w-full rounded-lg bg-white px-3 py-2.5 text-sm text-ink"/></label>
+          <label className="text-[10px] font-semibold text-ink/50">Display name<input name="displayName" placeholder="Partner" className="mt-1 w-full rounded-lg bg-white px-3 py-2.5 text-sm text-ink"/></label>
+          <button className="self-end rounded-full bg-ocean px-4 py-2.5 text-xs font-bold text-white">Create invite</button>
+        </form>)}
+        <InviteLinkNotice token={""} />}</div>
     </section>
   </div></main>;
 }
