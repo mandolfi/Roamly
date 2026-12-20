@@ -23,6 +23,7 @@ export interface TransportLeg {
   toStopId: string;
   mode: TripTransportMode;
   distanceKm: number;
+  estimatedCostEur?: number;
   travellers: number;
   vehicleOccupancy?: number;
   fuelType?: "petrol" | "diesel" | "electric" | "hybrid";
