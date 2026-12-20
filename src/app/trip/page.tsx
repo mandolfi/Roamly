@@ -37,7 +37,7 @@ export default function TripPlannerPage() {
   const [activityDate,setActivityDate] = useState("2027-08-15");
   const [budget,setBudget] = useState(4500);
   const emissions = useMemo(()=>estimateTripEmissions(trip.transportLegs),[trip.transportLegs]);
-  const transportCost = trip.transportLegs.reduce((sum,leg)=>sum+(leg as TransportLeg & {estimatedCostEur?:number}).estimatedCostEur??0,0);
+  const transportCost = trip.transportLegs.reduce((sum,leg)=>sum+((leg as TransportLeg & {estimatedCostEur?:number}).estimatedCostEur ?? 0),0);
   const accommodationCost = trip.accommodations.reduce((sum,item)=>sum+item.estimatedTotalEur,0);
   const activityCost = trip.activities.reduce((sum,item)=>sum+item.estimatedCostEur,0);
   const totalCost = transportCost+accommodationCost+activityCost;
