@@ -13,7 +13,7 @@ describe("profile-aware destination recommendations",()=>{
     const plain=recommendDestinations(opportunity,{},10);
     expect(visited.findIndex(x=>x.name==="Tuscany")).toBeGreaterThan(plain.findIndex(x=>x.name==="Tuscany"));
   });
-  it("uses style and annual intention signals",()=>{
+  it("uses accommodation and pace preferences",()=>{\n    const result=recommendDestinations(opportunity,{preferred_accommodation_types:["agriturismo"],travel_pace:"slow"},10);\n    expect(result[0].name).toBe("Tuscany");\n    expect(result[0].reasons).toContain("has accommodation styles you prefer");\n    expect(result[0].reasons).toContain("fits your preferred travel pace");\n  });\n  it("uses style and annual intention signals",()=>{
     const result=recommendDestinations(opportunity,{preferred_trip_styles:["mountains"],annual_intentions:[{season:"Summer",style:"mountains",notes:"hiking"}]},3);
     expect(result.some(x=>x.name==="South Tyrol")).toBe(true);
     expect(result.find(x=>x.name==="South Tyrol")?.reasons).toContain("matches an annual travel intention");
