@@ -61,7 +61,7 @@ export async function loadHouseholdTrip(tripId: string): Promise<{error:string|n
   ]);
   const issue=[stopsQ.error,legsQ.error,accomQ.error,activitiesQ.error].find(Boolean);
   if(issue)return {error:issue.message,trip:null};
-  const stops=(stopsQ.data??[]).map(s=>({id:s.id,name:s.name,countryCode:s.country_code??"",arrivalDate:s.arrival_date??"",departureDate:s.departure_date??"",notes:s.notes??undefined}));
+  const stops=(stopsQ.data??[]).map(s=>({id:s.id,name:s.name,countryCode:s.country_code??"",latitude:s.latitude==null?undefined:Number(s.latitude),longitude:s.longitude==null?undefined:Number(s.longitude),arrivalDate:s.arrival_date??"",departureDate:s.departure_date??"",notes:s.notes??undefined}));
   const stopNameById=new Map(stops.map(s=>[s.id,s.id]));
   return {error:null,trip:{
     id:trip.id,title:trip.title,startDate:trip.start_date,endDate:trip.end_date,
