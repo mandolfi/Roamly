@@ -39,6 +39,13 @@ export async function saveHouseholdTrip(householdId: string, trip: TripPlan) {
     trip_document:document,
   });
   if(error)return {error:error.message};
+  const persistedDays = (trip.days ?? []).map(day => ({
+    date: day.date,
+    stopPosition: trip.stops.findIndex(stop => stop.id === day.stopId),
+    notes: day.notes ?? null,
+  }));
+  const { error: daysError } = await supabase.from("trips").update({ itinerary_days: persistedDays }).eq("id", data as string);
+  if(daysError)return {error:`Trip saved, but daily notes could not be saved: ${daysError.message}`};
   return {error:null,tripId:data as string};
 }
 
@@ -63,6 +70,11 @@ export async function loadHouseholdTrip(tripId: string): Promise<{error:string|n
     transportLegs:(legsQ.data??[]).map(l=>({id:l.id,fromStopId:stopNameById.get(l.from_stop_id)??l.from_stop_id,toStopId:stopNameById.get(l.to_stop_id)??l.to_stop_id,mode:l.mode,distanceKm:Number(l.distance_km),estimatedCostEur:Number(l.estimated_cost_eur),travellers:l.travellers,vehicleOccupancy:l.vehicle_occupancy??undefined,fuelType:l.fuel_type??undefined})),
     accommodations:(accomQ.data??[]).map(a=>({id:a.id,stopId:a.stop_id,name:a.name,checkIn:a.check_in??"",checkOut:a.check_out??"",estimatedTotalEur:Number(a.estimated_total_eur),bookingStatus:a.booking_status,bookingUrl:a.booking_url??undefined})),
     activities:(activitiesQ.data??[]).map(a=>({id:a.id,stopId:a.stop_id,date:a.activity_date??"",title:a.title,category:a.category,estimatedCostEur:Number(a.estimated_cost_eur),bookingUrl:a.booking_url??undefined,notes:a.notes??undefined})),
-    days:[],budgetEur:Number(trip.budget_eur),currency:"EUR",
+    days:(Array.isArray(trip.itinerary_days)?trip.itinerary_days:[]).map((day:any)=>({
+      date:String(day.date),
+      stopId:stops[Math.max(0,Number(day.stopPosition))]?.id ?? stops[0]?.id ?? "",
+      activityIds:(activitiesQ.data??[]).filter(a=>a.activity_date===day.date).map(a=>a.id),
+      notes:day.notes??undefined,
+    })),budgetEur:Number(trip.budget_eur),currency:"EUR",
   }};
 }
