@@ -32,7 +32,10 @@ describe("annual planner domain", () => {
       { id:"two", title:"Two", startDate:"2027-06-10", endDate:"2027-06-12", calendarDays:3, leaveByAdult:{a:1,b:1}, schoolDaysClosed:0, estimatedCostEur:250, costConfidence:"rough", includedAdultIds:["a","b"], includedChildIds:[], eventIds:[], explanation:[] },
     ];
     const plan = optimizeAnnualPlan(calendar, candidates, { mode:"balanced", annualBudgetEur:700 });
-    for (let i=0;i<plan.selected.length;i++) for (let j=i+1;j<plan.selected.length;j++) {\n      const a=plan.selected[i], b=plan.selected[j];\n      expect(a.endDate < b.startDate || b.endDate < a.startDate).toBe(true);\n    }
+    for (let i=0;i<plan.selected.length;i++) for (let j=i+1;j<plan.selected.length;j++) {
+      const a=plan.selected[i], b=plan.selected[j];
+      expect(a.endDate < b.startDate || b.endDate < a.startDate).toBe(true);
+    }
     expect(plan.totalEstimatedCostEur).toBeLessThanOrEqual(700);
     expect(plan.leaveUsedByAdult.a).toBeLessThanOrEqual(5);
     expect(plan.leaveUsedByAdult.b).toBeLessThanOrEqual(3);
