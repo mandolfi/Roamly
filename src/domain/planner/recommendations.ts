@@ -49,6 +49,6 @@ export function recommendDestinations(opportunity:Opportunity,profile:TravelProf
     if(containsPlace(wishlist,place)){score+=8;reasons.push("on your travel wishlist");}
     if(containsPlace(visited,place)){score-=12;reasons.push("already visited — shown lower");}
     return {...place,score,reasons};
-  }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name)).slice(0,limit)
+  }).sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name)).slice(0,limit)
     .map(({score,...place})=>({...place,score}));
 }
