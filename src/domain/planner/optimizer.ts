@@ -28,16 +28,19 @@ export function optimizeAnnualPlan(
     scoreOpportunity(b, constraints.mode, costWeight) - scoreOpportunity(a, constraints.mode, costWeight));
   let best: Opportunity[] = [];
   let bestScore = 0;
-  let bestCost = 0;\n  let visitedNodes = 0;\n  const nodeLimit = 250_000;
+  let visitedNodes = 0;
+  const nodeLimit = 250_000;
   const usedLeave: Record<string, number> = Object.fromEntries(calendar.adults.map(a => [a.id, 0]));
   const selected: Opportunity[] = [];
 
   const visit = (index: number, cost: number, score: number) => {
+    if (visitedNodes++ >= nodeLimit) return;
     if (selected.length > 0 && score > bestScore) {
       best = [...selected]; bestScore = score; bestCost = cost;
     }
     if (index >= candidates.length || selected.length >= maxTrips) return;
     for (let i = index; i < candidates.length; i++) {
+      if (visitedNodes >= nodeLimit) return;
       const item = candidates[i];
       if (cost + item.estimatedCostEur > constraints.annualBudgetEur) continue;
       if (selected.some(current => overlaps(current, item))) continue;
@@ -75,5 +78,6 @@ export function optimizeAnnualPlan(
     score: bestScore,
     mode: constraints.mode,
     rejected,
+    searchComplete: visitedNodes < nodeLimit,
   };
 }
