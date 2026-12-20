@@ -31,7 +31,7 @@ export default async function AccountPage({searchParams}:{searchParams:Promise<{
         <label className="text-[10px] font-semibold text-ink/50">Display name<input name="displayName" placeholder="Partner" className="mt-1 w-full rounded-lg bg-white px-3 py-2.5 text-sm text-ink"/></label>
         <button className="self-end rounded-full bg-ocean px-4 py-2.5 text-xs font-bold text-white">Create invite</button>
       </form>)}
-      <InviteLinkNotice token={params.invite ?? ""} /></div></div>
+      <InviteLinkNotice token={params.invite ?? ""} /></div>
     </section>
   </div></main>;
 }
