@@ -24,3 +24,20 @@ Before production:
 ## Data quality
 
 A route can only be calculated for stops with latitude and longitude. Coordinates are editable in the Trip Planner and are persisted in Supabase by migration `0008_trip_stop_coordinates.sql`. Coordinates should eventually be populated through a place-search/geocoding provider with explicit user confirmation, rather than silently guessing ambiguous destination names.
+
+## Place search / geocoding
+
+The Trip Planner has an explicit, user-triggered place search for each stop. It uses the Mapbox Geocoding v6 forward endpoint through the server route `/api/geocode`. Results are presented for confirmation; coordinates are only applied after the user selects a match.
+
+Configuration:
+- Set `MAPBOX_ACCESS_TOKEN` as a server-only environment variable.
+- The endpoint requests `permanent=true` because selected coordinates are stored with the trip. This requires a Mapbox account/token enabled for permanent geocoding and may incur charges under the applicable Mapbox terms.
+- Never expose the secret token with a `NEXT_PUBLIC_` prefix.
+- The search is not autocomplete and does not run automatically while the user types.
+- The country filter is restricted to the initial MVP country set plus the sample Sweden/Nordics trip.
+
+Before production:
+1. Add authenticated request controls and application-level rate limiting / abuse protection.
+2. Confirm Mapbox permanent-geocoding eligibility, pricing, storage rights, attribution, and privacy terms for the chosen account.
+3. Add provider switching and cache policy behind the server route.
+4. Add tests for ambiguous results, provider errors, invalid coordinates, and country filtering.
