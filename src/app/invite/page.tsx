@@ -21,7 +21,7 @@ export default function InvitePage() {
       const supabase=createClient();
       const {data:{user},error:userError}=await supabase.auth.getUser();
       if(userError) throw userError;
-      if(!user){router.push("/login?next=/invite");return;}
+      if(!user){router.push("/login?next="+encodeURIComponent("/invite#token="+token));return;}
       const {error:acceptError}=await supabase.rpc("accept_household_invitation",{invitation_token:token});
       if(acceptError) throw acceptError;
       router.push("/account?joined=1");
