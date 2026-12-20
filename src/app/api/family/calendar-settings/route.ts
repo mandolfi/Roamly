@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
-import { bavariaSchoolEvents2027 } from "@/domain/planner/calendars/bavaria-school-2027";
 import { datesInSchoolEvents } from "@/domain/planner/calendars/bavaria-school-2027";
+import { germanSchoolEventsForRegion2027 } from "@/domain/planner/calendars/germany-school-2027";
 
 export async function GET(request:Request) {
   if(!hasSupabaseEnv())return NextResponse.json({error:"Supabase is not configured."},{status:503});
@@ -29,10 +29,11 @@ export async function GET(request:Request) {
   const childRows=children??[];
   const schoolCalendars=childRows.map(child=>{
     const region=child.school_region_code??"";
-    const supported=region==="DE-BY"&&year===2027;
-    const events=supported?bavariaSchoolEvents2027:[];
-    return {childId:child.id,childName:child.first_name,closedDates:datesInSchoolEvents(events,year),sourceName:supported?"Bavarian State Ministry of Education and Culture":"Not available",sourceUrl:supported?"https://www.km.bayern.de/termine/ferien-und-feiertage":undefined,verifiedAt:supported?"2026-12-20":undefined};
+    const events=year===2027?germanSchoolEventsForRegion2027(region):[];
+    const supported=events.length>0;
+    return {childId:child.id,childName:child.first_name,closedDates:datesInSchoolEvents(events,year),sourceName:supported?"Kultusministerkonferenz (KMK)":"Not available",sourceUrl:supported?"https://www.kmk.org/fileadmin/Dateien/bilder/KMK/KMK_Kalender2027_WEB.pdf":undefined,verifiedAt:supported?"2026-12-20":undefined};
   });
-  const schoolEvents=childRows.some(c=>c.school_region_code==="DE-BY")&&year===2027?bavariaSchoolEvents2027:[];
+  const schoolRegions=[...new Set(childRows.map(c=>c.school_region_code).filter((region):region is string=>Boolean(region)))];
+  const schoolEvents=year===2027?schoolRegions.flatMap(region=>germanSchoolEventsForRegion2027(region)):[];
   return NextResponse.json({householdId,household,adults,children:childRows,schoolCalendars,schoolEvents,travelProfile});
 }
