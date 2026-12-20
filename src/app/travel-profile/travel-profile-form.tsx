@@ -6,7 +6,7 @@ const styles=[["beach","Beach & seaside"],["mountains","Mountains"],["city","Cit
 const transports=[["train","Train"],["car","Car"],["plane","Plane"],["bus","Bus"],["ferry","Ferry"]];
 const stays=[["hotel","Hotels"],["apartment","Apartments"],["holiday-home","Holiday homes"],["camping","Camping"],["camper","Camper / motorhome"],["resort","Resorts"]];
 function ChoiceGroup({title,name,items,selected}:{title:string;name:string;items:string[][];selected:string[]}){
-  return <fieldset><legend className="text-sm font-semibold text-ink">{title}</legend><div className="mt-3 flex flex-wrap gap-2">{items.map(([value,label])=><label key={value} className={`cursor-pointer rounded-full border px-3 py-2 text-xs font-semibold ${selected.includes(value)?"border-ocean bg-ocean text-white":"border-ink/10 bg-white text-ink/65"}`}><input className="sr-only" type="checkbox" name={name} value={value} defaultChecked={selected.includes(value)}/>{label}</label>)}</div></fieldset>;
+  return <fieldset><legend className="text-sm font-semibold text-ink">{title}</legend><div className="mt-3 flex flex-wrap gap-2">{items.map(([value,label])=><label key={value} className="cursor-pointer rounded-full border border-ink/10 bg-white px-3 py-2 text-xs font-semibold text-ink/65 has-[:checked]:border-ocean has-[:checked]:bg-ocean has-[:checked]:text-white"><input className="sr-only" type="checkbox" name={name} value={value} defaultChecked={selected.includes(value)}/>{label}</label>)}</div></fieldset>;
 }
 export default function TravelProfileForm({householdId,profile}:{householdId:string;profile:any}){
   return <form action={saveTravelProfile} className="space-y-5">
