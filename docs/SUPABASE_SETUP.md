@@ -8,7 +8,7 @@ Create separate development and production projects. Choose an EU region after c
 
 ## 2. Apply the migration
 
-Run `supabase/migrations/0001_households_and_trips.sql` using the Supabase CLI or the SQL Editor. Review the SQL and test policies with two different test users before storing real family data.
+Run migrations `0001_households_and_trips.sql` and `0002_household_invitations.sql` in numerical order using the Supabase CLI or the SQL Editor. Review the SQL and test policies with two different test users before storing real family data.
 
 ## 3. Configure authentication
 
@@ -25,14 +25,14 @@ Set these locally in `.env.local` and in Vercel project settings for each enviro
 - `NEXT_PUBLIC_SUPABASE_URL`: project URL
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`: publishable/anon key (safe for browser use only because RLS is enabled)
 
-Never expose a service-role key with a `NEXT_PUBLIC_` prefix. The current app does not read these variables yet; the next integration step will add the Supabase SSR client and replace browser-only draft storage with authenticated household repositories.
+Never expose a service-role key with a `NEXT_PUBLIC_` prefix. The app now uses these variables for Google OAuth, household creation, adult invitations, and shared trip persistence. When the variables are absent, trip drafts continue to use local browser storage.
 
 ## 5. Security validation before launch
 
 - Test that an authenticated user can only read their own household.
 - Test that a user cannot attach another household's stop, leg, accommodation, or activity to their trip.
 - Test owner-only household administration.
-- Add an invitation flow with expiring, single-use tokens before inviting other adults.
+- Invitation links use a seven-day expiry, store only a SHA-256 token hash, and can be accepted only by the invited email address. Links are currently copied and shared manually; outbound email delivery is not configured.
 - Add audit logging, export and deletion workflows before production use.
 
 Children's exact dates of birth are optional in the schema. Prefer collecting only the minimum detail required for school-age calculations.
