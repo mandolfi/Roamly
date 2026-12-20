@@ -260,4 +260,5 @@ grant select, insert, update, delete on public.households, public.household_memb
 to authenticated;
 grant execute on function public.is_household_member(uuid) to authenticated;
 grant execute on function public.is_household_owner(uuid) to authenticated;
-revoke all on function public.create_household(text,text,char,text,text) from public, anon;\ngrant execute on function public.create_household(text,text,char,text,text) to authenticated;
+revoke all on function public.create_household(text,text,char,text,text) from public, anon;
+grant execute on function public.create_household(text,text,char,text,text) to authenticated;
