@@ -1,11 +1,8 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
-export default function InviteLinkNotice() {
-  const params = useSearchParams();
-  const token = params.get("invite");
+export default function InviteLinkNotice({token}:{token:string}) {
   const [copied,setCopied] = useState(false);
   if (!token) return null;
   const url = typeof window === "undefined" ? "" : window.location.origin + "/invite#token=" + encodeURIComponent(token);
