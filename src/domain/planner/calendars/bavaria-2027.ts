@@ -23,7 +23,6 @@ export const bavaria2027: HouseholdCalendar = {
     { id:"de-by-2027-ascension", name:"Ascension Day", startDate:"2027-05-06", endDate:"2027-05-06", kind:"public-holiday", jurisdiction:"DE-BY", sourceName:"Curated baseline" },
     { id:"de-by-2027-whit-monday", name:"Whit Monday", startDate:"2027-05-17", endDate:"2027-05-17", kind:"public-holiday", jurisdiction:"DE-BY", sourceName:"Curated baseline" },
     { id:"de-by-2027-corpus-christi", name:"Corpus Christi", startDate:"2027-05-27", endDate:"2027-05-27", kind:"public-holiday", jurisdiction:"DE-BY", sourceName:"Curated baseline" },
-    { id:"de-by-2027-assumption", name:"Assumption Day", startDate:"2027-08-15", endDate:"2027-08-15", kind:"public-holiday", jurisdiction:"DE-BY", sourceName:"Curated baseline" },
     { id:"de-by-2027-german-unity", name:"German Unity Day", startDate:"2027-10-03", endDate:"2027-10-03", kind:"public-holiday", jurisdiction:"DE-BY", sourceName:"Curated baseline" },
     { id:"de-by-2027-all-saints", name:"All Saints' Day", startDate:"2027-11-01", endDate:"2027-11-01", kind:"public-holiday", jurisdiction:"DE-BY", sourceName:"Curated baseline" },
     { id:"de-by-2027-christmas-1", name:"Christmas Day", startDate:"2027-12-25", endDate:"2027-12-25", kind:"public-holiday", jurisdiction:"DE-BY", sourceName:"Curated baseline" },
