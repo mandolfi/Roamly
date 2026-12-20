@@ -14,7 +14,7 @@ describe("profile-aware destination recommendations",()=>{
     expect(visited.findIndex(x=>x.name==="Tuscany")).toBeGreaterThan(plain.findIndex(x=>x.name==="Tuscany"));
   });
   it("uses accommodation and pace preferences",()=>{
-    const result=recommendDestinations(opportunity,{preferred_accommodation_types:["agriturismo"],travel_pace:"slow"},10);
+    const result=recommendDestinations(opportunity,{preferred_accommodation_types:["agriturismo"],preferred_trip_styles:["agriturismo"],travel_pace:"slow"},10);
     expect(result[0].name).toBe("Tuscany");
     expect(result[0].reasons).toContain("has accommodation styles you prefer");
     expect(result[0].reasons).toContain("fits your preferred travel pace");
