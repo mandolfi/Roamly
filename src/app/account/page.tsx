@@ -15,7 +15,7 @@ export default async function AccountPage({searchParams}:{searchParams:Promise<{
   return <main className="min-h-screen bg-sand p-6 text-ink"><div className="mx-auto max-w-3xl">
     <header className="flex items-center justify-between py-4"><Link href="/" className="flex items-center gap-2 text-lg font-bold"><Compass/> roamly<span className="-ml-2 text-coral">.</span></Link><form action={signOut}><button className="flex items-center gap-2 rounded-full border border-ink/10 bg-white px-4 py-2 text-xs font-semibold"><LogOut size={14}/> Sign out</button></form></header>
     <section className="mt-8 rounded-[2rem] bg-white p-7 shadow-soft"><div className="text-xs font-bold tracking-[.16em] text-ocean">YOUR ACCOUNT</div><h1 className="mt-2 text-3xl font-semibold">Welcome to Roamly.</h1><p className="mt-2 text-sm text-ink/55">{user.email}</p>
-      <div className="mt-7 border-t border-ink/5 pt-6"><h2 className="flex items-center gap-2 font-semibold"><Users size={17}/> Your households</h2>
+      <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-ink/5 pt-6"><h2 className="flex items-center gap-2 font-semibold"><Users size={17}/> Your households</h2><Link href="/profile" className="rounded-full bg-ocean px-4 py-2 text-xs font-bold text-white">Family profile &amp; leave</Link></div><div>
       {memberships?.length ? <ul className="mt-4 space-y-2">{memberships.map((m)=>{const h=m.households as unknown as {name:string}|null;return <li key={m.household_id} className="rounded-xl bg-sand p-4 text-sm"><strong>{h?.name ?? "Household"}</strong><span className="ml-2 text-xs text-ink/45">{m.role} · {m.display_name}</span></li>})}</ul> : <p className="mt-3 text-sm text-ink/50">Create the shared space for your family. Your household data is protected by database access policies.</p>}
       {!memberships?.length ? <form action={createHousehold} className="mt-4 grid gap-3 rounded-2xl bg-sand p-4 sm:grid-cols-2">
         <label className="text-xs font-semibold text-ink/55 sm:col-span-2">Household name<input name="name" required minLength={2} maxLength={80} placeholder="The Smith family" className="mt-1 w-full rounded-xl bg-white px-3 py-3 text-sm text-ink outline-none"/></label>
@@ -31,7 +31,7 @@ export default async function AccountPage({searchParams}:{searchParams:Promise<{
         <label className="text-[10px] font-semibold text-ink/50">Display name<input name="displayName" placeholder="Partner" className="mt-1 w-full rounded-lg bg-white px-3 py-2.5 text-sm text-ink"/></label>
         <button className="self-end rounded-full bg-ocean px-4 py-2.5 text-xs font-bold text-white">Create invite</button>
       </form>)}
-      <InviteLinkNotice token={params.invite ?? ""} /></div>
+      <InviteLinkNotice token={params.invite ?? ""} /></div></div>
     </section>
   </div></main>;
 }
