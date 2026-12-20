@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { randomBytes, createHash } from "node:crypto";
 import { createClient } from "@/lib/supabase/server";
 
 export async function signOut() {
@@ -29,4 +30,26 @@ export async function createHousehold(formData: FormData) {
   });
   if (error) redirect("/account?error=household_create");
   redirect("/account?created=1");
+}
+
+export async function createInvitation(formData: FormData) {
+  const householdId = String(formData.get("householdId") ?? "");
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const displayName = String(formData.get("displayName") ?? "").trim() || "Family member";
+  if (!householdId || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) redirect("/account?error=invite_email");
+
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const token = randomBytes(32).toString("base64url");
+  const tokenHash = createHash("sha256").update(token).digest("hex");
+  const { error } = await supabase.rpc("create_household_invitation", {
+    target_household_id: householdId,
+    invite_email: email,
+    invite_display_name: displayName,
+    invite_token_hash: tokenHash,
+  });
+  if (error) redirect("/account?error=invite_create");
+  redirect("/account?invite=" + encodeURIComponent(token));
 }
