@@ -28,7 +28,7 @@ export function buildDailyItinerary(trip: Pick<TripPlan, "startDate" | "endDate"
       const isLast = index === trip.stops.length - 1;
       return date >= candidate.arrivalDate && (date < candidate.departureDate || (isLast && date === candidate.departureDate));
     });
-    const stopId = prior?.stopId && trip.stops.some(item => item.id === prior.stopId) ? prior.stopId : stop?.id ?? trip.stops[0]?.id ?? "";
+    const stopId = prior?.stopId && trip.stops.some(item => item.id === prior.stopId) ? prior.stopId : stop?.id ?? "";
     rows.push({
       date,
       stopId,
