@@ -24,7 +24,7 @@ export default async function AccountPage({searchParams}:{searchParams:Promise<{
         <label className="text-xs font-semibold text-ink/55">Country code<input name="country" maxLength={2} placeholder="DE" className="mt-1 w-full rounded-xl bg-white px-3 py-3 text-sm uppercase text-ink outline-none"/></label>
         <div className="flex items-end"><button className="w-full rounded-full bg-coral px-4 py-3 text-sm font-bold text-white">Create household</button></div>
       </form> : null}
-      <p className="mt-3 text-[11px] leading-5 text-ink/45">Apply migrations 0001–0003 before using household features. Invitation links expire after seven days and can be accepted only by the invited email address. Roamly does not send invitation emails yet; copy the generated link and share it yourself.</p>
+      <p className="mt-3 text-[11px] leading-5 text-ink/45">Apply migrations 0001–0004 before using household and family-profile features. Invitation links expire after seven days and can be accepted only by the invited email address. Roamly does not send invitation emails yet; copy the generated link and share it yourself.</p>
       {memberships?.filter(m=>m.role==="owner").map((m)=> <form key={m.household_id} action={createInvitation} className="mt-4 grid gap-2 rounded-2xl bg-sand p-4 sm:grid-cols-[1fr_1fr_auto]">
         <input type="hidden" name="householdId" value={m.household_id}/>
         <label className="text-[10px] font-semibold text-ink/50">Adult's email<input required type="email" name="email" placeholder="partner@example.com" className="mt-1 w-full rounded-lg bg-white px-3 py-2.5 text-sm text-ink"/></label>
