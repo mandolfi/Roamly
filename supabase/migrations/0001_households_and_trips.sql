@@ -135,14 +135,14 @@ language sql
 stable
 security definer
 set search_path = public
-as $
+as $$
   select exists (
     select 1 from public.household_members hm
     where hm.household_id = target_household_id
       and hm.user_id = auth.uid()
       and hm.role = 'owner'
   );
-$;
+$$;
 
 -- The only supported household bootstrap path: create the household and its
 -- first owner atomically. This avoids allowing users to self-join arbitrary IDs.
@@ -157,7 +157,7 @@ returns uuid
 language plpgsql
 security definer
 set search_path = public
-as $
+as $$
 declare
   new_household_id uuid;
 begin
@@ -177,7 +177,7 @@ begin
 
   return new_household_id;
 end;
-$;
+$$;
 
 alter table public.households enable row level security;
 alter table public.household_members enable row level security;
