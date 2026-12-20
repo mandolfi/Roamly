@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
+import { bavariaSchoolEvents2027 } from "@/domain/planner/calendars/bavaria-school-2027";
+import { datesInSchoolEvents } from "@/domain/planner/calendars/bavaria-school-2027";
 
 export async function GET(request:Request) {
   if(!hasSupabaseEnv())return NextResponse.json({error:"Supabase is not configured."},{status:503});
@@ -23,5 +25,13 @@ export async function GET(request:Request) {
     id:m.id,name:m.display_name,annualLeaveDays:setting?.annual_leave_allowance??m.annual_leave_allowance??30,
     workingWeekdays:setting?.working_weekdays??m.working_weekdays??[1,2,3,4,5]
   };});
-  return NextResponse.json({householdId,household,adults,children:children??[]});
+  const childRows=children??[];
+  const schoolCalendars=childRows.map(child=>{
+    const region=child.school_region_code??"";
+    const supported=region==="DE-BY"&&year===2027;
+    const events=supported?bavariaSchoolEvents2027:[];
+    return {childId:child.id,childName:child.first_name,closedDates:datesInSchoolEvents(events,year),sourceName:supported?"Bavarian State Ministry of Education and Culture":"Not available",sourceUrl:supported?"https://www.km.bayern.de/termine/ferien-und-feiertage":undefined,verifiedAt:supported?"2026-12-20":undefined};
+  });
+  const schoolEvents=childRows.some(c=>c.school_region_code==="DE-BY")&&year===2027?bavariaSchoolEvents2027:[];
+  return NextResponse.json({householdId,household,adults,children:childRows,schoolCalendars,schoolEvents});
 }
