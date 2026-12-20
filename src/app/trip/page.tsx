@@ -1,10 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Plus, Save, Trash2, TrainFront, Car, Plane, Leaf, MapPin, CalendarDays } from "lucide-react";
 import type { Accommodation, ActivityCategory, TripActivity, TripPlan, TripStop, TransportLeg, TripTransportMode } from "@/domain/trips/types";
 import { estimateTripEmissions } from "@/domain/trips/emissions";
+import { hasSupabaseEnv } from "@/lib/supabase/env";
+import { listHouseholdTrips, loadHouseholdTrip, saveHouseholdTrip } from "./actions";
 
 const initialTrip: TripPlan = {
   id:"roamly-trip-2027", title:"Summer family road trip", startDate:"2027-08-14", endDate:"2027-08-27",
@@ -36,6 +38,13 @@ export default function TripPlannerPage() {
   const [activityStop,setActivityStop] = useState("s1");
   const [activityDate,setActivityDate] = useState("2027-08-15");
   const [budget,setBudget] = useState(4500);
+  const [households,setHouseholds] = useState<{id:string;name:string}[]>([]);
+  const [selectedHousehold,setSelectedHousehold] = useState("");
+  const [cloudTrips,setCloudTrips] = useState<{id:string;title:string}[]>([]);
+  const [selectedCloudTrip,setSelectedCloudTrip] = useState("");
+  const [cloudMessage,setCloudMessage] = useState("");
+  const cloudEnabled = hasSupabaseEnv();
+  useEffect(()=>{if(!cloudEnabled)return;listHouseholdTrips().then(result=>{if(result.error){setCloudMessage(result.error);return;}setHouseholds(result.households);setCloudTrips(result.trips.map(t=>({id:t.id,title:t.title})));if(result.households[0])setSelectedHousehold(result.households[0].id);}).catch(()=>setCloudMessage("Unable to load household trips."));},[cloudEnabled]);
   const emissions = useMemo(()=>estimateTripEmissions(trip.transportLegs),[trip.transportLegs]);
   const transportCost = trip.transportLegs.reduce((sum,leg)=>sum+(leg.estimatedCostEur ?? 0),0);
   const accommodationCost = trip.accommodations.reduce((sum,item)=>sum+item.estimatedTotalEur,0);
@@ -50,10 +59,30 @@ export default function TripPlannerPage() {
   function addActivity(){if(!newActivity.trim()||!trip.stops.some(s=>s.id===activityStop))return;const activity:TripActivity={id:"a"+Date.now(),stopId:activityStop,date:activityDate,title:newActivity.trim(),category:"family",estimatedCostEur:0};setTrip(t=>({...t,activities:[...t.activities,activity]}));setNewActivity("");setSaved(false);}
   function updateLeg(id:string,patch:Partial<TransportLeg>){setTrip(t=>({...t,transportLegs:t.transportLegs.map(l=>l.id===id?{...l,...patch}:l)}));setSaved(false);}
   function addAccommodation(stopId:string){const stop=trip.stops.find(s=>s.id===stopId);if(!stop)return;const item:Accommodation={id:"h"+Date.now(),stopId,name:"New accommodation",checkIn:stop.arrivalDate,checkOut:stop.departureDate,estimatedTotalEur:0,bookingStatus:"idea"};setTrip(t=>({...t,accommodations:[...t.accommodations,item]}));setSaved(false);}
-  function save(){localStorage.setItem("roamly-trip-draft",JSON.stringify({...trip,budgetEur:budget}));setSaved(true);}
+  async function save(){
+    const draft={...trip,budgetEur:budget};
+    if(cloudEnabled && selectedHousehold){
+      setCloudMessage("Saving shared trip…");
+      const result=await saveHouseholdTrip(selectedHousehold,draft);
+      if(result.error){setCloudMessage(result.error);return;}
+      setTrip(t=>({...t,id:result.tripId!}));
+      setCloudMessage("Saved to your household.");
+      setSaved(true);
+      const refreshed=await listHouseholdTrips();
+      if(!refreshed.error)setCloudTrips(refreshed.trips.map(t=>({id:t.id,title:t.title})));
+      return;
+    }
+    localStorage.setItem("roamly-trip-draft",JSON.stringify(draft));setSaved(true);
+  }
+  async function loadCloudTrip(){
+    if(!selectedCloudTrip)return;
+    const result=await loadHouseholdTrip(selectedCloudTrip);
+    if(result.error||!result.trip){setCloudMessage(result.error??"Unable to load trip.");return;}
+    setTrip(result.trip);setBudget(result.trip.budgetEur);setSaved(true);setCloudMessage("Loaded shared trip.");
+  }
   function load(){try{const raw=localStorage.getItem("roamly-trip-draft");if(raw){const parsed=JSON.parse(raw) as TripPlan;setTrip(parsed);setBudget(parsed.budgetEur??4500);setSaved(true);}}catch{setSaved(false);}}
   return <main className="min-h-screen bg-sand text-ink">
-    <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5"><Link href="/" className="flex items-center gap-2 text-sm font-semibold text-ink/60"><ArrowLeft size={16}/> Roamly home</Link><div className="text-xl font-bold">roamly<span className="text-coral">.</span></div><div className="flex gap-2"><button onClick={load} className="rounded-full border border-ink/10 bg-white px-3 py-2 text-xs font-semibold">Load</button><button onClick={save} className="flex items-center gap-2 rounded-full bg-ink px-4 py-2 text-xs font-semibold text-white"><Save size={14}/>{saved?"Saved":"Save trip"}</button></div></header>
+    <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5"><Link href="/" className="flex items-center gap-2 text-sm font-semibold text-ink/60"><ArrowLeft size={16}/> Roamly home</Link><div className="text-xl font-bold">roamly<span className="text-coral">.</span></div><div className="flex flex-wrap items-center gap-2">{cloudEnabled&&households.length>0?<><select aria-label="Household" value={selectedHousehold} onChange={e=>setSelectedHousehold(e.target.value)} className="max-w-36 rounded-full border border-ink/10 bg-white px-3 py-2 text-xs">{households.map(h=><option key={h.id} value={h.id}>{h.name}</option>)}</select><select aria-label="Saved shared trip" value={selectedCloudTrip} onChange={e=>setSelectedCloudTrip(e.target.value)} className="max-w-36 rounded-full border border-ink/10 bg-white px-3 py-2 text-xs"><option value="">Choose trip…</option>{cloudTrips.map(t=><option key={t.id} value={t.id}>{t.title}</option>)}</select><button onClick={loadCloudTrip} disabled={!selectedCloudTrip} className="rounded-full border border-ink/10 bg-white px-3 py-2 text-xs font-semibold disabled:opacity-40">Load shared</button></>:null}<button onClick={load} className="rounded-full border border-ink/10 bg-white px-3 py-2 text-xs font-semibold">Load</button><button onClick={save} className="flex items-center gap-2 rounded-full bg-ink px-4 py-2 text-xs font-semibold text-white"><Save size={14}/>{saved?"Saved":"Save trip"}</button></div></header>{cloudMessage?<div className="mx-auto max-w-6xl px-5 text-xs text-ocean">{cloudMessage}</div>:null}
     <div className="mx-auto max-w-6xl px-5 pb-16">
       <section className="overflow-hidden rounded-[2rem] bg-ink text-white"><div className="grid md:grid-cols-[1.1fr_.9fr]"><div className="p-7 md:p-10"><div className="text-xs font-bold tracking-[.18em] text-[#A9D3D0]">TRIP PLANNER · EDITABLE DRAFT</div><input value={trip.title} onChange={e=>setTrip(t=>({...t,title:e.target.value}))} className="mt-4 w-full bg-transparent text-4xl font-semibold tracking-tight outline-none md:text-5xl"/><p className="mt-4 max-w-xl text-sm leading-6 text-white/65">Build a route day by day. Add destinations, move between transport modes, track stays and activities, and keep an eye on the household budget.</p><div className="mt-6 flex flex-wrap gap-3 text-xs text-white/65"><span className="rounded-full bg-white/10 px-3 py-2"><CalendarDays className="mr-1 inline" size={14}/>{trip.startDate} – {trip.endDate}</span><span className="rounded-full bg-white/10 px-3 py-2">{trip.travellers.length} travellers</span><span className="rounded-full bg-white/10 px-3 py-2">{trip.stops.length} destinations</span></div></div><div className="relative min-h-56 bg-[#D9E7E2] p-6 text-ink"><div className="absolute inset-0 opacity-30" style={{backgroundImage:"radial-gradient(#477B7A 1px, transparent 1px)",backgroundSize:"18px 18px"}}/><div className="relative flex h-full flex-col justify-between"><div className="flex items-center gap-2 text-xs font-bold tracking-widest"><MapPin size={15}/> YOUR ROUTE</div><div className="flex flex-wrap items-center gap-2">{trip.stops.map((stop,i)=><div key={stop.id} className="flex items-center gap-2"><div className="grid h-9 w-9 place-items-center rounded-full bg-white text-xs font-bold shadow">{i+1}</div><span className="text-xs font-semibold">{stop.name}</span>{i<trip.stops.length-1?<span className="text-ink/40">→</span>:null}</div>)}</div><p className="text-[11px] text-ink/55">Schematic route preview · geographic map and live routing integration pending</p></div></div></div></section>
       <section className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><div className="rounded-2xl bg-white p-4"><div className="text-xs text-ink/45">Trip budget</div><input type="number" value={budget} min="0" step="100" onChange={e=>{setBudget(Math.max(0,Number(e.target.value)));setSaved(false)}} className="mt-2 w-full bg-transparent text-2xl font-semibold outline-none"/></div><div className="rounded-2xl bg-white p-4"><div className="text-xs text-ink/45">Tracked costs</div><div className="mt-2 text-2xl font-semibold">€{totalCost.toLocaleString("en-GB")}</div></div><div className="rounded-2xl bg-white p-4"><div className="text-xs text-ink/45">Budget remaining</div><div className="mt-2 text-2xl font-semibold">€{(budget-totalCost).toLocaleString("en-GB")}</div></div><div className="rounded-2xl bg-[#E8EFEA] p-4"><div className="flex items-center gap-2 text-xs text-ink/55"><Leaf size={14}/> Transport CO₂e</div><div className="mt-2 text-2xl font-semibold">{emissions.totalKgCo2e} kg</div><div className="text-[11px] text-ink/50">{emissions.perTravellerKgCo2e} kg / traveller</div></div></section>
@@ -69,7 +98,7 @@ export default function TripPlannerPage() {
         <div className="rounded-3xl bg-white p-5 shadow-soft"><div className="text-xs font-bold tracking-[.16em] text-ocean">ACTIVITIES</div><h2 className="mt-1 text-xl font-semibold">Add to your days</h2><input value={newActivity} onChange={e=>setNewActivity(e.target.value)} placeholder="e.g. Vasa Museum" className="mt-4 w-full rounded-xl bg-sand px-3 py-3 text-sm"/><select value={activityStop} onChange={e=>setActivityStop(e.target.value)} className="mt-2 w-full rounded-xl bg-sand px-3 py-3 text-xs">{trip.stops.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select><input type="date" value={activityDate} onChange={e=>setActivityDate(e.target.value)} className="mt-2 w-full rounded-xl bg-sand px-3 py-3 text-xs"/><button onClick={addActivity} className="mt-3 w-full rounded-full bg-coral px-4 py-3 text-xs font-bold text-white">Add activity</button><p className="mt-3 text-[10px] leading-4 text-ink/45">Activity costs are editable in the itinerary. Live ticket availability and external booking links are not connected yet.</p></div>
         <div className="rounded-3xl bg-[#E8EFEA] p-5"><div className="flex items-center gap-2 font-semibold"><Leaf size={17}/> Emissions estimate</div><div className="mt-3 text-3xl font-semibold">{emissions.totalKgCo2e} kg CO₂e</div><div className="mt-1 text-xs text-ink/55">{emissions.perTravellerKgCo2e} kg per traveller</div><p className="mt-3 text-[10px] leading-4 text-ink/55">{emissions.methodology}</p><p className="mt-2 text-[10px] text-ink/45">Indicative factors only. Accommodation, food and activities excluded.</p></div>
       </aside></section>
-      <p className="mt-7 text-xs leading-5 text-ink/45">This is an editable local draft. Saving stores data in this browser only; family sharing, cloud sync, real maps, live route distances, photo search, live travel research and booking links still require backend and provider integrations. Emissions are indicative and depend on the entered distance, mode, passenger count and vehicle assumptions.</p>
+      <p className="mt-7 text-xs leading-5 text-ink/45">This is an editable trip draft. Save to your household to sync it across family members when Supabase is configured; otherwise it stays in this browser. Real maps, live route distances, photo search, live travel research and booking links still require provider integrations. Emissions are indicative and depend on the entered distance, mode, passenger count and vehicle assumptions.</p>
     </div>
   </main>;
 }
