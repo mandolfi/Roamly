@@ -8,7 +8,7 @@ Create separate development and production projects. Choose an EU region after c
 
 ## 2. Apply the migration
 
-Run migrations `0001_households_and_trips.sql`, `0002_household_invitations.sql`, and `0003_atomic_trip_save.sql`, `0004_family_profiles_and_leave.sql`, and `0005_lock_down_membership_updates.sql` in numerical order using the Supabase CLI or the SQL Editor. Review the SQL and test policies with two different test users before storing real family data.
+Run migrations `0001_households_and_trips.sql`, `0002_household_invitations.sql`, and `0003_atomic_trip_save.sql`, `0004_family_profiles_and_leave.sql`, `0005_lock_down_membership_updates.sql`, and `0006_household_travel_profile.sql` in numerical order using the Supabase CLI or the SQL Editor. Review the SQL and test policies with two different test users before storing real family data.
 
 ## 3. Configure authentication
 
@@ -42,4 +42,4 @@ Children's exact dates of birth are optional in the schema. Prefer collecting on
 
 The authenticated `/profile` page stores household home region and annual travel budget, each adult's annual leave allowance and working weekdays by calendar year, and each child's date of birth, school system, school country and region. The annual planner reads the authenticated household settings from `/api/family/calendar-settings`.
 
-The current public-holiday baseline is only curated for Bavaria (DE-BY). For any other region, the planner deliberately does not reuse Bavaria's holidays. School holiday calendars are not yet imported: the profile stores the jurisdiction needed for a future official-calendar adapter, but the planner must not treat school closures as verified until that adapter is connected.
+The shared `/travel-profile` page stores trip-style, transport and accommodation preferences, travel pace, comfort level, visited destinations, wishlist destinations and annual intentions. It is shared at household level and owner-editable.\n\nThe current public-holiday baseline is only curated for Bavaria (DE-BY). For any other region, the planner deliberately does not reuse Bavaria's holidays. School holiday calendars are not yet imported: the profile stores the jurisdiction needed for a future official-calendar adapter, but the planner must not treat school closures as verified until that adapter is connected.
