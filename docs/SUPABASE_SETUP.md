@@ -8,7 +8,7 @@ Create separate development and production projects. Choose an EU region after c
 
 ## 2. Apply the migration
 
-Run migrations `0001_households_and_trips.sql`, `0002_household_invitations.sql`, and `0003_atomic_trip_save.sql`, and `0004_family_profiles_and_leave.sql` in numerical order using the Supabase CLI or the SQL Editor. Review the SQL and test policies with two different test users before storing real family data.
+Run migrations `0001_households_and_trips.sql`, `0002_household_invitations.sql`, and `0003_atomic_trip_save.sql`, `0004_family_profiles_and_leave.sql`, and `0005_lock_down_membership_updates.sql` in numerical order using the Supabase CLI or the SQL Editor. Review the SQL and test policies with two different test users before storing real family data.
 
 ## 3. Configure authentication
 
