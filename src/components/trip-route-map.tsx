@@ -86,7 +86,7 @@ export function TripRouteMap({ stops }: { stops: TripStop[] }) {
       }
       if (points.length === 1) map.setView(points[0], 9);
       else map.fitBounds(L.latLngBounds(points), { padding: [36, 36], maxZoom: 8 });
-      if (points.length > 1 && roadRoute) L.polyline(roadRoute.coordinates.map(([longitude, latitude]) => [latitude, longitude]), { color: "#E97955", weight: 5, opacity: 0.95 }).addTo(map);\n      else if (points.length > 1) L.polyline(points, { color: "#E97955", weight: 3, opacity: 0.45, dashArray: "7 8" }).addTo(map);
+      if (points.length > 1 && roadRoute) L.polyline(roadRoute.coordinates.map(([longitude, latitude]): LatLng => [latitude, longitude]), { color: "#E97955", weight: 5, opacity: 0.95 }).addTo(map);\n      else if (points.length > 1) L.polyline(points, { color: "#E97955", weight: 3, opacity: 0.45, dashArray: "7 8" }).addTo(map);
       mappedStops.forEach((stop, index) => {
         const icon = L.divIcon({
           className: "",
