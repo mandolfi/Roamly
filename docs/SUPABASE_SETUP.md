@@ -8,7 +8,7 @@ Create separate development and production projects. Choose an EU region after c
 
 ## 2. Apply the migration
 
-Run migrations `0001_households_and_trips.sql` and `0002_household_invitations.sql` in numerical order using the Supabase CLI or the SQL Editor. Review the SQL and test policies with two different test users before storing real family data.
+Run migrations `0001_households_and_trips.sql`, `0002_household_invitations.sql`, and `0003_atomic_trip_save.sql` in numerical order using the Supabase CLI or the SQL Editor. Review the SQL and test policies with two different test users before storing real family data.
 
 ## 3. Configure authentication
 
@@ -25,7 +25,7 @@ Set these locally in `.env.local` and in Vercel project settings for each enviro
 - `NEXT_PUBLIC_SUPABASE_URL`: project URL
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`: publishable/anon key (safe for browser use only because RLS is enabled)
 
-Never expose a service-role key with a `NEXT_PUBLIC_` prefix. The app now uses these variables for Google OAuth, household creation, adult invitations, and shared trip persistence. When the variables are absent, trip drafts continue to use local browser storage.
+Never expose a service-role key with a `NEXT_PUBLIC_` prefix. The app now uses these variables for Google OAuth, household creation, adult invitations, and atomic shared trip persistence. Shared trip saves replace the trip and its child records in one database transaction. When the variables are absent, trip drafts continue to use local browser storage.
 
 ## 5. Security validation before launch
 
