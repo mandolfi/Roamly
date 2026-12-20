@@ -199,12 +199,9 @@ create policy "members_select_household" on public.household_members
 for select to authenticated using (public.is_household_member(household_id));
 create policy "members_insert_owner_only" on public.household_members
 for insert to authenticated with check (public.is_household_owner(household_id));
-create policy "members_update_owner_or_self" on public.household_members
-for update to authenticated using (
-  user_id = auth.uid() or public.is_household_owner(household_id)
-) with check (
-  user_id = auth.uid() or public.is_household_owner(household_id)
-);
+create policy "members_update_owner_only" on public.household_members
+for update to authenticated using (public.is_household_owner(household_id))
+with check (public.is_household_owner(household_id));
 create policy "members_delete_owner_or_self" on public.household_members
 for delete to authenticated using (
   user_id = auth.uid() or public.is_household_owner(household_id)
@@ -263,4 +260,4 @@ grant select, insert, update, delete on public.households, public.household_memb
 to authenticated;
 grant execute on function public.is_household_member(uuid) to authenticated;
 grant execute on function public.is_household_owner(uuid) to authenticated;
-grant execute on function public.create_household(text,text,char,text,text) to authenticated;
+revoke all on function public.create_household(text,text,char,text,text) from public, anon;\ngrant execute on function public.create_household(text,text,char,text,text) to authenticated;
