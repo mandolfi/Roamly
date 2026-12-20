@@ -28,41 +28,18 @@ export async function saveHouseholdTrip(householdId: string, trip: TripPlan) {
     .eq("household_id",householdId).eq("user_id",user.id).maybeSingle();
   if (!membership) return { error: "You are not a member of this household." };
 
-  const tripId = trip.id.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i) ? trip.id : randomUUID();
-  const stopIds = new Map(trip.stops.map(s=>[s.id,randomUUID()]));
-  const { error: tripError } = await supabase.from("trips").upsert({
-    id:tripId, household_id:householdId, title:trip.title, start_date:trip.startDate,
-    end_date:trip.endDate, budget_eur:trip.budgetEur, currency:trip.currency, created_by:user.id,
-    status:"draft", updated_at:new Date().toISOString(),
-  },{onConflict:"id"});
-  if (tripError) return { error: tripError.message };
-
-  const { error: deleteError } = await supabase.from("trip_stops").delete().eq("trip_id",tripId);
-  if (deleteError) return { error: deleteError.message };
-  const stops = trip.stops.map((s,i)=>({id:stopIds.get(s.id),trip_id:tripId,name:s.name,country_code:s.countryCode,
-    arrival_date:s.arrivalDate||null,departure_date:s.departureDate||null,position:i,notes:s.notes??null}));
-  if(stops.length){const {error}=await supabase.from("trip_stops").insert(stops);if(error)return {error:error.message};}
-
-  const legs=trip.transportLegs.filter(l=>stopIds.has(l.fromStopId)&&stopIds.has(l.toStopId)).map((l,i)=>({
-    id:randomUUID(),trip_id:tripId,from_stop_id:stopIds.get(l.fromStopId),to_stop_id:stopIds.get(l.toStopId),
-    mode:l.mode,distance_km:l.distanceKm,estimated_cost_eur:l.estimatedCostEur??0,travellers:l.travellers,
-    vehicle_occupancy:l.vehicleOccupancy??null,fuel_type:l.fuelType??null,position:i,
-  }));
-  if(legs.length){const {error}=await supabase.from("transport_legs").insert(legs);if(error)return {error:error.message};}
-
-  const accommodations=trip.accommodations.filter(a=>stopIds.has(a.stopId)).map(a=>({
-    id:randomUUID(),trip_id:tripId,stop_id:stopIds.get(a.stopId),name:a.name,check_in:a.checkIn||null,
-    check_out:a.checkOut||null,estimated_total_eur:a.estimatedTotalEur,booking_status:a.bookingStatus,
-    booking_url:a.bookingUrl??null,
-  }));
-  if(accommodations.length){const {error}=await supabase.from("accommodations").insert(accommodations);if(error)return {error:error.message};}
-
-  const activities=trip.activities.filter(a=>stopIds.has(a.stopId)).map(a=>({
-    id:randomUUID(),trip_id:tripId,stop_id:stopIds.get(a.stopId),activity_date:a.date||null,title:a.title,
-    category:a.category,estimated_cost_eur:a.estimatedCostEur,booking_url:a.bookingUrl??null,notes:a.notes??null,
-  }));
-  if(activities.length){const {error}=await supabase.from("trip_activities").insert(activities);if(error)return {error:error.message};}
-  return {error:null,tripId};
+  const tripId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(trip.id) ? trip.id : randomUUID();
+  const document = {
+    ...trip, id:tripId,
+    stops:trip.stops.map((stop,position)=>({...stop,position})),
+    transportLegs:trip.transportLegs.map((leg,position)=>({...leg,position})),
+  };
+  const { data, error } = await supabase.rpc("save_household_trip", {
+    target_household_id:householdId,
+    trip_document:document,
+  });
+  if(error)return {error:error.message};
+  return {error:null,tripId:data as string};
 }
 
 export async function loadHouseholdTrip(tripId: string): Promise<{error:string|null;trip:TripPlan|null}> {
