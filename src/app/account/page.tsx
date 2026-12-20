@@ -5,7 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { createHousehold, createInvitation, signOut } from "./actions";
 
-export default async function AccountPage() {
+export default async function AccountPage({searchParams}:{searchParams:Promise<{invite?:string}>}) {
+  const params=await searchParams;
   if (!hasSupabaseEnv()) return <main className="min-h-screen bg-sand p-8 text-ink"><div className="mx-auto max-w-xl rounded-3xl bg-white p-8"><h1 className="text-2xl font-semibold">Account setup pending</h1><p className="mt-3 text-sm text-ink/60">Configure Supabase environment variables and Google OAuth before using accounts.</p><Link className="mt-5 inline-block font-semibold text-ocean" href="/login">Back to sign in</Link></div></main>;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -29,7 +30,7 @@ export default async function AccountPage() {
           <label className="text-[10px] font-semibold text-ink/50">Display name<input name="displayName" placeholder="Partner" className="mt-1 w-full rounded-lg bg-white px-3 py-2.5 text-sm text-ink"/></label>
           <button className="self-end rounded-full bg-ocean px-4 py-2.5 text-xs font-bold text-white">Create invite</button>
         </form>)}
-        <InviteLinkNotice token={""} />}</div>
+        <InviteLinkNotice token={params.invite ?? ""} />}</div>
     </section>
   </div></main>;
 }
