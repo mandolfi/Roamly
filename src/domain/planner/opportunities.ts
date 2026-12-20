@@ -18,8 +18,15 @@ export function generateOpportunities(calendar:HouseholdCalendar,options:Opportu
   const children=calendar.schoolCalendars.filter(c=>!options.childrenTravelling||options.childrenTravelling.includes(c.childId));
   const anchors=calendar.events.filter(e=>e.kind==="public-holiday"||e.kind==="school-holiday");
   const candidates=new Map<string,Opportunity>();
-  for(const event of anchors)for(let before=0;before<=extension;before++)for(let after=0;after<=extension;after++){
-    const startDate=addDays(event.startDate,-before),endDate=addDays(event.endDate,after);
+  for(const event of anchors){
+    const ranges:Array<{startDate:string;endDate:string}>=[];
+    if(event.kind==="school-holiday"){
+      const lengths=[...new Set([minimumDays,Math.min(maxDays,5),Math.min(maxDays,7),maxDays])].filter(n=>n>=minimumDays&&n<=maxDays);
+      for(let start=event.startDate;start<=event.endDate;start=addDays(start,1))for(const length of lengths){const end=addDays(start,length-1);if(end<=event.endDate)ranges.push({startDate:start,endDate:end});}
+    } else {
+      for(let before=0;before<=extension;before++)for(let after=0;after<=extension;after++)ranges.push({startDate:addDays(event.startDate,-before),endDate:addDays(event.endDate,after)});
+    }
+    for(const {startDate,endDate} of ranges){
     const calendarDays=inclusiveDays(startDate,endDate);
     if(calendarDays<minimumDays||calendarDays>maxDays)continue;
     const dates=eachDate(startDate,endDate),leaveByAdult:Record<string,number>={};
@@ -32,15 +39,17 @@ export function generateOpportunities(calendar:HouseholdCalendar,options:Opportu
     }
     if(adults.some(a=>(a.unavailableDates??[]).some(d=>d>=startDate&&d<=endDate)))continue;
     if(event.kind==="school-holiday"&&!children.some(child=>dates.some(date=>child.closedDates.includes(date))))continue;
-    const schoolDaysClosed=dates.filter(date=>children.length>0&&children.every(child=>child.closedDates.includes(date))).length;
-    const personCount=adults.length+children.length;
+    const eventChildren=event.kind==="school-holiday"?children.filter(child=>dates.some(date=>child.closedDates.includes(date))):children;
+    const schoolDaysClosed=dates.filter(date=>eventChildren.length>0&&eventChildren.every(child=>child.closedDates.includes(date))).length;
+    const personCount=adults.length+eventChildren.length;
     const estimatedCostEur=Math.ceil(calendarDays*Math.max(1,personCount)*dailyCost/100)*100;
     const key=`${startDate}/${endDate}`;
     const opportunity:Opportunity={id:`opp-${startDate}-${endDate}`,title:`${event.name} break`,startDate,endDate,calendarDays,leaveByAdult,schoolDaysClosed,
-      estimatedCostEur,costConfidence:"rough",includedAdultIds:adults.map(a=>a.id),includedChildIds:children.map(c=>c.childId),eventIds:[event.id],
+      estimatedCostEur,costConfidence:"rough",includedAdultIds:adults.map(a=>a.id),includedChildIds:eventChildren.map(c=>c.childId),eventIds:[event.id],
       explanation:[`Includes ${event.name} (${event.startDate}–${event.endDate}).`,`${calendarDays} calendar days; leave is calculated per adult's working pattern.`,"Budget is an indicative estimate rounded up to €100, not a live quote."]};
     const existing=candidates.get(key);
     if(!existing||Object.values(leaveByAdult).reduce((a,b)=>a+b,0)<Object.values(existing.leaveByAdult).reduce((a,b)=>a+b,0))candidates.set(key,opportunity);
+    }
   }
   return [...candidates.values()].filter(o=>Object.values(o.leaveByAdult).every(Number.isFinite))
     .sort((a,b)=>a.startDate.localeCompare(b.startDate)||a.endDate.localeCompare(b.endDate));
