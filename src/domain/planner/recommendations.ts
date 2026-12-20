@@ -17,6 +17,8 @@ export interface DestinationSuggestion {
   seasons:string[];
   transport:string[];
   summary:string;
+  accommodation:string[];
+  pace:string[];
 }
 const destinations:DestinationSuggestion[]=[
   {name:"South Tyrol",country:"Italy",styles:["mountains","nature","agriturismo","road-trip"],seasons:["spring","summer","autumn","winter"],transport:["car","train"],summary:"Alpine villages, hikes and family-friendly outdoor stays.",accommodation:["hotel","holiday-home","camping","apartment"],pace:["slow","balanced","active"]},
@@ -46,6 +48,9 @@ export function recommendDestinations(opportunity:Opportunity,profile:TravelProf
     const matchingIntent=place.styles.filter(s=>intentionStyles.some(i=>i.includes(s)));
     if(matchingIntent.length){score+=matchingIntent.length*4;reasons.push("matches an annual travel intention");}
     if(transport.length&&place.transport.some(t=>transport.includes(t))){score+=1;reasons.push("works with a preferred transport mode");}
+    const preferredStays=profile?.preferred_accommodation_types??[];
+    if(preferredStays.length&&place.accommodation.some(t=>preferredStays.includes(t))){score+=2;reasons.push("has accommodation styles you prefer");}
+    if(profile?.travel_pace&&place.pace.includes(profile.travel_pace)){score+=1;reasons.push("fits your preferred travel pace");}
     if(containsPlace(wishlist,place)){score+=8;reasons.push("on your travel wishlist");}
     if(containsPlace(visited,place)){score-=12;reasons.push("already visited — shown lower");}
     return {...place,score,reasons};
