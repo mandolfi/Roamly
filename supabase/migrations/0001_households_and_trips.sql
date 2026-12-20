@@ -135,14 +135,49 @@ language sql
 stable
 security definer
 set search_path = public
-as $$
+as $
   select exists (
     select 1 from public.household_members hm
     where hm.household_id = target_household_id
       and hm.user_id = auth.uid()
       and hm.role = 'owner'
   );
-$$;
+$;
+
+-- The only supported household bootstrap path: create the household and its
+-- first owner atomically. This avoids allowing users to self-join arbitrary IDs.
+create or replace function public.create_household(
+  household_name text,
+  household_home_city text default null,
+  household_home_country char(2) default null,
+  household_timezone text default 'Europe/Berlin',
+  member_display_name text default 'Household owner'
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $
+declare
+  new_household_id uuid;
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required';
+  end if;
+  if nullif(trim(household_name), '') is null then
+    raise exception 'Household name is required';
+  end if;
+
+  insert into public.households(name, home_city, home_country, timezone)
+  values (trim(household_name), household_home_city, household_home_country, coalesce(household_timezone, 'Europe/Berlin'))
+  returning id into new_household_id;
+
+  insert into public.household_members(household_id, user_id, role, display_name)
+  values (new_household_id, auth.uid(), 'owner', coalesce(nullif(trim(member_display_name), ''), 'Household owner'));
+
+  return new_household_id;
+end;
+$;
 
 alter table public.households enable row level security;
 alter table public.household_members enable row level security;
@@ -155,8 +190,6 @@ alter table public.trip_activities enable row level security;
 
 create policy "households_select_member" on public.households
 for select to authenticated using (public.is_household_member(id));
-create policy "households_insert_authenticated" on public.households
-for insert to authenticated with check (true);
 create policy "households_update_owner" on public.households
 for update to authenticated using (public.is_household_owner(id)) with check (public.is_household_owner(id));
 create policy "households_delete_owner" on public.households
@@ -164,11 +197,8 @@ for delete to authenticated using (public.is_household_owner(id));
 
 create policy "members_select_household" on public.household_members
 for select to authenticated using (public.is_household_member(household_id));
-create policy "members_insert_owner_or_self" on public.household_members
-for insert to authenticated with check (
-  user_id = auth.uid()
-  or public.is_household_owner(household_id)
-);
+create policy "members_insert_owner_only" on public.household_members
+for insert to authenticated with check (public.is_household_owner(household_id));
 create policy "members_update_owner_or_self" on public.household_members
 for update to authenticated using (
   user_id = auth.uid() or public.is_household_owner(household_id)
@@ -233,3 +263,4 @@ grant select, insert, update, delete on public.households, public.household_memb
 to authenticated;
 grant execute on function public.is_household_member(uuid) to authenticated;
 grant execute on function public.is_household_owner(uuid) to authenticated;
+grant execute on function public.create_household(text,text,char,text,text) to authenticated;
