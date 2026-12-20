@@ -1,4 +1,3 @@
-import { eachDate } from "./dates";
 import type { HouseholdCalendar, OptimizedPlan, OptimizationMode, OptimizerConstraints, Opportunity } from "./types";
 
 function overlaps(a: Opportunity, b: Opportunity): boolean {
@@ -36,7 +35,7 @@ export function optimizeAnnualPlan(
   const visit = (index: number, cost: number, score: number) => {
     if (visitedNodes++ >= nodeLimit) return;
     if (selected.length > 0 && score > bestScore) {
-      best = [...selected]; bestScore = score; bestCost = cost;
+      best = [...selected]; bestScore = score;
     }
     if (index >= candidates.length || selected.length >= maxTrips) return;
     for (let i = index; i < candidates.length; i++) {
