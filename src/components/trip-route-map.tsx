@@ -86,7 +86,7 @@ export function TripRouteMap({ stops }: { stops: TripStop[] }) {
       }
       if (points.length === 1) map.setView(points[0], 9);
       else map.fitBounds(L.latLngBounds(points), { padding: [36, 36], maxZoom: 8 });
-      if (points.length > 1) L.polyline(points, { color: "#E97955", weight: 3, opacity: 0.45, dashArray: "7 8" }).addTo(map);
+      if (points.length > 1 && roadRoute) L.polyline(roadRoute.coordinates.map(([longitude, latitude]) => [latitude, longitude]), { color: "#E97955", weight: 5, opacity: 0.95 }).addTo(map);\n      else if (points.length > 1) L.polyline(points, { color: "#E97955", weight: 3, opacity: 0.45, dashArray: "7 8" }).addTo(map);
       mappedStops.forEach((stop, index) => {
         const icon = L.divIcon({
           className: "",
@@ -107,7 +107,7 @@ export function TripRouteMap({ stops }: { stops: TripStop[] }) {
       activeMap?.remove();
       if (mapRef.current === activeMap) mapRef.current = null;
     };
-  }, [mappedStops.map(s => s.id + ":" + s.latitude + ":" + s.longitude + ":" + s.name).join("|")]);\n\n  useEffect(() => {\n    if (!roadRoute || !mapRef.current || !window.L) return;\n    const line = window.L.polyline(roadRoute.coordinates.map(([longitude, latitude]) => [latitude, longitude]), { color: "#E97955", weight: 5, opacity: 0.95 });\n    line.addTo(mapRef.current);\n    return () => { /* The map is rebuilt when stop coordinates change. */ };\n  }, [roadRoute]);\n\n  const formatDuration = (minutes: number) => {\n    const hours = Math.floor(minutes / 60);\n    const remaining = Math.round(minutes % 60);\n    return hours ? `${hours} h ${remaining} min` : `${remaining} min`;\n  };
+  }, [mappedStops.map(s => s.id + ":" + s.latitude + ":" + s.longitude + ":" + s.name).join("|"), roadRoute]);\n\n  const formatDuration = (minutes: number) => {\n    const hours = Math.floor(minutes / 60);\n    const remaining = Math.round(minutes % 60);\n    return hours ? `${hours} h ${remaining} min` : `${remaining} min`;\n  };
 
   return <div className="relative overflow-hidden rounded-2xl bg-[#E8EFEA]">
     <div ref={containerRef} className="h-[340px] w-full md:h-[430px]" role="region" aria-label="Interactive trip route map" />
