@@ -41,5 +41,5 @@ export function buildDailyItinerary(trip: Pick<TripPlan, "startDate" | "endDate"
 
 export function formatItineraryDate(value: string, locale = "en-GB") {
   const date = parseDate(value);
-  return date ? new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" }).format(date) : value;
+  return date ? new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(date) : value;
 }
