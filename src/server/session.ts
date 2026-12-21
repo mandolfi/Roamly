@@ -10,6 +10,7 @@ import { getStore, type AppUser, type Store } from "./store";
 export const DEV_COOKIE = "roamly_dev_user";
 
 export const getUser = cache(async (): Promise<AppUser | null> => {
+  const jar = await cookies(); // always read cookies so pages using the session are never prerendered
   if (supabaseEnv()) {
     const sb = await supabaseServer();
     const { data } = await sb.auth.getUser();
@@ -19,7 +20,7 @@ export const getUser = cache(async (): Promise<AppUser | null> => {
     return { id: u.id, email: u.email ?? "", name: meta.full_name ?? meta.name ?? u.email ?? "" };
   }
   if (devMode()) {
-    const c = (await cookies()).get(DEV_COOKIE)?.value;
+    const c = jar.get(DEV_COOKIE)?.value;
     return c ? { id: c, email: `${c}@localhost`, name: "Sviluppo locale" } : null;
   }
   return null;
