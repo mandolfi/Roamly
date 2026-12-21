@@ -2,8 +2,10 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarDays, Check, Leaf, Plus, Sparkles, Trash2, X } from "lucide-react";
-import { Badge, Card, DestinationPhoto, inputCls, labelCls, useApp } from "@/components/app-shell";
+import { Bookmark, CalendarDays, Check, ChevronRight, Leaf, Luggage, MapPin, Plus, Sparkles, Trash2, Users, Wallet, X } from "lucide-react";
+import { Badge, DestinationPhoto, inputCls, labelCls, useApp } from "@/components/app-shell";
+import { PageHero, PhotoEmptyState, SectionCard, SectionTitle, StatPill, btnGhost, btnOcean, btnPrimary } from "@/components/page-hero";
+import { IMAGES } from "@/lib/images";
 import { formatDate, formatEur } from "@/i18n/messages";
 import { buildHouseholdCalendar, listRegions, SUPPORTED_MARKETS } from "@/domain/planner/calendars";
 import { generateOpportunities } from "@/domain/planner/opportunities";
@@ -43,6 +45,8 @@ export default function YearPage() {
     mode, optimizeAnnualPlan(built.calendar, opportunities, { mode, annualBudgetEur: h.budgetEur, maxTrips: 8 }),
   ])) as Record<OptimizationMode, ReturnType<typeof optimizeAnnualPlan>>, [built, opportunities, h.budgetEur]);
   const plan = plans[state.mode];
+  const planCo2 = plan.selected.reduce((sum, o) => sum + (o.estimatedCo2eKg ?? 0), 0);
+  const planLeaveDays = Object.values(plan.leaveUsedByAdult).reduce((a, b) => a + b, 0);
   const accepted = opportunities.filter((o) => state.decisions[o.id] === "accepted");
   const visible = opportunities.filter((o) => state.decisions[o.id] !== "rejected");
 
@@ -97,38 +101,41 @@ export default function YearPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 pb-20 pt-8 sm:px-6">
-      <div className="overflow-hidden rounded-[2rem] bg-ink text-white shadow-soft">
-        <div className="grid lg:grid-cols-[1.2fr_.8fr]">
-          <div className="p-7 sm:p-10">
-            <div className="flex items-center gap-2 text-xs font-bold tracking-[.18em] text-[#A9D3D0]"><Sparkles size={14} /> {t("annualPlanner").toUpperCase()} · {state.year}</div>
-            <h1 className="mt-4 text-4xl font-extrabold tracking-tight sm:text-5xl">{t("heroTitle")}</h1>
-            <p className="mt-4 max-w-xl text-sm leading-6 text-white/70">
-              Deterministic calendar and leave calculations per adult, school constraints for children, three optimization modes with explained trade-offs.
-              You accept or reject every suggestion — Roamly never commits for you.
-            </p>
-            <div className="mt-6 flex flex-wrap gap-2 text-xs font-semibold">
-              <span className="rounded-full bg-white/10 px-3 py-2"><CalendarDays className="mr-1 inline" size={14} />{h.city} · {h.region}</span>
-              <Badge kind="verified">{t("verified")}: {built.publicHolidays.sourceName}</Badge>
-              {built.schoolHolidays.supported
-                ? <Badge kind="verified">{t("schoolClosed")}: {built.schoolHolidays.sourceName}</Badge>
-                : <Badge kind="estimate">{t("unsupportedCalendar")}</Badge>}
-            </div>
+      <PageHero
+        image={IMAGES.dolomites}
+        size="lg"
+        eyebrow={<><Sparkles size={13} /> {t("annualPlanner")} · {state.year} · {modeLabel(state.mode)}</>}
+        title={t("heroTitle")}
+        subtitle="Deterministic calendar and leave calculations per adult, school constraints for children, three optimization modes with explained trade-offs. You accept or reject every suggestion — Roamly never commits for you."
+      >
+        {plan.totalCalendarDays > 0 && (
+          <div className="grid max-w-3xl grid-cols-2 gap-2.5 lg:grid-cols-4">
+            <StatPill tone="white" icon={<CalendarDays size={18} />} value={plan.totalCalendarDays} label={t("travelDays")} />
+            <StatPill tone="white" icon={<Luggage size={18} />} value={planLeaveDays} label={t("leaveUsed")} />
+            <StatPill tone="white" icon={<Wallet size={18} />} value={formatEur(language, plan.totalEstimatedCostEur)} label={t("estimatedCost")} />
+            <StatPill tone="leaf" icon={<Leaf size={18} />} value={`${Math.round(planCo2)} kg`} label="CO₂e" />
           </div>
-          <DestinationPhoto name="Italian Riviera coast" className="min-h-56 lg:min-h-full" />
+        )}
+        <div className="mt-4 flex flex-wrap items-center gap-2 text-xs font-semibold">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-2 text-white backdrop-blur-md"><MapPin size={14} />{h.city} · {h.region}</span>
+          <Badge kind="verified">{t("verified")}: {built.publicHolidays.sourceName}</Badge>
+          {built.schoolHolidays.supported
+            ? <Badge kind="verified">{t("schoolClosed")}: {built.schoolHolidays.sourceName}</Badge>
+            : <Badge kind="estimate">{t("unsupportedCalendar")}</Badge>}
         </div>
-      </div>
+      </PageHero>
 
       {built.warnings.length > 0 && (
-        <div className="mt-5 rounded-3xl bg-amber-50 p-5 text-sm leading-6 text-amber-900" role="note">
+        <div className="mt-5 rounded-[1.75rem] bg-amber-50 p-5 text-sm leading-6 text-amber-900" role="note">
           {built.warnings.map((w) => <p key={w}>⚠️ {w}</p>)}
         </div>
       )}
-      {notice && <p className="mt-5 rounded-3xl bg-emerald-50 p-5 text-sm font-semibold text-emerald-900" role="status">{notice}</p>}
+      {notice && <p className="mt-5 rounded-[1.75rem] bg-emerald-50 p-5 text-sm font-semibold text-emerald-900" role="status">{notice}</p>}
 
       <section className="mt-6 grid gap-5 lg:grid-cols-[360px_1fr]">
         <div className="space-y-5">
-          <Card>
-            <h2 className="font-extrabold">{t("family")} & {t("calendar")}</h2>
+          <SectionCard>
+            <SectionTitle icon={<Users size={17} />}>{t("family")} &amp; {t("calendar")}</SectionTitle>
             <div className="mt-4 grid grid-cols-2 gap-3">
               <label className={labelCls}>{t("year")}
                 <select className={inputCls} value={state.year} onChange={(e) => update((s) => ({ ...s, year: Number(e.target.value) }))}>
@@ -164,15 +171,15 @@ export default function YearPage() {
               {t("source")}: {built.publicHolidays.sourceName} ({built.publicHolidays.confidence}).
               {built.schoolHolidays.supported ? ` School: ${built.schoolHolidays.sourceName}${built.schoolHolidays.verifiedAt ? `, verified ${built.schoolHolidays.verifiedAt}` : ""}.` : ` ${built.schoolHolidays.note}`}
             </p>
-          </Card>
+          </SectionCard>
 
-          <Card>
-            <h2 className="font-extrabold">{t("closures")}</h2>
+          <SectionCard>
+            <SectionTitle icon={<CalendarDays size={17} />}>{t("closures")}</SectionTitle>
             <ul className="mt-3 space-y-2 text-sm">
               {state.closures.map((c) => (
                 <li key={c.id} className="flex items-center justify-between gap-2 rounded-xl bg-sand px-3 py-2">
                   <span><strong>{c.name}</strong><span className="block text-xs text-ink/50">{formatDate(language, c.startDate)} – {formatDate(language, c.endDate)}</span></span>
-                  <button aria-label={t("remove")} className="text-red-700" onClick={() => update((s) => ({ ...s, closures: s.closures.filter((x) => x.id !== c.id) }))}><Trash2 size={15} /></button>
+                  <button aria-label={t("remove")} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-red-50 text-red-700" onClick={() => update((s) => ({ ...s, closures: s.closures.filter((x) => x.id !== c.id) }))}><Trash2 size={15} /></button>
                 </li>
               ))}
             </ul>
@@ -182,7 +189,7 @@ export default function YearPage() {
                 <input type="date" aria-label="Start" className={inputCls} value={closureStart} onChange={(e) => setClosureStart(e.target.value)} />
                 <input type="date" aria-label="End" className={inputCls} value={closureEnd} onChange={(e) => setClosureEnd(e.target.value)} />
               </div>
-              <button className="rounded-full bg-ocean px-4 py-2.5 text-xs font-bold text-white"
+              <button className={`${btnOcean} w-full`}
                 onClick={() => { if (closureName && closureStart && closureEnd && closureEnd >= closureStart) update((s) => ({ ...s, closures: [...s.closures, { id: newId("closure"), name: closureName, startDate: closureStart, endDate: closureEnd, kind: "company-closure" }] })); }}>
                 <Plus className="mr-1 inline" size={14} />{t("add")}
               </button>
@@ -193,15 +200,15 @@ export default function YearPage() {
                 <input type="date" aria-label="Custom start" className={inputCls} value={customStart} onChange={(e) => setCustomStart(e.target.value)} />
                 <input type="date" aria-label="Custom end" className={inputCls} value={customEnd} onChange={(e) => setCustomEnd(e.target.value)} />
               </div>
-              <button className="mt-2 w-full rounded-full border border-ink/15 px-4 py-2.5 text-xs font-bold" onClick={addCustom}>Add personal window</button>
+              <button className={`${btnGhost} mt-2 w-full`} onClick={addCustom}>Add personal window</button>
             </div>
-          </Card>
+          </SectionCard>
 
-          <Card>
-            <h2 className="font-extrabold">{t("whoIsFree")}</h2>
+          <SectionCard>
+            <SectionTitle icon={<Users size={17} />}>{t("whoIsFree")}</SectionTitle>
             <div className="mt-4 grid grid-cols-3 gap-2 text-center">
               {months.map((m) => (
-                <div key={m.month} className={`rounded-2xl px-2 py-3 ${m.trips.length ? "bg-ocean text-white" : "bg-sand"}`}>
+                <div key={m.month} className={`rounded-2xl px-2 py-3.5 ${m.trips.length ? "bg-ocean text-white shadow-sm" : "bg-sand"}`}>
                   <div className="text-xs font-extrabold">{m.month}</div>
                   <div className={`mt-1 text-[10px] leading-4 ${m.trips.length ? "text-white/80" : "text-ink/50"}`}>
                     {m.events.length} holidays{m.trips.length ? ` · ${m.trips.length} trip${m.trips.length > 1 ? "s" : ""}` : ""}
@@ -217,92 +224,124 @@ export default function YearPage() {
                 ))}
               </ul>
             </details>
-          </Card>
+          </SectionCard>
         </div>
 
         <div className="space-y-5">
-          <Card>
-            <h2 className="font-extrabold">{t("compareModes")}</h2>
-            <div className="mt-4 grid gap-3 md:grid-cols-3">
+          <SectionCard>
+            <SectionTitle icon={<Sparkles size={17} />}>{t("compareModes")}</SectionTitle>
+            <div className="mt-5 grid gap-3.5 md:grid-cols-3">
               {MODES.map((mode) => {
                 const p = plans[mode];
                 const co2 = p.selected.reduce((sum, o) => sum + (o.estimatedCo2eKg ?? 0), 0);
+                const active = state.mode === mode;
                 return (
-                  <article key={mode} className={`rounded-3xl border-2 p-5 ${state.mode === mode ? "border-ocean bg-sky/40" : "border-ink/10"}`}>
-                    <h3 className="font-extrabold">{modeLabel(mode)}</h3>
-                    <dl className="mt-3 space-y-1.5 text-sm">
-                      <div className="flex justify-between"><dt className="text-ink/55">{t("daysAway")}</dt><dd className="font-extrabold">{p.totalCalendarDays}</dd></div>
-                      <div className="flex justify-between"><dt className="text-ink/55">{t("tripsSelected")}</dt><dd className="font-bold">{p.selected.length}</dd></div>
-                      <div className="flex justify-between"><dt className="text-ink/55">{t("estimatedCost")}</dt><dd className="font-bold">{formatEur(language, p.totalEstimatedCostEur)}</dd></div>
-                      <div className="flex justify-between"><dt className="text-ink/55">{t("budgetRemaining")}</dt><dd className="font-bold">{formatEur(language, p.unusedBudgetEur)}</dd></div>
-                      <div className="flex justify-between"><dt className="text-ink/55">CO₂e</dt><dd className="font-bold">{Math.round(co2)} kg</dd></div>
+                  <article key={mode} aria-current={active || undefined}
+                    className={`flex flex-col rounded-[1.75rem] border-2 p-5 transition duration-300 hover:-translate-y-0.5 hover:shadow-soft ${active ? "border-ocean bg-sky/50 shadow-soft" : "border-ink/10 bg-white"}`}>
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="font-extrabold tracking-tight">{modeLabel(mode)}</h3>
+                      {active && <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-ocean text-white"><Check size={15} /></span>}
+                    </div>
+                    <div className="mt-4 flex items-end gap-2">
+                      <span className="text-4xl font-extrabold leading-none tracking-tight">{p.totalCalendarDays}</span>
+                      <span className="pb-0.5 text-xs font-semibold uppercase tracking-wide text-ink/50">{t("daysAway")}</span>
+                    </div>
+                    <dl className="mt-4 space-y-2 border-t border-ink/10 pt-4 text-sm">
+                      <div className="flex justify-between gap-2"><dt className="text-ink/55">{t("tripsSelected")}</dt><dd className="font-extrabold">{p.selected.length}</dd></div>
+                      <div className="flex justify-between gap-2"><dt className="text-ink/55">{t("estimatedCost")}</dt><dd className="font-extrabold">{formatEur(language, p.totalEstimatedCostEur)}</dd></div>
+                      <div className="flex justify-between gap-2"><dt className="text-ink/55">{t("budgetRemaining")}</dt><dd className="font-bold">{formatEur(language, p.unusedBudgetEur)}</dd></div>
+                      <div className="flex justify-between gap-2"><dt className="flex items-center gap-1 text-ink/55"><Leaf size={13} className="text-leaf" />CO₂e</dt><dd className="font-bold">{Math.round(co2)} kg</dd></div>
                     </dl>
                     <ul className="mt-3 list-disc space-y-1 pl-4 text-[11px] leading-4 text-ink/55">
                       {(p.explanations ?? []).slice(0, 3).map((x) => <li key={x}>{x}</li>)}
                     </ul>
-                    <button onClick={() => applyPlan(mode)} className="mt-4 w-full rounded-full bg-coral px-4 py-2.5 text-xs font-bold text-white">{t("optimizeYear")}</button>
+                    <div className="mt-auto pt-5">
+                      <button onClick={() => applyPlan(mode)} aria-pressed={active} className={`${active ? btnOcean : btnPrimary} w-full`}>
+                        {t("optimizeYear")}
+                      </button>
+                    </div>
                   </article>
                 );
               })}
             </div>
             <p className="mt-4 flex items-center gap-2 text-xs text-ink/50"><Leaf size={14} className="text-leaf" />{t("indicativeEstimate")} {t("firstTripFree")}; {t("additionalTrip").toLowerCase()}.</p>
-          </Card>
+          </SectionCard>
 
-          <Card>
-            <div className="flex flex-wrap items-end justify-between gap-2">
-              <h2 className="font-extrabold">{t("candidateWindows")} {state.year}</h2>
-              <span className="text-xs text-ink/45">{visible.length} / {opportunities.length}</span>
-            </div>
+          <SectionCard>
+            <SectionTitle icon={<MapPin size={17} />}
+              action={<span className="rounded-full bg-sand px-3 py-1.5 text-xs font-bold text-ink/55">{visible.length} / {opportunities.length}</span>}>
+              {t("candidateWindows")} {state.year}
+            </SectionTitle>
             <div className="mt-5 space-y-3">
               {visible.slice(0, 40).map((opp) => {
                 const decision = state.decisions[opp.id];
                 const suggestions = recommendDestinations(opp, signals, 3);
                 const excludedChildren = h.children.filter((c) => !opp.includedChildIds.includes(c.id));
+                const lead = suggestions[0];
                 return (
-                  <article key={opp.id} className={`rounded-3xl border p-5 ${decision === "accepted" ? "border-ocean/50 bg-sky/30" : "border-ink/10"}`}>
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <div className="text-xs font-bold text-ocean">{formatDate(language, opp.startDate)} – {formatDate(language, opp.endDate)}</div>
-                        <h3 className="mt-1 font-extrabold">{opp.title}</h3>
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          <Badge kind="neutral">{opp.calendarDays} {t("daysAway").toLowerCase()}</Badge>
-                          <Badge kind="estimate">~{formatEur(language, opp.estimatedCostEur)}</Badge>
-                          {opp.estimatedCo2eKg != null && <Badge kind="estimate">{Math.round(opp.estimatedCo2eKg)} kg CO₂e</Badge>}
+                  <article key={opp.id}
+                    className={`group overflow-hidden rounded-[1.75rem] border-2 bg-white transition duration-300 hover:-translate-y-0.5 hover:shadow-soft ${decision === "accepted" ? "border-ocean/60 shadow-soft" : "border-ink/10"}`}>
+                    <div className="grid sm:grid-cols-[210px_1fr]">
+                      <div className="relative">
+                        <DestinationPhoto name={lead?.name ?? opp.title} className="h-44 w-full sm:h-full sm:min-h-[15rem]" />
+                        <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-extrabold text-ink backdrop-blur">
+                          <CalendarDays size={12} className="text-ocean" />{opp.calendarDays} {t("daysAway").toLowerCase()}
+                        </span>
+                        {opp.estimatedCo2eKg != null && (
+                          <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-[#E7F2EA]/95 px-2.5 py-1 text-[11px] font-extrabold text-leaf backdrop-blur">
+                            <Leaf size={12} />{Math.round(opp.estimatedCo2eKg)} kg CO₂e
+                          </span>
+                        )}
+                      </div>
+                      <div className="min-w-0 p-5">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="text-xs font-extrabold uppercase tracking-wide text-ocean">{formatDate(language, opp.startDate)} – {formatDate(language, opp.endDate)}</div>
+                            <h3 className="mt-1 text-lg font-extrabold tracking-tight">{opp.title}</h3>
+                            {lead && <p className="mt-0.5 flex items-center gap-1 text-sm font-semibold text-ink/60"><MapPin size={14} className="shrink-0 text-coral" />{lead.name} · {lead.country}</p>}
+                          </div>
+                          <div className="flex shrink-0 gap-1.5">
+                            <button aria-label={t("accept")} title={t("accept")} aria-pressed={decision === "accepted"} onClick={() => setDecision(opp, "accepted")} className={`grid h-11 w-11 place-items-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean ${decision === "accepted" ? "bg-ocean text-white" : "bg-sand hover:bg-sky"}`}><Check size={17} /></button>
+                            <button aria-label={t("saved")} title={t("saved")} aria-pressed={decision === "saved"} onClick={() => setDecision(opp, "saved")} className={`inline-flex h-11 items-center gap-1 rounded-full px-3.5 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean ${decision === "saved" ? "bg-ink text-white" : "bg-sand hover:bg-sky"}`}><Bookmark size={14} />{t("save")}</button>
+                            <button aria-label={t("reject")} title={t("reject")} onClick={() => setDecision(opp, "rejected")} className="grid h-11 w-11 place-items-center rounded-full bg-sand transition hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean"><X size={17} /></button>
+                          </div>
+                        </div>
+                        <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+                          <span className="text-sm"><strong className="text-xl font-extrabold tracking-tight">~{formatEur(language, opp.estimatedCostEur)}</strong> <span className="text-xs font-semibold text-ink/50">{t("estimatedCost").toLowerCase()}</span></span>
+                          <Badge kind="estimate">{t("estimate")}</Badge>
                           {opp.includedChildIds.length > 0 && <Badge kind="verified">{t("schoolClosed")}</Badge>}
                           {excludedChildren.length > 0 && state.profile.withChildren && <Badge kind="estimate">{t("schoolOpenWarning")}: {excludedChildren.map((c) => c.name).join(", ")}</Badge>}
                         </div>
-                      </div>
-                      <div className="flex gap-1.5">
-                        <button aria-label={t("accept")} title={t("accept")} onClick={() => setDecision(opp, "accepted")} className={`rounded-full p-2.5 ${decision === "accepted" ? "bg-ocean text-white" : "bg-sand"}`}><Check size={16} /></button>
-                        <button aria-label={t("saved")} title={t("saved")} onClick={() => setDecision(opp, "saved")} className={`rounded-full px-3 text-xs font-bold ${decision === "saved" ? "bg-ink text-white" : "bg-sand"}`}>{t("save")}</button>
-                        <button aria-label={t("reject")} title={t("reject")} onClick={() => setDecision(opp, "rejected")} className="rounded-full bg-sand p-2.5"><X size={16} /></button>
-                      </div>
-                    </div>
-                    <p className="mt-3 text-xs leading-5 text-ink/60">
-                      {h.adults.map((a) => `${a.name}: ${opp.leaveByAdult[a.id] ?? 0} leave`).join(" · ")}
-                      {opp.costBreakdown && <> · Transport ~{formatEur(language, opp.costBreakdown.transport)} · Stay ~{formatEur(language, opp.costBreakdown.accommodation)} · Activities/food ~{formatEur(language, opp.costBreakdown.activitiesFood)}</>}
-                    </p>
-                    <p className="mt-1 text-[11px] leading-4 text-ink/45">{opp.explanation.slice(0, 2).join(" ")}</p>
-                    <div className="mt-4 grid gap-2 sm:grid-cols-3">
-                      {suggestions.map((place) => (
-                        <div key={place.name} className="rounded-2xl bg-sand/70 p-3">
-                          <div className="text-xs font-extrabold">{place.name}</div>
-                          <div className="text-[11px] text-ink/50">{place.country} · crowd {place.crowdLevel}/5 · cost {place.costLevel}/5</div>
-                          <div className="mt-1 text-[11px] leading-4 text-ocean">{(place.reasons ?? []).slice(0, 2).join(" · ")}</div>
+                        <p className="mt-3 text-xs leading-5 text-ink/60">
+                          {h.adults.map((a) => `${a.name}: ${opp.leaveByAdult[a.id] ?? 0} leave`).join(" · ")}
+                          {opp.costBreakdown && <> · Transport ~{formatEur(language, opp.costBreakdown.transport)} · Stay ~{formatEur(language, opp.costBreakdown.accommodation)} · Activities/food ~{formatEur(language, opp.costBreakdown.activitiesFood)}</>}
+                        </p>
+                        <p className="mt-1 text-[11px] leading-4 text-ink/45">{opp.explanation.slice(0, 2).join(" ")}</p>
+                        <div className="mt-4 grid gap-2 sm:grid-cols-3">
+                          {suggestions.map((place) => (
+                            <div key={place.name} className="overflow-hidden rounded-2xl bg-sand/80">
+                              <DestinationPhoto name={place.name} className="h-16 w-full" />
+                              <div className="p-3">
+                                <div className="text-xs font-extrabold">{place.name}</div>
+                                <div className="text-[11px] text-ink/50">{place.country} · crowd {place.crowdLevel}/5 · cost {place.costLevel}/5</div>
+                                <div className="mt-1 text-[11px] leading-4 text-ocean">{(place.reasons ?? []).slice(0, 2).join(" · ")}</div>
+                              </div>
+                            </div>
+                          ))}
                         </div>
-                      ))}
-                    </div>
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      <button onClick={() => createTrip(opp)} className="rounded-full bg-coral px-5 py-2.5 text-xs font-bold text-white">{t("createTrip")}</button>
-                      <Link href="/discovery" className="rounded-full border border-ink/15 px-5 py-2.5 text-xs font-bold">{t("alternatives")}</Link>
-                      <Link href="/advisor" className="rounded-full border border-ink/15 px-5 py-2.5 text-xs font-bold">{t("navAdvisor")}</Link>
+                        <div className="mt-4 flex flex-wrap gap-2">
+                          <button onClick={() => createTrip(opp)} className={btnPrimary}>{t("createTrip")}<ChevronRight size={15} /></button>
+                          <Link href="/discovery" className={btnGhost}>{t("alternatives")}</Link>
+                          <Link href="/advisor" className={btnGhost}>{t("navAdvisor")}</Link>
+                        </div>
+                      </div>
                     </div>
                   </article>
                 );
               })}
-              {visible.length === 0 && <p className="text-sm text-ink/50">{t("empty")}</p>}
+              {visible.length === 0 && <PhotoEmptyState image={IMAGES.lakeGarda} title={t("empty")}><Link href="/discovery" className={btnPrimary}>{t("heroSecondary")}</Link></PhotoEmptyState>}
             </div>
-          </Card>
+          </SectionCard>
         </div>
       </section>
     </div>
