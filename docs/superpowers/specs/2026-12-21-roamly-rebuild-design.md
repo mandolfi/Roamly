@@ -198,7 +198,11 @@ Riferimento visivo: `bozze/planner-anno-v1.html`, opzione A, approvata dal fonda
 
 ### 3.5 Pianificazione del viaggio
 
-- **Meta singola** (città, mare, montagna): basi e date, alloggio, cose da vedere, budget.
+- **Mappa in ogni viaggio** (richiesta del fondatore): nei tour mostra il percorso con tappe e basi; nelle
+  mete singole mostra alloggio e punti di interesse (musei, attività, intrattenimento, ristoranti) con
+  colori per categoria. Cliccare un punto sulla mappa evidenzia la voce nel piano e viceversa.
+- **Meta singola** (città, mare, montagna): basi e date, alloggio, cose da vedere raggruppate per giorno,
+  budget.
 - **Tour / road trip:** piano giorno per giorno come lo "Trip planner" dell'Excel: data, partenza, tappa,
   arrivo, km, ore di guida, dove si dorme, cosa si vede, costi del giorno (carburante, pedaggi, parcheggio,
   pasti, attività, alloggio). Mappa con il percorso. Totale confrontato con il budget del planner.
