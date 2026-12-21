@@ -1,0 +1,108 @@
+import type { ISODate } from "../calendar/dates";
+import type { TripType } from "../household/types";
+
+export type TripStatus = "idea" | "scelto" | "in_pianificazione" | "pianificato" | "prenotato" | "fatto";
+export const STATUS_ORDER: TripStatus[] = ["idea", "scelto", "in_pianificazione", "pianificato", "prenotato", "fatto"];
+
+export type LatLng = { lat: number; lng: number };
+
+export type Place = LatLng & { name: string; country?: string };
+
+export type PoiCategory = "museo" | "attivita" | "natura" | "ristorante" | "intrattenimento" | "altro";
+
+export type Poi = LatLng & {
+  id: string;
+  name: string;
+  category: PoiCategory;
+  note?: string;
+  url?: string;
+  /** Day index (0-based) it is planned for, if any. */
+  day?: number;
+  price?: number;
+};
+
+export type Lodging = {
+  id: string;
+  name: string;
+  kind: "hotel" | "appartamento" | "insolito" | "campeggio";
+  url: string;
+  priceFrom?: number;
+  priceTotal?: number;
+  seenAt?: ISODate;
+  central?: boolean;
+  freeCancellationUntil?: ISODate;
+  breakfast?: boolean;
+  pool?: boolean;
+  parking?: boolean;
+  sleeping?: string;
+  rating?: number;
+  note?: string;
+  lat?: number;
+  lng?: number;
+  chosen?: boolean;
+};
+
+/** A place where the family sleeps for consecutive nights. */
+export type Base = {
+  id: string;
+  place: Place;
+  from: ISODate;
+  to: ISODate;
+  lodgings: Lodging[];
+};
+
+export type TripDay = {
+  date: ISODate;
+  start?: string;
+  stops: string[];
+  end?: string;
+  km?: number;
+  driveHours?: number;
+  costs: { fuel?: number; tolls?: number; parking?: number; food?: number; activities?: number; other?: number };
+  note?: string;
+};
+
+export type BookingKind = "volo" | "treno" | "auto" | "alloggio" | "biglietti" | "assicurazione" | "altro";
+
+export type Booking = {
+  id: string;
+  kind: BookingKind;
+  title: string;
+  dates?: string;
+  url?: string;
+  seenPrice?: number;
+  realPrice?: number;
+  status: "da_prenotare" | "prenotato";
+  confirmation?: string;
+  cancelBy?: ISODate;
+  note?: string;
+};
+
+export type Trip = {
+  id: string;
+  householdId: string;
+  year: number;
+  periodId?: string;
+  from: ISODate;
+  to: ISODate;
+  title: string;
+  type: TripType;
+  status: TripStatus;
+  travellers: string[];
+  destination?: Place;
+  /** Route stops for tours (in order, excluding home). */
+  stops: Place[];
+  bases: Base[];
+  pois: Poi[];
+  days: TripDay[];
+  bookings: Booking[];
+  decisions: string[];
+  openQuestions: string[];
+  /** Rough budget inputs from the planner. */
+  budget: { transport: number; useCar: boolean; km: number; lodging: boolean };
+  photoUrl?: string;
+  photoCredit?: string;
+  kidsMission?: unknown;
+  createdAt: string;
+  updatedAt: string;
+};
