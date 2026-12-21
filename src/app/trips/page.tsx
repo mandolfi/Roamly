@@ -1,12 +1,13 @@
 "use client";
 import Link from "next/link";
 import { CalendarDays, Download, Globe2, Luggage, MapPin, Sparkles, Trash2 } from "lucide-react";
-import { downloadTripPdf } from "@/domain/trips/pdf";
+import { downloadTripPdf, type PdfChild } from "@/domain/trips/pdf";
+import { downloadKidsMissionPdf } from "@/domain/trips/pdf-kids";
 import { Badge, DestinationPhoto, inputCls, labelCls, useApp } from "@/components/app-shell";
 import { PageHero, PhotoEmptyState, SectionCard, SectionTitle, StatPill, btnOcean, btnPrimary } from "@/components/page-hero";
 import { IMAGES } from "@/lib/images";
 import { formatDate, formatEur } from "@/i18n/messages";
-import type { TripMeta } from "@/lib/local-state";
+import { childAge, type TripMeta } from "@/lib/local-state";
 
 const STATUSES: TripMeta["status"][] = ["planned", "booked", "completed", "cancelled"];
 export default function TripsPage() {
@@ -76,6 +77,12 @@ export default function TripsPage() {
         <section className="mt-6 grid gap-5 md:grid-cols-2">
           {state.trips.map((trip) => {
             const meta = metaOf(trip.id);
+            const pdfChildren: PdfChild[] = trip.travellers
+              .filter((x) => x.ageBand === "child")
+              .map((x) => {
+                const child = state.household.children.find((c) => c.name === x.displayName);
+                return { name: x.displayName, age: child ? childAge(child, Number(trip.startDate.slice(0, 4)) || state.year) : undefined };
+              });
             const deadlines = meta.bookings.filter((b) => b.cancellationDeadline).sort((a, b) => (a.cancellationDeadline ?? "").localeCompare(b.cancellationDeadline ?? ""));
             return (
               <article key={trip.id} className="group overflow-hidden rounded-[1.75rem] bg-white shadow-soft transition duration-300 hover:-translate-y-1 hover:shadow-xl">
@@ -116,7 +123,10 @@ export default function TripsPage() {
                   )}
                   <div className="mt-5 flex flex-wrap gap-2">
                     <Link href="/trip" className={btnOcean}>{t("tripPlanner")}</Link>
-                    <button className={btnPrimary} onClick={() => downloadTripPdf(trip, meta.bookings)}><Download size={15} />{t("downloadPdf")}</button>
+                    <button className={btnPrimary} onClick={() => downloadTripPdf(trip, meta.bookings, { language })}><Download size={15} />{t("downloadPdf")}</button>
+                    {pdfChildren.length > 0 && (
+                      <button className={btnPrimary} onClick={() => downloadKidsMissionPdf(trip, pdfChildren, { language })}><Sparkles size={15} />{t("downloadMissionPdf")}</button>
+                    )}
                     <button className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-red-50 px-5 text-sm font-bold text-red-700 transition hover:bg-red-100"
                       onClick={() => update((s) => ({ ...s, trips: s.trips.filter((x) => x.id !== trip.id) }))}><Trash2 size={13} />{t("remove")}</button>
                   </div>
