@@ -149,11 +149,11 @@ export function TripRouteMap({ stops }: { stops: TripStop[] }) {
     return hours ? `${hours} h ${remaining} min` : `${remaining} min`;
   };
 
-  return <div className="relative overflow-hidden rounded-2xl bg-[#E8EFEA]">
-    <div ref={containerRef} className="h-[340px] w-full md:h-[430px]" role="region" aria-label="Interactive trip route map" />
-    {error ? <div className="absolute inset-x-3 bottom-3 rounded-xl bg-white/95 p-3 text-xs text-ink shadow">{error} Check your internet connection and reload the page.</div> : null}
-    {mappedStops.length > 1 ? <div className="absolute right-3 top-3 max-w-[230px] rounded-xl bg-white/95 px-3 py-2 text-[10px] text-ink shadow">{routeStatus === "loading" ? "Calculating indicative driving route…" : routeStatus === "ready" && roadRoute ? <><strong>{Math.round(roadRoute.distanceKm)} km</strong> driving · <strong>{formatDuration(roadRoute.durationMinutes)}</strong><div className="mt-1 text-[9px] text-ink/50">Indicative OSRM estimate, not live traffic.</div></> : routeStatus === "unavailable" ? "Driving route unavailable; showing straight-line stop connections." : "Driving route not available."}</div> : null}
-    {!mappedStops.length ? <div className="absolute left-3 top-3 rounded-xl bg-white/95 px-3 py-2 text-[10px] text-ink/60">Add latitude and longitude to a stop to show it on the map.</div> : null}
-    {mappedStops.length < stops.length ? <div className="absolute bottom-3 left-3 rounded-xl bg-white/95 px-3 py-2 text-[10px] text-ink/60">{stops.length - mappedStops.length} stop(s) without coordinates are not shown.</div> : null}
+  return <div className="relative overflow-hidden rounded-[1.4rem] bg-[#E8EFEA] ring-1 ring-ink/10">
+    <div ref={containerRef} className="h-[320px] w-full sm:h-[400px] lg:h-[460px]" role="region" aria-label="Interactive trip route map" />
+    {error ? <div className="absolute inset-x-3 bottom-3 rounded-2xl bg-white/95 p-3.5 text-xs text-ink shadow-soft backdrop-blur">{error} Check your internet connection and reload the page.</div> : null}
+    {mappedStops.length > 1 ? <div className="absolute right-3 top-3 max-w-[230px] rounded-2xl bg-white/95 px-3.5 py-2.5 text-[11px] leading-4 text-ink shadow-soft backdrop-blur">{routeStatus === "loading" ? "Calculating indicative driving route…" : routeStatus === "ready" && roadRoute ? <><strong>{Math.round(roadRoute.distanceKm)} km</strong> driving · <strong>{formatDuration(roadRoute.durationMinutes)}</strong><div className="mt-1 text-[9px] text-ink/50">Indicative OSRM estimate, not live traffic.</div></> : routeStatus === "unavailable" ? "Driving route unavailable; showing straight-line stop connections." : "Driving route not available."}</div> : null}
+    {!mappedStops.length ? <div className="absolute left-3 top-3 max-w-[85%] rounded-2xl bg-white/95 px-3.5 py-2.5 text-[11px] leading-4 text-ink/65 shadow-soft backdrop-blur">Add latitude and longitude to a stop to show it on the map.</div> : null}
+    {mappedStops.length < stops.length ? <div className="absolute bottom-3 left-3 max-w-[85%] rounded-2xl bg-white/95 px-3.5 py-2.5 text-[11px] leading-4 text-ink/65 shadow-soft backdrop-blur">{stops.length - mappedStops.length} stop(s) without coordinates are not shown.</div> : null}
   </div>;
 }

@@ -2,10 +2,17 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Compass, Menu, X } from "lucide-react";
+import {
+  BadgeCheck, ChevronDown, Globe, Heart, Info, Menu, SlidersHorizontal,
+  Sparkles, UserRound, Users, X,
+} from "lucide-react";
 import { LANGUAGES, translate, type AppLanguage, type MessageKey } from "@/i18n/messages";
 import { loadState, saveState, type RoamlyState } from "@/lib/local-state";
+import { imageForDestination } from "@/lib/images";
 
+/* ------------------------------------------------------------------ */
+/* App context — contract used by every page (unchanged).              */
+/* ------------------------------------------------------------------ */
 interface AppContextValue {
   language: AppLanguage; setLanguage: (l: AppLanguage) => void;
   t: (key: MessageKey) => string;
@@ -17,22 +24,84 @@ export function useApp(): AppContextValue {
   if (!ctx) throw new Error("useApp must be used inside AppShell");
   return ctx;
 }
-const NAV: Array<{ href: string; key: MessageKey }> = [
-  { href: "/", key: "navHome" }, { href: "/year", key: "navYear" }, { href: "/trip", key: "navTrip" },
-  { href: "/trips", key: "navTrips" }, { href: "/discovery", key: "navDiscovery" }, { href: "/advisor", key: "navAdvisor" },
-  { href: "/profile", key: "navProfile" }, { href: "/travel-profile", key: "navTravelProfile" }, { href: "/account", key: "navAccount" },
+
+/* Primary navigation stays short; family/profile/account live in the
+ * profile menu (desktop) and in the full mobile menu. */
+const PRIMARY_NAV: Array<{ href: string; key: MessageKey }> = [
+  { href: "/", key: "navHome" },
+  { href: "/year", key: "navYear" },
+  { href: "/trip", key: "navTrip" },
+  { href: "/trips", key: "navTrips" },
+  { href: "/discovery", key: "navDiscovery" },
+  { href: "/advisor", key: "navAdvisor" },
 ];
+const SECONDARY_NAV: Array<{ href: string; key: MessageKey; icon: typeof Users }> = [
+  { href: "/profile", key: "navProfile", icon: Users },
+  { href: "/travel-profile", key: "navTravelProfile", icon: SlidersHorizontal },
+  { href: "/account", key: "navAccount", icon: UserRound },
+];
+
+function isActive(pathname: string | null, href: string): boolean {
+  if (!pathname) return false;
+  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/** Roamly mark: a sun rising over two peaks, in a deep-sea rounded square. */
+export function RoamlyLogo({ light = false }: { light?: boolean }) {
+  return (
+    <span className="inline-flex items-center gap-2.5">
+      <svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true" className="shrink-0 drop-shadow-sm">
+        <defs>
+          <linearGradient id="roamly-mark" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#14A3C7" />
+            <stop offset="100%" stopColor="#06324F" />
+          </linearGradient>
+        </defs>
+        <rect width="40" height="40" rx="12" fill="url(#roamly-mark)" />
+        <circle cx="27.5" cy="12.5" r="3.4" fill="#FFB84D" />
+        <path d="M6 30 L16.5 15 L22 23 L25.5 18.5 L34 30 Z" fill="#FFFFFF" />
+        <path d="M6 30 L16.5 15 L19.5 19.5 L13 30 Z" fill="#BFE6F2" />
+      </svg>
+      <span className={`text-[22px] font-extrabold tracking-tight ${light ? "text-white" : "text-deep"}`}>
+        Roamly<span className="text-ember">.</span>
+      </span>
+    </span>
+  );
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [language, setLanguageState] = useState<AppLanguage>("en");
   const [state, setState] = useState<RoamlyState>(() => loadState());
   const [ready, setReady] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
   useEffect(() => {
     const saved = window.localStorage.getItem("roamly-language");
     if (saved === "en" || saved === "it" || saved === "de") setLanguageState(saved);
     setState(loadState()); setReady(true);
   }, []);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => { setMenuOpen(false); setProfileOpen(false); }, [pathname]);
+
+  useEffect(() => {
+    if (!profileOpen && !menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { setProfileOpen(false); setMenuOpen(false); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [profileOpen, menuOpen]);
+
   const setLanguage = useCallback((l: AppLanguage) => {
     setLanguageState(l);
     try { window.localStorage.setItem("roamly-language", l); } catch { /* ignore */ }
@@ -45,82 +114,283 @@ export function AppShell({ children }: { children: ReactNode }) {
     language, setLanguage, t: (key) => translate(language, key), state, update, ready,
   }), [language, setLanguage, state, update, ready]);
   const t = value.t;
+  const initial = (state.household.adults[0]?.name ?? "R").trim().charAt(0).toUpperCase() || "R";
+
   return (
     <Ctx.Provider value={value}>
-      <div className="min-h-screen bg-sand text-ink">
-        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-ink focus:px-4 focus:py-2 focus:text-white">Skip to content</a>
-        <header className="sticky top-0 z-40 border-b border-ink/5 bg-sand/90 backdrop-blur print:hidden">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-            <Link href="/" className="flex items-center gap-2 text-xl font-extrabold tracking-tight" aria-label="Roamly home">
-              <span className="grid h-9 w-9 place-items-center rounded-xl bg-ocean text-white"><Compass size={19} /></span>
-              roamly<span className="-ml-2 text-coral">.</span>
-            </Link>
-            <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
-              {NAV.map((item) => (
-                <Link key={item.href} href={item.href} aria-current={pathname === item.href ? "page" : undefined}
-                  className={`rounded-full px-3 py-2 text-[13px] font-semibold transition ${pathname === item.href ? "bg-ink text-white" : "text-ink/65 hover:bg-white hover:text-ink"}`}>
-                  {t(item.key)}
+      <div className="min-h-screen bg-sand font-sans text-ink">
+        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-deep focus:px-5 focus:py-2.5 focus:text-sm focus:font-bold focus:text-white">
+          {t("skipToContent")}
+        </a>
+
+        <header className={`sticky top-0 z-40 print:hidden transition-shadow duration-300 ${scrolled ? "shadow-header" : ""}`}>
+          <div className="border-b border-ink/5 bg-cream/85 backdrop-blur-xl">
+            <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+              <Link href="/" aria-label="Roamly" className="shrink-0 rounded-2xl">
+                <RoamlyLogo />
+              </Link>
+
+              <nav className="hidden items-center gap-1 lg:flex" aria-label={t("mainNav")}>
+                {PRIMARY_NAV.map((item) => {
+                  const active = isActive(pathname, item.href);
+                  return (
+                    <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined}
+                      className={`inline-flex min-h-[44px] items-center rounded-full px-4 py-2 text-sm font-bold transition ${
+                        active ? "bg-deep text-white shadow-soft" : "text-ink/65 hover:bg-sky/70 hover:text-deep"
+                      }`}>
+                      {t(item.key)}
+                    </Link>
+                  );
+                })}
+              </nav>
+
+              <div className="flex items-center gap-2 sm:gap-3">
+                <div className="relative">
+                  <Globe size={16} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ocean" />
+                  <label className="sr-only" htmlFor="language-select">{t("languageLabel")}</label>
+                  <select id="language-select" value={language}
+                    onChange={(e) => setLanguage(e.target.value as AppLanguage)}
+                    className="min-h-[44px] cursor-pointer appearance-none rounded-full border border-ink/10 bg-white py-2 pl-9 pr-8 text-sm font-extrabold uppercase tracking-wide text-deep shadow-soft transition hover:border-ocean/40">
+                    {LANGUAGES.map((l) => <option key={l} value={l}>{l}</option>)}
+                  </select>
+                  <ChevronDown size={15} aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink/50" />
+                </div>
+
+                <div className="relative hidden lg:block">
+                  <button type="button" aria-haspopup="menu" aria-expanded={profileOpen} aria-label={t("profileMenu")}
+                    onClick={() => setProfileOpen((v) => !v)}
+                    className="flex min-h-[44px] items-center gap-1.5 rounded-full border border-ink/10 bg-white py-1.5 pl-1.5 pr-3 shadow-soft transition hover:border-ocean/40">
+                    <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-lagoon to-deep text-sm font-extrabold text-white">{initial}</span>
+                    <ChevronDown size={15} aria-hidden="true" className={`text-ink/50 transition-transform ${profileOpen ? "rotate-180" : ""}`} />
+                  </button>
+                  {profileOpen && (
+                    <>
+                      <button type="button" aria-hidden="true" tabIndex={-1} onClick={() => setProfileOpen(false)}
+                        className="fixed inset-0 z-40 cursor-default" />
+                      <div role="menu" aria-label={t("profileMenu")}
+                        className="absolute right-0 z-50 mt-2 w-60 overflow-hidden rounded-3xl border border-ink/5 bg-white p-2 shadow-lift">
+                        {SECONDARY_NAV.map((item) => {
+                          const Icon = item.icon;
+                          const active = isActive(pathname, item.href);
+                          return (
+                            <Link key={item.href} href={item.href} role="menuitem"
+                              aria-current={active ? "page" : undefined}
+                              className={`flex min-h-[44px] items-center gap-3 rounded-2xl px-3.5 py-2.5 text-sm font-bold transition ${
+                                active ? "bg-sky text-deep" : "text-ink/75 hover:bg-mist hover:text-deep"
+                              }`}>
+                              <Icon size={17} aria-hidden="true" className="text-ocean" />
+                              {t(item.key)}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                <Link href="/login"
+                  className="hidden min-h-[44px] items-center rounded-full bg-gradient-to-b from-coral to-ember px-5 py-2.5 text-sm font-extrabold text-white shadow-glow transition hover:brightness-105 sm:inline-flex">
+                  {t("signIn")}
                 </Link>
-              ))}
-            </nav>
-            <div className="flex items-center gap-2">
-              <label className="sr-only" htmlFor="language-select">Language</label>
-              <select id="language-select" value={language} onChange={(e) => setLanguage(e.target.value as AppLanguage)}
-                className="rounded-full border border-ink/10 bg-white px-3 py-2 text-xs font-bold uppercase">
-                {LANGUAGES.map((l) => <option key={l} value={l}>{l}</option>)}
-              </select>
-              <Link href="/login" className="hidden rounded-full bg-coral px-4 py-2 text-xs font-bold text-white sm:block">{t("signIn")}</Link>
-              <button className="rounded-full border border-ink/10 bg-white p-2 lg:hidden" aria-expanded={menuOpen} aria-label="Menu" onClick={() => setMenuOpen(!menuOpen)}>
-                {menuOpen ? <X size={18} /> : <Menu size={18} />}
-              </button>
+
+                <button type="button" aria-expanded={menuOpen} aria-controls="mobile-nav"
+                  aria-label={menuOpen ? t("closeMenu") : t("menuLabel")}
+                  onClick={() => setMenuOpen((v) => !v)}
+                  className="grid h-11 w-11 place-items-center rounded-full border border-ink/10 bg-white text-deep shadow-soft lg:hidden">
+                  {menuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+                </button>
+              </div>
             </div>
+
+            {menuOpen && (
+              <nav id="mobile-nav" aria-label={t("mobileNav")} className="border-t border-ink/5 px-4 pb-5 pt-3 sm:px-6 lg:hidden">
+                <div className="grid gap-1.5">
+                  {PRIMARY_NAV.map((item) => {
+                    const active = isActive(pathname, item.href);
+                    return (
+                      <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined}
+                        className={`flex min-h-[48px] items-center rounded-2xl px-4 py-3 text-[15px] font-bold transition ${
+                          active ? "bg-deep text-white" : "bg-white text-ink/80 shadow-soft"
+                        }`}>
+                        {t(item.key)}
+                      </Link>
+                    );
+                  })}
+                </div>
+                <div className="mt-4 grid gap-1.5 border-t border-ink/5 pt-4">
+                  {SECONDARY_NAV.map((item) => {
+                    const Icon = item.icon;
+                    const active = isActive(pathname, item.href);
+                    return (
+                      <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined}
+                        className={`flex min-h-[48px] items-center gap-3 rounded-2xl px-4 py-3 text-[15px] font-bold transition ${
+                          active ? "bg-sky text-deep" : "text-ink/75 hover:bg-white"
+                        }`}>
+                        <Icon size={18} aria-hidden="true" className="text-ocean" />
+                        {t(item.key)}
+                      </Link>
+                    );
+                  })}
+                  <Link href="/login"
+                    className="mt-2 inline-flex min-h-[48px] items-center justify-center rounded-full bg-gradient-to-b from-coral to-ember px-5 py-3 text-sm font-extrabold text-white shadow-glow">
+                    {t("signIn")}
+                  </Link>
+                </div>
+              </nav>
+            )}
           </div>
-          {menuOpen && (
-            <nav className="grid gap-1 px-4 pb-4 lg:hidden" aria-label="Mobile">
-              {NAV.map((item) => (
-                <Link key={item.href} href={item.href} onClick={() => setMenuOpen(false)}
-                  className={`rounded-xl px-4 py-3 text-sm font-semibold ${pathname === item.href ? "bg-ink text-white" : "bg-white text-ink/70"}`}>{t(item.key)}</Link>
-              ))}
-            </nav>
-          )}
         </header>
+
         <main id="main">{children}</main>
-        <footer className="border-t border-ink/5 py-8 print:hidden">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 text-xs text-ink/50 sm:px-6">
-            <span><strong className="text-ink">roamly.</strong> {t("tagline")}</span>
-            <span>{t("indicativeEstimate")} · {t("pricingFree")}</span>
+
+        <footer className="print:hidden bg-deep text-white">
+          <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr] lg:px-8">
+            <div>
+              <RoamlyLogo light />
+              <p className="mt-4 max-w-sm text-sm leading-6 text-white/70">{t("tagline")}</p>
+              <p className="mt-3 flex max-w-sm items-start gap-2 text-xs leading-5 text-white/50">
+                <Heart size={14} aria-hidden="true" className="mt-0.5 shrink-0 text-coral" />
+                {t("footerNote")}
+              </p>
+            </div>
+            <nav aria-label={t("mainNav")}>
+              <h2 className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-sky/70">{t("mainNav")}</h2>
+              <ul className="mt-4 space-y-1">
+                {PRIMARY_NAV.map((item) => (
+                  <li key={item.href}>
+                    <Link href={item.href} className="inline-flex min-h-[40px] items-center rounded-lg text-sm font-semibold text-white/80 transition hover:text-white">
+                      {t(item.key)}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+            <nav aria-label={t("profileMenu")}>
+              <h2 className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-sky/70">{t("profileMenu")}</h2>
+              <ul className="mt-4 space-y-1">
+                {SECONDARY_NAV.map((item) => (
+                  <li key={item.href}>
+                    <Link href={item.href} className="inline-flex min-h-[40px] items-center rounded-lg text-sm font-semibold text-white/80 transition hover:text-white">
+                      {t(item.key)}
+                    </Link>
+                  </li>
+                ))}
+                <li>
+                  <Link href="/login" className="inline-flex min-h-[40px] items-center rounded-lg text-sm font-semibold text-white/80 transition hover:text-white">
+                    {t("signIn")}
+                  </Link>
+                </li>
+              </ul>
+            </nav>
+          </div>
+          <div className="border-t border-white/10">
+            <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-5 text-xs text-white/50 sm:px-6 lg:px-8">
+              <span>{t("indicativeEstimate")}</span>
+              <a href="https://unsplash.com" target="_blank" rel="noreferrer"
+                className="inline-flex min-h-[40px] items-center rounded-lg font-semibold text-white/70 underline-offset-4 transition hover:text-white hover:underline">
+                {t("photoCredits")}
+              </a>
+            </div>
           </div>
         </footer>
       </div>
     </Ctx.Provider>
   );
 }
-export function Badge({ kind, children }: { kind: "verified" | "estimate" | "ai" | "neutral"; children: ReactNode }) {
+
+/* ------------------------------------------------------------------ */
+/* Shared building blocks — signatures kept compatible for all pages.  */
+/* ------------------------------------------------------------------ */
+export function Badge({ kind, children, className = "" }: {
+  kind: "verified" | "estimate" | "ai" | "neutral";
+  children: ReactNode;
+  className?: string;
+}) {
   const styles = {
-    verified: "bg-emerald-100 text-emerald-900", estimate: "bg-amber-100 text-amber-900",
-    ai: "bg-violet-100 text-violet-900", neutral: "bg-ink/5 text-ink/60",
+    verified: "bg-moss text-emerald-900 ring-emerald-600/20",
+    estimate: "bg-amber-100 text-amber-900 ring-amber-600/25",
+    ai: "bg-violet-100 text-violet-900 ring-violet-600/20",
+    neutral: "bg-ink/5 text-ink/65 ring-ink/10",
   } as const;
-  return <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-bold ${styles[kind]}`}>{children}</span>;
-}
-const GRADIENTS = [
-  "linear-gradient(135deg,#176B87,#7FC8BC)", "linear-gradient(135deg,#F28B62,#F6C177)",
-  "linear-gradient(135deg,#477B62,#A9D3A0)", "linear-gradient(135deg,#2B4C7E,#8EC9E8)",
-  "linear-gradient(135deg,#8E5EA2,#E8A2C8)", "linear-gradient(135deg,#C96F4A,#F2D492)",
-];
-export function DestinationPhoto({ name, className = "h-40" }: { name: string; className?: string }) {
-  const seed = [...name].reduce((a, c) => a + c.charCodeAt(0), 0);
+  const Icon = kind === "verified" ? BadgeCheck : kind === "ai" ? Sparkles : kind === "estimate" ? Info : null;
   return (
-    <div className={`relative overflow-hidden ${className}`} style={{ background: GRADIENTS[seed % GRADIENTS.length] }} role="img" aria-label={name}>
-      {/* Illustrative photo; gradient fallback stays visible if the image service is unavailable. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={`https://picsum.photos/seed/roamly-${encodeURIComponent(name)}/900/560`} alt="" loading="lazy"
-        className="absolute inset-0 h-full w-full object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/35 to-transparent" />
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-extrabold leading-none ring-1 ring-inset ${styles[kind]} ${className}`}>
+      {Icon && <Icon size={13} aria-hidden="true" />}
+      {children}
+    </span>
+  );
+}
+
+const FALLBACK_GRADIENTS = [
+  "linear-gradient(140deg,#06324F 0%,#0E7FA8 55%,#7FD1C0 100%)",
+  "linear-gradient(140deg,#F45D22 0%,#FF7A45 50%,#FFB84D 100%)",
+  "linear-gradient(140deg,#14532D 0%,#2E9E6B 55%,#A9D3A0 100%)",
+  "linear-gradient(140deg,#123A6D 0%,#2B6CB0 55%,#8EC9E8 100%)",
+  "linear-gradient(140deg,#5B2A86 0%,#8E5EA2 55%,#E8A2C8 100%)",
+  "linear-gradient(140deg,#7C3F21 0%,#C96F4A 55%,#F2D492 100%)",
+];
+
+/**
+ * A real destination photo (Unsplash, via src/lib/images.ts) over a rich
+ * gradient fallback. If the photo fails to load it hides itself and the
+ * gradient — never a broken-image icon — remains.
+ *
+ * Contract: { name, className } as before; src/alt/credit/creditUrl/
+ * priority/showCredit are optional overrides for hero and category use.
+ */
+export function DestinationPhoto({
+  name, className = "h-40", src, alt, credit, creditUrl, priority = false, showCredit = false,
+}: {
+  name: string;
+  className?: string;
+  src?: string;
+  alt?: string;
+  credit?: string;
+  creditUrl?: string;
+  priority?: boolean;
+  showCredit?: boolean;
+}) {
+  const resolved = src ? null : imageForDestination(name);
+  const imgSrc = src ?? resolved?.src;
+  const imgAlt = alt ?? resolved?.alt ?? name;
+  const imgCredit = credit ?? resolved?.credit;
+  const imgCreditUrl = creditUrl ?? resolved?.creditUrl;
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const seed = [...name].reduce((a, c) => a + c.charCodeAt(0), 0);
+  const positioned = /\b(absolute|fixed|sticky)\b/.test(className);
+  return (
+    <div className={`${positioned ? "" : "relative"} overflow-hidden bg-deep ${className}`}
+      style={{ background: FALLBACK_GRADIENTS[seed % FALLBACK_GRADIENTS.length] }}>
+      {imgSrc && failedSrc !== imgSrc && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={imgSrc} alt={imgAlt}
+          loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : undefined}
+          decoding="async"
+          className="absolute inset-0 h-full w-full object-cover"
+          onError={() => setFailedSrc(imgSrc)} />
+      )}
+      {showCredit && imgCredit && failedSrc !== imgSrc && (
+        <span className="absolute bottom-3 right-3 z-10 rounded-full bg-abyss/45 px-2.5 py-1 text-[10px] font-semibold text-white/90 backdrop-blur-sm">
+          {imgCreditUrl ? (
+            <a href={imgCreditUrl} target="_blank" rel="noreferrer" className="underline-offset-2 hover:underline">
+              {imgCredit}
+            </a>
+          ) : imgCredit}
+        </span>
+      )}
     </div>
   );
 }
+
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-3xl bg-white p-6 shadow-soft ${className}`}>{children}</section>;
+  return (
+    <section className={`rounded-4xl border border-ink/5 bg-white p-6 shadow-card sm:p-7 ${className}`}>
+      {children}
+    </section>
+  );
 }
-export const inputCls = "w-full rounded-xl border border-ink/10 bg-sand/60 px-3 py-2.5 text-sm outline-none focus:border-ocean focus:ring-2 focus:ring-ocean/25";
-export const labelCls = "block text-xs font-semibold text-ink/60";
+
+export const inputCls =
+  "min-h-[48px] w-full rounded-2xl border border-ink/10 bg-cream px-4 py-3 text-[15px] text-ink shadow-[inset_0_1px_2px_rgba(6,50,79,0.04)] outline-none transition placeholder:text-ink/35 hover:border-ink/20 focus:border-ocean focus:bg-white focus:ring-4 focus:ring-ocean/15";
+export const labelCls = "block text-[11px] font-extrabold uppercase tracking-[0.14em] text-ink/55";
