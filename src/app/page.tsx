@@ -28,6 +28,9 @@ interface PlanRow {
   photoName: string;
 }
 
+/** Request a rendition sized for the slot, not the full-size original. */
+const sized = (src: string | undefined, w: number) =>
+  src?.replace(/([?&]w=)\d+/, `$1${w}`).replace(/([?&]h=)\d+&?/, "");
 const fieldLabelCls = "block text-[11px] font-extrabold uppercase tracking-[0.14em] text-ink/70";
 const fieldBoxCls =
   "mt-1.5 flex min-h-[52px] w-full items-center gap-2 rounded-2xl border border-ink/10 bg-cream px-4 text-[15px] font-bold text-ink transition focus-within:border-ocean focus-within:bg-white focus-within:ring-4 focus-within:ring-ocean/15";
@@ -320,7 +323,7 @@ export default function HomePage() {
                     className="group flex min-h-[44px] items-center gap-4 rounded-3xl px-2 py-3 transition hover:bg-mist sm:px-3">
                     <DestinationPhoto
                       name={row.photoName}
-                      src={row.image?.src} alt={row.image?.alt}
+                      src={sized(row.image?.src, 480)} alt={row.image?.alt}
                       className="h-16 w-24 shrink-0 rounded-2xl sm:h-[4.5rem] sm:w-32 [&_img]:transition-transform [&_img]:duration-700 group-hover:[&_img]:scale-105"
                     />
                     <span className="min-w-0 flex-1">
@@ -376,7 +379,7 @@ export default function HomePage() {
               className="group relative block overflow-hidden rounded-[1.9rem] bg-deep shadow-card transition-shadow hover:shadow-lift">
               <DestinationPhoto
                 name={cat.name}
-                src={cat.image.src} alt={cat.image.alt}
+                src={sized(cat.image.src, 900)} alt={cat.image.alt}
                 className="aspect-[4/5] w-full sm:aspect-[3/4] lg:aspect-[4/5] [&_img]:transition-transform [&_img]:duration-700 [&_img]:ease-out group-hover:[&_img]:scale-[1.07]"
               />
               <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-abyss/70 via-abyss/5 to-transparent" />
