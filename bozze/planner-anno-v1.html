@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Roamly — bozze planner dell'anno</title>
+<style>
+  :root{
+    --ink:#14313f; --muted:#5b7280; --line:#dbe5e9; --bg:#f5f8f7; --card:#fff;
+    --blue:#0b4f6c; --blue2:#1d7aa3; --green:#2e8b6e; --green-soft:#d6efe4;
+    --school:#cfe9dc; --hol:#e0563b; --leave:#f2c14e; --trip:#1d7aa3; --we:#eef3f5;
+    --r:6px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg);font-size:14px}
+  .intro{max-width:1180px;margin:24px auto 8px;padding:0 20px}
+  .intro h1{margin:0 0 6px;font-size:22px}
+  .intro p{margin:0;color:var(--muted);max-width:820px;line-height:1.5}
+  .variant{max-width:1180px;margin:28px auto;padding:0 20px}
+  .tag{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--green);margin-bottom:4px}
+  .variant>h2{margin:0 0 4px;font-size:19px}
+  .variant>p.why{margin:0 0 12px;color:var(--muted);max-width:820px;line-height:1.45}
+  .frame{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card);box-shadow:0 1px 3px rgba(20,49,63,.06)}
+
+  /* header con foto */
+  .hero{position:relative;height:120px;background:linear-gradient(90deg,rgba(11,79,108,.88),rgba(46,139,110,.55)),url("https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1600&q=70") center/cover;color:#fff;padding:18px 22px;display:flex;justify-content:space-between;align-items:flex-end}
+  .hero .ttl{font-size:24px;font-weight:800}
+  .hero .ttl small{display:block;font-size:13px;font-weight:500;opacity:.9}
+  .year-switch{display:flex;gap:6px}
+  .year-switch span{border:1px solid rgba(255,255,255,.5);padding:5px 10px;border-radius:var(--r);font-weight:600;font-size:13px}
+  .year-switch .on{background:#fff;color:var(--blue)}
+
+  /* barra riepilogo */
+  .kpis{display:grid;grid-template-columns:repeat(5,1fr);border-bottom:1px solid var(--line)}
+  .kpi{padding:12px 16px;border-right:1px solid var(--line)}
+  .kpi:last-child{border-right:0}
+  .kpi b{display:block;font-size:20px}
+  .kpi span{color:var(--muted);font-size:12px}
+  .bar{height:5px;background:#e8eef0;border-radius:3px;margin-top:6px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--green)}
+  .ok{color:var(--green)}
+
+  /* bottoni sobri */
+  .btn{display:inline-block;border:1px solid var(--line);background:#fff;color:var(--ink);padding:6px 10px;border-radius:var(--r);font-size:13px;font-weight:600;cursor:pointer}
+  .btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+  .btn.sel{border-color:var(--green);background:var(--green-soft);color:#1d5e4a}
+
+  /* legenda */
+  .legend{display:flex;gap:14px;flex-wrap:wrap;padding:10px 16px;color:var(--muted);font-size:12px;border-bottom:1px solid var(--line)}
+  .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+
+  /* A: calendario + pannello */
+  .a-wrap{display:grid;grid-template-columns:1fr 340px}
+  .months{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding:16px}
+  .month h4{margin:0 0 4px;font-size:13px}
+  .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+  .grid div{font-size:11px;text-align:center;padding:3px 0;border-radius:3px}
+  .grid .dow{color:var(--muted);font-size:10px}
+  .d-we{background:var(--we)}
+  .d-school{background:var(--school)}
+  .d-hol{color:var(--hol);font-weight:700}
+  .d-trip{background:var(--trip)!important;color:#fff}
+  .d-leave{box-shadow:inset 0 -3px 0 var(--leave)}
+  .d-focus{outline:2px solid var(--blue);outline-offset:-1px}
+  .panel{border-left:1px solid var(--line);padding:16px;background:#fbfcfc}
+  .panel h3{margin:0 0 2px;font-size:16px}
+  .panel .sub{color:var(--muted);font-size:12px;margin-bottom:12px}
+  .opt{border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;margin-bottom:8px;background:#fff}
+  .opt.sel{border-color:var(--green);background:#f2faf6}
+  .opt .row{display:flex;justify-content:space-between;align-items:center}
+  .opt .nm{font-weight:700}
+  .opt .meta{color:var(--muted);font-size:12px;margin-top:3px}
+  .pill{font-size:11px;font-weight:700;padding:2px 7px;border-radius:4px;background:var(--green-soft);color:#1d5e4a}
+  .pill.warn{background:#fdeedd;color:#9a5a12}
+  .dest{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+
+  /* B: schede periodi */
+  .b-list{padding:8px 16px 16px}
+  .prow{display:grid;grid-template-columns:150px 1fr 230px;gap:16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+  .prow:last-child{border-bottom:0}
+  .prow .pn{font-weight:700}
+  .prow .pd{color:var(--muted);font-size:12px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .strip{display:flex;gap:1px;margin-top:6px}
+  .strip i{width:9px;height:14px;border-radius:2px;background:#eef3f5}
+  .strip i.s{background:var(--school)} .strip i.t{background:var(--trip)} .strip i.h{background:var(--hol)}
+  .trip-cell{font-size:13px}
+  .trip-cell .muted{color:var(--muted)}
+
+  /* C: linea del tempo per persona */
+  .c-wrap{padding:16px;overflow-x:auto}
+  .tl{display:grid;grid-template-columns:90px 1fr;row-gap:6px;min-width:900px}
+  .tl .who{font-weight:700;font-size:13px;display:flex;align-items:center}
+  .track{position:relative;height:26px;background:#f0f4f5;border-radius:4px}
+  .seg{position:absolute;top:0;bottom:0;border-radius:3px}
+  .seg.s{background:var(--school)}
+  .seg.l{background:var(--leave)}
+  .seg.t{background:var(--trip);color:#fff;font-size:11px;font-weight:600;padding:5px 6px;white-space:nowrap;overflow:hidden;top:0}
+  .mlabels{position:relative;height:18px;color:var(--muted);font-size:11px}
+  .mlabels span{position:absolute}
+  .c-detail{margin-top:16px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+
+  .note{max-width:1180px;margin:8px auto 40px;padding:14px 20px;color:var(--muted);line-height:1.5}
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <h1>Planner dell'anno: tre modi di presentarlo</h1>
+  <p>Stessi dati in tutte e tre: Baviera 2027, Anna e Paolo con 34 e 33 giorni di ferie, Sofia e Luca a scuola. Già scelti: Pasqua corta (Firenze), Pentecoste (Strasburgo), una settimana in agosto (Norvegia) e Ognissanti (Salisburgo). Per ogni periodo di chiusura della scuola ci sono <b>al massimo 3 varianti</b>, mai liste lunghe. Il riepilogo in alto è identico ovunque: cambia solo come si sceglie.</p>
+</div>
+
+<!-- ================= A ================= -->
+<section class="variant">
+  <span class="tag">Opzione A</span>
+  <h2>Calendario dell'anno al centro, scelta nel pannello laterale</h2>
+  <p class="why">Come il calendario che mi hai mandato: vedi tutto l'anno a colpo d'occhio. Clicchi un periodo colorato e a destra compaiono le sue varianti (al massimo 3). Il calendario resta la fonte della verità.</p>
+  <div class="frame">
+    <div class="hero"><div class="ttl">Il nostro 2027<small>Baviera · 4 persone</small></div><div class="year-switch"><span>2026</span><span class="on">2027</span><span>2028</span></div></div>
+    <div class="kpis" id="kpisA"></div>
+    <div class="legend">
+      <span><i style="background:var(--school)"></i>Scuola chiusa</span>
+      <span><i style="background:var(--we)"></i>Weekend</span>
+      <span><i style="background:#fff;border:1px solid var(--hol)"></i><b style="color:var(--hol)">12</b> Festivo</span>
+      <span><i style="background:#fff;box-shadow:inset 0 -3px 0 var(--leave);border:1px solid var(--line)"></i>Giorno di ferie</span>
+      <span><i style="background:var(--trip)"></i>Viaggio scelto</span>
+    </div>
+    <div class="a-wrap">
+      <div class="months" id="monthsA"></div>
+      <div class="panel">
+        <h3>Pasqua</h3>
+        <div class="sub">Scuola chiusa 22 mar – 2 apr · Venerdì Santo e Pasquetta festivi</div>
+        <div class="opt">
+          <div class="row"><span class="nm">Tutte e due le settimane</span><span class="pill">0 gg scuola persi</span></div>
+          <div class="meta">20 mar – 4 apr · <b>16 giorni liberi</b> · 8 ferie a testa</div>
+        </div>
+        <div class="opt sel">
+          <div class="row"><span class="nm">Prima settimana ✓</span><span class="pill">migliore resa</span></div>
+          <div class="meta">20 – 29 mar · <b>10 giorni liberi</b> · 4 ferie a testa (2,5 giorni liberi per ferie)</div>
+        </div>
+        <div class="opt">
+          <div class="row"><span class="nm">Seconda settimana</span><span class="pill">0 gg scuola persi</span></div>
+          <div class="meta">26 mar – 4 apr · <b>10 giorni liberi</b> · 4 ferie a testa</div>
+        </div>
+        <div class="dest">
+          <div class="row" style="display:flex;justify-content:space-between;align-items:center"><b>Firenze</b><span class="btn">Cambia meta</span></div>
+          <div class="opt" style="margin-top:8px"><div class="meta">Città storica · volo · budget stimato <b>4.963 €</b><br>volo 800 · auto 330 · alloggio 1.800 · spese 2.000</div></div>
+          <span class="btn primary">Pianifica il viaggio →</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= B ================= -->
+<section class="variant">
+  <span class="tag">Opzione B</span>
+  <h2>Elenco dei periodi, come il tuo Excel ma pulito</h2>
+  <p class="why">Una riga per periodo di chiusura, in ordine. In ogni riga scegli una variante con un clic e accanto vedi la meta e il budget. È la struttura del tuo foglio "Vacanze 2027", senza colonne tecniche. Il calendario completo diventa una vista secondaria.</p>
+  <div class="frame">
+    <div class="hero"><div class="ttl">Il nostro 2027<small>Baviera · 4 persone</small></div><div class="year-switch"><span>2026</span><span class="on">2027</span><span>2028</span></div></div>
+    <div class="kpis" id="kpisB"></div>
+    <div class="b-list" id="listB"></div>
+  </div>
+</section>
+
+<!-- ================= C ================= -->
+<section class="variant">
+  <span class="tag">Opzione C</span>
+  <h2>Linea del tempo per persona</h2>
+  <p class="why">Una riga per ogni membro della famiglia: vedi subito chi è libero quando, utile se i due adulti prendete ferie diverse o se la Kita chiude in date diverse dalla scuola. I viaggi sono le barre blu che attraversano le righe di chi parte.</p>
+  <div class="frame">
+    <div class="hero"><div class="ttl">Il nostro 2027<small>Baviera · 4 persone</small></div><div class="year-switch"><span>2026</span><span class="on">2027</span><span>2028</span></div></div>
+    <div class="kpis" id="kpisC"></div>
+    <div class="c-wrap">
+      <div class="tl" id="tlC"></div>
+      <div class="c-detail">
+        <div class="opt sel"><div class="nm">Pasqua · prima settimana</div><div class="meta">Firenze · 10 gg · 4 ferie a testa · 4.963 €</div></div>
+        <div class="opt sel"><div class="nm">Pentecoste · weekend lungo</div><div class="meta">Strasburgo · 3 gg · 0 ferie · 2.200 €</div></div>
+        <div class="opt sel"><div class="nm">Estate · settimana</div><div class="meta">Giro della Norvegia · 9 gg · 5 ferie a testa · 4.718 €</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="note">Nota: i budget sono esempi. Le ferie sono calcolate sui festivi della Baviera. In questa bozza i clic non fanno nulla: è solo per capire quale impostazione ti convince.</div>
+
+<script>
+const Y=2027;
+const school=[["2027-01-01","2027-01-08"],["2027-02-08","2027-02-12"],["2027-03-22","2027-04-02"],["2027-05-18","2027-05-28"],["2027-08-02","2027-09-13"],["2027-11-02","2027-11-05"],["2027-11-17","2027-11-17"],["2027-12-24","2027-12-31"]];
+const hol=["2027-01-01","2027-01-06","2027-03-26","2027-03-29","2027-05-01","2027-05-06","2027-05-17","2027-05-27","2027-08-15","2027-10-03","2027-11-01","2027-12-25","2027-12-26"];
+const trips=[
+  {n:"Firenze",a:"2027-03-20",b:"2027-03-29",cost:4963},
+  {n:"Strasburgo",a:"2027-05-15",b:"2027-05-17",cost:2200},
+  {n:"Norvegia",a:"2027-08-21",b:"2027-08-29",cost:4718},
+  {n:"Salisburgo",a:"2027-10-30",b:"2027-11-01",cost:1305},
+];
+const iso=d=>d.toISOString().slice(0,10);
+const D=s=>new Date(s+"T00:00:00Z");
+const inR=(s,[a,b])=>s>=a&&s<=b;
+const isSchool=s=>school.some(r=>inR(s,r));
+const isHol=s=>hol.includes(s);
+const isWE=s=>{const w=D(s).getUTCDay();return w===0||w===6};
+const trip=s=>trips.find(t=>inR(s,[t.a,t.b]));
+function leaveDays(a,b){let n=0;for(let d=D(a);iso(d)<=b;d.setUTCDate(d.getUTCDate()+1)){const s=iso(d);if(!isWE(s)&&!isHol(s))n++}return n}
+function days(a,b){return Math.round((D(b)-D(a))/864e5)+1}
+const usedLeave=trips.reduce((s,t)=>s+leaveDays(t.a,t.b),0);
+const freeDays=trips.reduce((s,t)=>s+days(t.a,t.b),0);
+const budget=trips.reduce((s,t)=>s+t.cost,0);
+function kpis(el){
+  document.getElementById(el).innerHTML=`
+  <div class="kpi"><b>${usedLeave} / 34</b><span>Ferie Anna usate</span><div class="bar"><i style="width:${usedLeave/34*100}%"></i></div></div>
+  <div class="kpi"><b>${usedLeave} / 33</b><span>Ferie Paolo usate</span><div class="bar"><i style="width:${usedLeave/33*100}%"></i></div></div>
+  <div class="kpi"><b>${freeDays}</b><span>Giorni di viaggio · ${(freeDays/usedLeave).toFixed(1)} per ogni giorno di ferie</span></div>
+  <div class="kpi"><b class="ok">0</b><span>Giorni di scuola persi</span></div>
+  <div class="kpi"><b>${budget.toLocaleString("it-IT")} €</b><span>Budget viaggi 2027 · 0 € prenotati</span></div>`;
+}
+["kpisA","kpisB","kpisC"].forEach(kpis);
+
+// A: mesi
+const mn=["Gennaio","Febbraio","Marzo","Aprile","Maggio","Giugno","Luglio","Agosto","Settembre","Ottobre","Novembre","Dicembre"];
+let h="";
+for(let m=0;m<12;m++){
+  h+=`<div class="month"><h4>${mn[m]}</h4><div class="grid">`+["L","M","M","G","V","S","D"].map(x=>`<div class="dow">${x}</div>`).join("");
+  const first=new Date(Date.UTC(Y,m,1));const off=(first.getUTCDay()+6)%7;
+  for(let i=0;i<off;i++)h+="<div></div>";
+  for(let d=new Date(first);d.getUTCMonth()===m;d.setUTCDate(d.getUTCDate()+1)){
+    const s=iso(d);const c=[];
+    if(isWE(s))c.push("d-we");if(isSchool(s))c.push("d-school");if(isHol(s))c.push("d-hol");
+    if(trip(s)){c.push("d-trip");if(!isWE(s)&&!isHol(s))c.push("d-leave")}
+    if(inR(s,["2027-03-20","2027-04-04"]))c.push("d-focus");
+    h+=`<div class="${c.join(" ")}">${d.getUTCDate()}</div>`;
+  }
+  h+="</div></div>";
+}
+document.getElementById("monthsA").innerHTML=h;
+
+// B: elenco periodi
+const periods=[
+  {n:"Carnevale",d:"8 – 12 feb",v:[["Settimana intera","6–14 feb"]],sel:-1,trip:null},
+  {n:"Pasqua",d:"22 mar – 2 apr",v:[["1ª settimana","2027-03-20","2027-03-29"],["2ª settimana","2027-03-26","2027-04-04"],["Tutte e due","2027-03-20","2027-04-04"]],sel:0,trip:"Firenze · città storica · 4.963 €"},
+  {n:"Pentecoste",d:"18 – 28 mag",v:[["Weekend lungo","2027-05-15","2027-05-17"],["1ª settimana","2027-05-15","2027-05-23"],["Tutte e due","2027-05-15","2027-05-30"]],sel:0,trip:"Strasburgo · weekend in città · 2.200 €"},
+  {n:"Estate",d:"2 ago – 13 set",v:[["1 settimana","2027-08-21","2027-08-29"],["2 settimane","2027-08-14","2027-08-29"],["3 settimane","2027-08-07","2027-08-29"]],sel:0,trip:"Norvegia · road trip · 4.718 €"},
+  {n:"Ognissanti",d:"2 – 5 nov",v:[["Ponte corto","2027-10-30","2027-11-01"],["Settimana","2027-10-30","2027-11-07"]],sel:0,trip:"Salisburgo · 1.305 €"},
+  {n:"Natale",d:"24 dic – 8 gen",v:[["Fino a Capodanno","2027-12-24","2028-01-01"],["Tutte e due","2027-12-24","2028-01-09"]],sel:-1,trip:null},
+];
+let b="";
+periods.forEach(p=>{
+  const chips=p.v.map((v,i)=>{
+    let meta=v[1];
+    if(v[2]){const l=leaveDays(v[1],v[2]>"2027-12-31"?"2027-12-31":v[2]);meta=`${days(v[1],v[2])} gg · ${l} ferie`}
+    else meta="9 gg · 5 ferie";
+    return `<span class="btn ${i===p.sel?"sel":""}">${v[0]} <span style="font-weight:400;color:var(--muted)">· ${meta}</span></span>`}).join("");
+  let strip="";
+  b+=`<div class="prow"><div><div class="pn">${p.n}</div><div class="pd">scuola chiusa ${p.d}</div></div>
+  <div class="chips">${chips}</div>
+  <div class="trip-cell">${p.trip?`<b>${p.trip.split(" · ")[0]}</b><br><span class="muted">${p.trip.split(" · ").slice(1).join(" · ")}</span>`:`<span class="muted">Nessun viaggio</span> <span class="btn">+ Idea</span>`}</div></div>`;
+});
+document.getElementById("listB").innerHTML=b;
+
+// C: linea del tempo
+const pct=s=>((D(s)-D("2027-01-01"))/864e5)/365*100;
+const segs=(arr,cls,label)=>arr.map(([a,b,t])=>`<div class="seg ${cls}" style="left:${pct(a)}%;width:${Math.max(pct(b)-pct(a)+100/365,0.4)}%">${label&&t?t:""}</div>`).join("");
+const tripSegs=trips.map(t=>[t.a,t.b,t.n]);
+const leaveSegs=[["2027-03-22","2027-03-25"],["2027-02-08","2027-02-08"],["2027-12-27","2027-12-31"]];
+let c=`<div></div><div class="mlabels">${mn.map((m,i)=>`<span style="left:${pct(iso(new Date(Date.UTC(Y,i,1))))}%">${m.slice(0,3)}</span>`).join("")}</div>`;
+c+=`<div class="who">Anna</div><div class="track">${segs(leaveSegs,"l")}${segs(tripSegs,"t",1)}</div>`;
+c+=`<div class="who">Paolo</div><div class="track">${segs(leaveSegs,"l")}${segs(tripSegs,"t",1)}</div>`;
+c+=`<div class="who">Sofia</div><div class="track">${segs(school,"s")}${segs(tripSegs,"t",1)}</div>`;
+c+=`<div class="who">Luca</div><div class="track">${segs(school,"s")}${segs(tripSegs,"t",1)}</div>`;
+document.getElementById("tlC").innerHTML=c;
+</script>
+</body>
+</html>
