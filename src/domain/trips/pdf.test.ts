@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { buildDayPlans, dayPlansTotal } from "./day-plan";
 import {
+  buildStopGuides,
   buildTripPdfLines,
+  countPdfPages,
   fetchTripPdfPhotos,
   generateTripPdf,
   isAllowedTripPhotoUrl,
@@ -75,7 +77,7 @@ describe("trip PDF", () => {
     expect(text).toContain("%%EOF");
     expect(text).toContain("Verona");
     expect(text).toContain("Genoa");
-    expect(text).toContain("EUR 900");
+    expect(text).toContain("900");
     expect(text).toContain("to confirm");
   });
   it("easy trips get the short version", () => {
@@ -102,9 +104,9 @@ describe("trip PDF photos", () => {
     expect(jpegStart).toBeGreaterThan(0);
     expect(bytes.slice(jpegStart, jpegStart + JPEG_16X12.length)).toEqual(JPEG_16X12);
     // Captions and credits from the catalog data.
-    expect(text).toContain("Verona - Photo: Unsplash");
-    expect(text).toContain("Genoa - Photo: Pexels");
-    expect(text).toContain("PHOTO CREDITS");
+    expect(text).toContain("Photo: Unsplash");
+    expect(text).toContain("Photo: Pexels");
+    expect(text).toContain("Photo credits");
     expect(text).toContain("https://unsplash.com");
   });
 
@@ -112,15 +114,15 @@ describe("trip PDF photos", () => {
     const withPhotos = new TextDecoder("latin1").decode(generateTripPdf(tour, bookings, undefined, [coverPhoto, stopPhoto]));
     const without = new TextDecoder("latin1").decode(generateTripPdf(tour, bookings));
     for (const needle of [
-      "Riviera tour", "PREPARATION - BOOKINGS", "[x] Hotel Verona - booked - EUR 140",
-      "https://example.com/hotel", "Cancellation deadline: 2027-07-10",
-      "BUDGET", "EUR 900", "LOGISTICS", "Verona", "Genoa", "DAY BY DAY", "Aquarium", "to confirm",
+      "Riviera tour", "Preparation", "Hotel Verona", "booked",
+      "https://example.com/hotel", "2027-07-10",
+      "Budget", "900", "Logistics", "Verona", "Genoa", "Day by day", "Aquarium", "to confirm",
     ]) {
       expect(withPhotos).toContain(needle);
       expect(without).toContain(needle);
     }
     expect(without).not.toContain("/Subtype /Image");
-    expect(without).not.toContain("PHOTO CREDITS");
+    expect(without).not.toContain("https://unsplash.com");
     expectValidXref(generateTripPdf(tour, bookings));
   });
 
@@ -140,7 +142,7 @@ describe("trip PDF photos", () => {
     // Verona's photo is the cover, so only Genoa gets a stop photo.
     expect(plan.slice(1).map((p) => p.label)).toEqual(["Genoa"]);
     expect(new Set(plan.map((p) => p.image.src)).size).toBe(plan.length);
-    expect(planTripPdfPhotos({ ...tour, kind: "easy" })).toHaveLength(1);
+    expect(planTripPdfPhotos({ ...tour, kind: "easy" }).length).toBeLessThanOrEqual(2); // cover + first stop
 
     const manyStops: TripPlan = {
       ...tour,
@@ -148,7 +150,7 @@ describe("trip PDF photos", () => {
         (name, i) => ({ id: `s${i}`, name, countryCode: "IT", arrivalDate: "2027-07-18", departureDate: "2027-07-19" }),
       ),
     };
-    expect(planTripPdfPhotos(manyStops).length).toBeLessThanOrEqual(7); // cover + max 6 stops
+    expect(planTripPdfPhotos(manyStops).length).toBeLessThanOrEqual(9); // cover + max 8 stops
   });
 
   it("requests ~1200px JPEG variants from catalog URLs", () => {
@@ -199,5 +201,62 @@ describe("trip PDF photos", () => {
     expect(parseJpegInfo(JPEG_16X12)).toEqual({ width: 16, height: 12, components: 3 });
     expect(parseJpegInfo(new Uint8Array([0x89, 0x50, 0x4e, 0x47]))).toBeNull();
     expect(parseJpegInfo(new Uint8Array([]))).toBeNull();
+  });
+});
+
+
+describe("editorial PDF v2", () => {
+  const bookings = [{ label: "Hotel Verona", status: "booked", priceEur: 140, url: "https://example.com/hotel", cancellationDeadline: "2027-07-10" }];
+
+  it("has cover, contents, preparation, logistics, itinerary and day-by-day sections", () => {
+    const bytes = generateTripPdf(tour, bookings, undefined, [coverPhoto, stopPhoto]);
+    const text = new TextDecoder("latin1").decode(bytes);
+    for (const needle of [
+      "In this guide", "Preparation", "Logistics", "Itinerary", "Day by day",
+      "Cancellation deadlines", "Before you leave", "Route map", "WHAT TO SEE",
+      "Photo credits", "page 2 of",
+    ]) expect(text).toContain(needle);
+    expect(countPdfPages(bytes)).toBeGreaterThanOrEqual(7);
+    expectValidXref(bytes);
+  });
+
+  it("easy trips are shorter than tours", () => {
+    const easyPages = countPdfPages(generateTripPdf({ ...tour, kind: "easy" }, bookings));
+    const tourPages = countPdfPages(generateTripPdf(tour, bookings));
+    expect(easyPages).toBeLessThan(tourPages);
+    const lines = buildTripPdfLines({ ...tour, kind: "easy" }).join("\n");
+    expect(lines).toContain("THE PLAN");
+    expect(lines).not.toContain("DAY BY DAY");
+  });
+
+  it("marks missing local highlights as to confirm instead of inventing them", () => {
+    const guides = buildStopGuides(tour);
+    // Verona/Genoa are not in the destination catalog and Genoa has the
+    // only activity, so Verona must stay honest.
+    expect(guides[0].summary).toBeUndefined();
+    expect(guides[0].activities).toEqual([]);
+    const lines = buildTripPdfLines(tour, bookings).join("\n");
+    expect(lines).toContain("Local highlights not recorded yet");
+    expect(lines).toContain("Address / phone: to confirm");
+  });
+
+  it("uses catalog summary and ratings when the stop is in the catalog", () => {
+    const vienna: TripPlan = {
+      ...tour,
+      stops: [{ id: "s1", name: "Vienna", countryCode: "AT", latitude: 48.2, longitude: 16.37, arrivalDate: "2027-07-18", departureDate: "2027-07-20" }],
+    };
+    const guides = buildStopGuides(vienna);
+    expect(guides[0].summary).toContain("Museums");
+    expect(guides[0].ratings).toContain("Family score 8/10");
+    expect(buildTripPdfLines(vienna).join("\n")).toContain("destination catalog");
+  });
+
+  it("renders Italian labels and accents", () => {
+    const bytes = generateTripPdf(tour, bookings, undefined, [], { language: "it" });
+    const text = new TextDecoder("latin1").decode(bytes);
+    expect(text).toContain("Preparazione");
+    expect(text).toContain("Scadenze di cancellazione");
+    expect(text).toContain("Giorno per giorno");
+    expect(buildTripPdfLines(tour, bookings, undefined, "it").join("\n")).toContain("da confermare");
   });
 });

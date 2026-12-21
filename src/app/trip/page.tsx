@@ -11,10 +11,11 @@ import type { ActivityCategory, TripPlan, TripTransportMode } from "@/domain/tri
 import { compareTransportModes, estimateTripEmissions, EMISSIONS_METHODOLOGY } from "@/domain/trips/emissions";
 import { buildDailyItinerary } from "@/domain/trips/itinerary";
 import { buildDayPlans, dayPlansTotal, DEFAULT_TRIP_ASSUMPTIONS } from "@/domain/trips/day-plan";
-import { downloadTripPdf } from "@/domain/trips/pdf";
+import { downloadTripPdf, type PdfChild } from "@/domain/trips/pdf";
+import { downloadKidsMissionPdf } from "@/domain/trips/pdf-kids";
 import { buildResearchLinks, RESEARCH_LINK_CATEGORIES } from "@/domain/research/links";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
-import { newId } from "@/lib/local-state";
+import { childAge, newId } from "@/lib/local-state";
 import { listHouseholdTrips, loadHouseholdTrip, saveHouseholdTrip } from "./actions";
 
 const MODES: TripTransportMode[] = ["car", "rail", "flight", "bus", "ferry", "walk", "mixed"];
@@ -177,6 +178,12 @@ export default function TripPage() {
     children: trip.travellers.filter((x) => x.ageBand === "child").length,
     categories: [...RESEARCH_LINK_CATEGORIES],
   });
+  const pdfChildren: PdfChild[] = trip.travellers
+    .filter((x) => x.ageBand === "child")
+    .map((x) => {
+      const child = state.household.children.find((c) => c.name === x.displayName);
+      return { name: x.displayName, age: child ? childAge(child, Number(trip.startDate.slice(0, 4)) || state.year) : undefined };
+    });
   return (
     <div className="mx-auto max-w-7xl px-4 pb-20 pt-8 sm:px-6">
       <PageHero
@@ -192,7 +199,10 @@ export default function TripPage() {
           </select>
           <button className={btnPrimary} onClick={cloudSave}>Save to household</button>
           <button className={btnGhostOnPhoto} onClick={cloudLoad}>Load shared</button>
-          <button className={btnPrimary} onClick={() => downloadTripPdf(trip, meta?.bookings ?? [])}><Download size={15} />{t("downloadPdf")}</button>
+          <button className={btnPrimary} onClick={() => downloadTripPdf(trip, meta?.bookings ?? [], { language })}><Download size={15} />{t("downloadPdf")}</button>
+          {pdfChildren.length > 0 && (
+            <button className={btnPrimary} onClick={() => downloadKidsMissionPdf(trip, pdfChildren, { language })}><Sparkles size={15} />{t("downloadMissionPdf")}</button>
+          )}
           <button className={btnGhostOnPhoto} onClick={() => window.print()}><Printer size={15} />{t("exportPdf")}</button>
           <button className={btnGhostOnPhoto}
             onClick={() => {
