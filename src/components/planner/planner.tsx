@@ -1,0 +1,225 @@
+"use client";
+import clsx from "clsx";
+import Link from "next/link";
+import { useMemo, useState, useTransition } from "react";
+import type { TripType } from "@/domain/household/types";
+import type { Variant } from "@/domain/planner/variants";
+import { createTripAction, shiftVariantAction, startSearchAction } from "@/app/anno/actions";
+import { Button, euro, inputCls, Notice, Pill } from "@/components/ui";
+import { fmtRange, MONTHS_LONG, STATUS_LABEL, TYPE_LABEL } from "@/lib/format";
+import type { PlannerData } from "@/server/planner";
+
+type P = PlannerData["periods"][number];
+
+const TYPES: TripType[] = ["citta", "mare", "montagna", "roadtrip", "campeggio", "altro"];
+
+export function Planner({ data }: { data: PlannerData }) {
+  const [view, setView] = useState<"calendario" | "elenco">("calendario");
+  const firstUseful = data.periods.find((p) => p.kind === "school" && p.to >= new Date().toISOString().slice(0, 10)) ?? data.periods[0];
+  const [selected, setSelected] = useState<string | undefined>(firstUseful?.id);
+  const period = data.periods.find((p) => p.id === selected);
+
+  const dayToPeriod = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const p of data.periods) for (const c of data.days) if (c.d >= p.from && c.d <= p.to) m.set(c.d, p.id);
+    return m;
+  }, [data]);
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-center gap-3 border-b border-line bg-white px-4 py-2.5 text-xs text-muted">
+        <div className="mr-auto flex rounded-md border border-line p-0.5 text-[13px] font-semibold">
+          {(["calendario", "elenco"] as const).map((v) => (
+            <button key={v} onClick={() => setView(v)} className={clsx("rounded px-3 py-1 capitalize", view === v ? "bg-blue text-white" : "text-ink")}>{v}</button>
+          ))}
+        </div>
+        <span><i className="mr-1 inline-block h-3 w-3 rounded-sm bg-school align-[-2px]" />Scuola chiusa</span>
+        <span><i className="mr-1 inline-block h-3 w-3 rounded-sm bg-weekend align-[-2px]" />Weekend</span>
+        <span><b className="mr-1 text-hol">12</b>Festivo</span>
+        <span><i className="mr-1 inline-block h-3 w-3 rounded-sm border border-line align-[-2px] shadow-[inset_0_-3px_0_var(--color-leave)]" />Giorno di ferie</span>
+        <span><i className="mr-1 inline-block h-3 w-3 rounded-sm bg-blue2 align-[-2px]" />Viaggio</span>
+      </div>
+
+      {view === "calendario" ? (
+        <div className="grid lg:grid-cols-[1fr_360px]">
+          <YearCalendar data={data} selected={period} dayToPeriod={dayToPeriod} onSelect={setSelected} />
+          <aside className="border-t border-line bg-[#fbfcfc] p-4 lg:border-l lg:border-t-0">
+            {period ? <PeriodPanel key={period.id} p={period} data={data} /> : <p className="text-muted">Clicca un periodo colorato nel calendario.</p>}
+          </aside>
+        </div>
+      ) : (
+        <PeriodList data={data} />
+      )}
+    </div>
+  );
+}
+
+function YearCalendar({ data, selected, dayToPeriod, onSelect }: { data: PlannerData; selected?: P; dayToPeriod: Map<string, string>; onSelect: (id: string) => void }) {
+  return (
+    <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 xl:grid-cols-4">
+      {MONTHS_LONG.map((m, mi) => {
+        const days = data.days.filter((c) => Number(c.d.slice(5, 7)) === mi + 1);
+        const offset = (new Date(`${days[0].d}T00:00:00Z`).getUTCDay() + 6) % 7;
+        return (
+          <div key={m}>
+            <h4 className="mb-1 text-[13px] font-bold">{m}</h4>
+            <div className="grid grid-cols-7 gap-0.5 text-center text-[11px]">
+              {["L", "M", "M", "G", "V", "S", "D"].map((x, i) => <div key={i} className="text-[10px] text-muted">{x}</div>)}
+              {Array.from({ length: offset }, (_, i) => <div key={`o${i}`} />)}
+              {days.map((c) => {
+                const pid = dayToPeriod.get(c.d);
+                const inSel = selected && c.d >= selected.from && c.d <= selected.to;
+                return (
+                  <button
+                    key={c.d}
+                    title={c.hol ?? undefined}
+                    disabled={!pid}
+                    onClick={() => pid && onSelect(pid)}
+                    className={clsx(
+                      "rounded-[3px] py-[3px] disabled:cursor-default",
+                      c.we && "bg-weekend",
+                      c.school && "bg-school",
+                      c.hol && "font-bold text-hol",
+                      c.trip && "!bg-blue2 text-white",
+                      c.leave && "shadow-[inset_0_-3px_0_var(--color-leave)]",
+                      inSel && "outline outline-2 -outline-offset-1 outline-blue",
+                      pid && "cursor-pointer hover:outline hover:outline-1 hover:outline-blue2",
+                    )}
+                  >
+                    {Number(c.d.slice(8, 10))}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function leaveText(v: Variant, adults: PlannerData["household"]["adults"]) {
+  const vals = adults.map((a) => v.leave[a.id] ?? 0);
+  if (vals.every((x) => x === vals[0])) return `${vals[0]} ferie${adults.length > 1 ? " a testa" : ""}`;
+  return adults.map((a) => `${a.name} ${v.leave[a.id]}`).join(" · ") + " ferie";
+}
+
+function PeriodPanel({ p, data }: { p: P; data: PlannerData }) {
+  const [variants, setVariants] = useState<Variant[]>(p.variants);
+  const [chosen, setChosen] = useState<string | undefined>();
+  const [pending, start] = useTransition();
+  const trips = data.trips.filter((t) => t.from <= p.to && t.to >= p.from);
+  const canShift = p.kind === "school" && (new Date(p.to).getTime() - new Date(p.from).getTime()) / 86_400_000 > 17;
+
+  const shift = (i: number, weeks: number) =>
+    start(async () => {
+      const v = variants[i];
+      const nv = await shiftVariantAction(data.year, p.id, v.from, v.to, v.label, weeks);
+      if (nv) setVariants(variants.map((x, j) => (j === i ? { ...nv, best: x.best } : x)));
+    });
+
+  return (
+    <div>
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h3 className="text-base font-bold">{p.name}</h3>
+          <div className="text-xs text-muted">
+            {p.kind === "school" ? "Scuola chiusa" : p.kind === "bridge" ? "Ponte" : "Periodo aggiunto da te"} · {fmtRange(p.from, p.to)}
+          </div>
+        </div>
+      </div>
+      <div className="mt-3 space-y-2">
+        {variants.map((v, i) => (
+          <div key={v.id} className={clsx("rounded-md border bg-white p-3", chosen === v.id ? "border-green bg-[#f2faf6]" : "border-line")}>
+            <button className="w-full text-left" onClick={() => setChosen(chosen === v.id ? undefined : v.id)}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold">{v.label}</span>
+                {v.best ? <Pill>migliore resa</Pill> : <Pill tone="muted">0 gg scuola persi</Pill>}
+              </div>
+              <div className="mt-1 text-xs text-muted">
+                {fmtRange(v.from, v.to)} · <b className="text-ink">{v.days} giorni liberi</b> · {leaveText(v, data.household.adults)}
+              </div>
+              <div className="mt-0.5 text-xs text-muted">Alloggio e spese: da ~{euro(p.roughBudget[v.id] ?? 0)} (senza viaggio)</div>
+            </button>
+            {canShift && (
+              <div className="mt-2 flex gap-1">
+                <Button disabled={pending} onClick={() => shift(i, -1)} aria-label="Una settimana prima">◀ settimana prima</Button>
+                <Button disabled={pending} onClick={() => shift(i, 1)} aria-label="Una settimana dopo">settimana dopo ▶</Button>
+              </div>
+            )}
+            {chosen === v.id && <ChooseTrip p={p} v={v} year={data.year} />}
+          </div>
+        ))}
+        {variants.length === 0 && <Notice>Nessuna variante possibile senza far perdere giorni di scuola.</Notice>}
+      </div>
+
+      {trips.length > 0 && (
+        <div className="mt-4 border-t border-dashed border-line pt-3">
+          <h4 className="mb-2 text-[13px] font-bold">Viaggi in questo periodo</h4>
+          {trips.map((t) => (
+            <Link key={t.id} href={`/viaggi/${t.id}`} className="mb-2 block rounded-md border border-line bg-white p-2.5 hover:border-blue2">
+              <div className="flex justify-between"><b>{t.title}</b><Pill tone="blue">{STATUS_LABEL[t.status]}</Pill></div>
+              <div className="text-xs text-muted">{fmtRange(t.from, t.to)} · {TYPE_LABEL[t.type]} · {euro(t.budget)}</div>
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ChooseTrip({ p, v, year }: { p: P; v: Variant; year: number }) {
+  const [type, setType] = useState<TripType>("citta");
+  const [title, setTitle] = useState("");
+  const [pending, start] = useTransition();
+  const base = { year, periodId: p.id, from: v.from, to: v.to, label: v.label, type, periodName: p.name };
+  return (
+    <div className="mt-3 border-t border-line pt-3">
+      <div className="mb-2 text-[13px] font-semibold">Che tipo di vacanza?</div>
+      <div className="mb-3 flex flex-wrap gap-1">
+        {TYPES.map((t) => (
+          <button key={t} onClick={() => setType(t)} className={clsx("rounded-md border px-2 py-1 text-xs font-semibold", type === t ? "border-green bg-green-soft text-[#1d5e4a]" : "border-line text-muted")}>
+            {TYPE_LABEL[t]}
+          </button>
+        ))}
+      </div>
+      <Button variant="primary" className="w-full" disabled={pending} onClick={() => start(() => startSearchAction(base))}>
+        Trova la meta con l'agente →
+      </Button>
+      <div className="mt-2 flex gap-1.5">
+        <input className={inputCls} placeholder="Ho già un'idea: es. Firenze" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <Button disabled={pending || !title.trim()} onClick={() => start(() => createTripAction({ ...base, title }))}>Crea</Button>
+      </div>
+    </div>
+  );
+}
+
+function PeriodList({ data }: { data: PlannerData }) {
+  return (
+    <div className="divide-y divide-line bg-white px-4">
+      {data.periods.map((p) => {
+        const trips = data.trips.filter((t) => t.from <= p.to && t.to >= p.from);
+        return (
+          <div key={p.id} className="grid gap-3 py-3 md:grid-cols-[170px_1fr_240px] md:items-center">
+            <div>
+              <div className="font-bold">{p.name}</div>
+              <div className="text-xs text-muted">{fmtRange(p.from, p.to)}</div>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {p.variants.map((v) => (
+                <span key={v.id} className={clsx("rounded-md border px-2.5 py-1 text-[13px]", v.best ? "border-green bg-green-soft" : "border-line")}>
+                  <b>{v.label}</b> <span className="text-muted">· {v.days} gg · {leaveText(v, data.household.adults)}</span>
+                </span>
+              ))}
+            </div>
+            <div className="text-[13px]">
+              {trips.length ? trips.map((t) => (
+                <Link key={t.id} href={`/viaggi/${t.id}`} className="block hover:underline"><b>{t.title}</b> <span className="text-muted">· {euro(t.budget)}</span></Link>
+              )) : <span className="text-muted">Nessun viaggio</span>}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
