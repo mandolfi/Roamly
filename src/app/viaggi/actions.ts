@@ -74,7 +74,8 @@ export async function agentAction(id: string, kind: AgentKind, baseId?: string):
       const base = trip.bases.find((b) => b.id === baseId);
       if (!base) return { ok: false, error: "agent", message: "Base non trovata." };
       const out = await suggestLodging(household, trip, { name: base.place.name, country: base.place.country, from: base.from, to: base.to });
-      base.lodgings = [...base.lodgings, ...out.map((l) => ({ ...l, id: randomUUID().slice(0, 8) }))].slice(0, 20);
+      const have = new Set(base.lodgings.map((l) => l.name.toLowerCase()));
+      base.lodgings = [...base.lodgings, ...out.filter((l) => !have.has(l.name.toLowerCase())).map((l) => ({ ...l, id: randomUUID().slice(0, 8) }))].slice(0, 20);
     } else {
       if (STATUS_ORDER.indexOf(trip.status) < STATUS_ORDER.indexOf("pianificato")) return { ok: false, error: "status" };
       trip.kidsMission = await kidsMission(household, trip);

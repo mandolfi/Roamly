@@ -20,7 +20,7 @@ export function LodgingTab({ c }: { c: TripCtx }) {
   const choose = (b: Base, l: Lodging) => {
     const bases = t.bases.map((x) => (x.id === b.id ? { ...x, lodgings: x.lodgings.map((y) => ({ ...y, chosen: y.id === l.id })) } : x));
     const title = `Alloggio ${b.place.name}: ${l.name}`;
-    const others = t.bookings.filter((k) => !(k.kind === "alloggio" && k.title.startsWith(`Alloggio ${b.place.name}:`) && k.status === "da_prenotare"));
+    const others = t.bookings.filter((k) => !(k.kind === "alloggio" && k.status === "da_prenotare" && (k.title === `Alloggio ${b.place.name}` || k.title.startsWith(`Alloggio ${b.place.name}:`))));
     const bookings = others.some((k) => k.title === title) ? others : [...others, {
       id: uid(), kind: "alloggio" as const, title, dates: fmtRange(b.from, b.to), url: l.url || undefined,
       seenPrice: l.priceTotal ?? (l.priceFrom ? l.priceFrom * Math.max(1, diffDays(b.from, b.to)) : undefined),

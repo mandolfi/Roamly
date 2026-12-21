@@ -182,6 +182,8 @@ const MissionZ = z.object({
   intro: z.string(),
   chapters: z.array(z.object({ place: z.string(), story: z.string(), challenges: z.array(z.string()), facts: z.array(z.string()) })),
   quiz: z.array(z.object({ q: z.string(), a: z.string() })),
+  words: z.array(z.object({ word: z.string(), say: z.string(), meaning: z.string() })),
+  familyChallenge: z.string(),
   packing: z.array(z.string()),
 });
 export type KidsMission = z.infer<typeof MissionZ>;
@@ -193,7 +195,7 @@ export async function kidsMission(h: Household, trip: Trip): Promise<KidsMission
     system: persona(h),
     prompt: `Bambini: ${h.children.map((c) => `${c.name}, ${trip.year - c.birthYear} anni`).join("; ") || "nessuno"}.
 Viaggio: ${trip.title}, ${fmtRange(trip.from, trip.to)} ${trip.year}. Luoghi: ${places}.
-Scrivi un quaderno "Missione" per i bambini, da stampare: un titolo, un'introduzione come missione segreta, un capitolo per luogo con una piccola storia, 3 sfide da fare sul posto (trovare, contare, disegnare) e 2 curiosità vere. Poi 6 domande di quiz con risposta e una lista di cose da mettere nello zaino. Linguaggio adatto all'età. Poi chiama consegna_missione.`,
+Scrivi un quaderno "Missione" per i bambini, da stampare: un titolo, un'introduzione come missione segreta, un capitolo per luogo con una piccola storia, 3 sfide da fare sul posto (trovare, contare, disegnare) e 2 curiosità vere. Poi 6 domande di quiz con risposta, 6 prime parole nella lingua locale con pronuncia scritta all'italiana e significato, una sfida da fare tutti insieme in famiglia e una lista di cose da mettere nello zaino. Linguaggio adatto all'età. Poi chiama consegna_missione.`,
     tool: {
       name: "consegna_missione",
       description: "Consegna il quaderno Missione per i bambini.",
@@ -201,6 +203,8 @@ Scrivi un quaderno "Missione" per i bambini, da stampare: un titolo, un'introduz
         title: str, intro: str,
         chapters: arr(obj({ place: str, story: str, challenges: arr(str), facts: arr(str) })),
         quiz: arr(obj({ q: str, a: str })),
+        words: arr(obj({ word: str, say: str, meaning: str })),
+        familyChallenge: str,
         packing: arr(str),
       }),
     },

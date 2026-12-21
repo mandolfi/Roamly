@@ -53,6 +53,8 @@ export function mission(trip: Trip): KidsMission {
     intro: "Agenti, la vostra missione segreta inizia ora.",
     chapters: [{ place: trip.destination?.name ?? trip.title, story: "Una città piena di segreti.", challenges: ["Conta i ponti", "Disegna una torre", "Trova un leone di pietra"], facts: ["Curiosità 1", "Curiosità 2"] }],
     quiz: [{ q: "Quanti ponti hai contato?", a: "Dipende!" }],
+    words: [{ word: "Dobro jutro", say: "dòbro iùtro", meaning: "Buongiorno" }],
+    familyChallenge: "Chi trova per primo tre fontane sceglie il gelato.",
     packing: ["Taccuino", "Matite colorate", "Borraccia"],
   };
 }

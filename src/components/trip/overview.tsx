@@ -75,6 +75,8 @@ export function Overview({ c }: { c: TripCtx }) {
           {t.bases.length === 0 && <li>Crea le basi e scegli gli alloggi.</li>}
           {t.pois.length === 0 && <li>Aggiungi cosa vedere.</li>}
           {t.bookings.length === 0 && <li>Prepara la checklist delle prenotazioni.</li>}
+          {STATUS_ORDER.indexOf(t.status) >= STATUS_ORDER.indexOf("pianificato") && t.bookings.some((b) => b.status === "da_prenotare") && <li>Completa le prenotazioni ancora aperte.</li>}
+          {STATUS_ORDER.indexOf(t.status) >= STATUS_ORDER.indexOf("pianificato") && t.bookings.length > 0 && t.bookings.every((b) => b.status === "prenotato") && <li>Tutto prenotato: scarica il PDF del viaggio e buon viaggio!</li>}
           {STATUS_ORDER.indexOf(t.status) < STATUS_ORDER.indexOf("pianificato") && <li>Quando il piano è pronto, segna il viaggio come &quot;Pianificato&quot;: si sbloccano il PDF e la Missione per i bambini.</li>}
         </ol>
       </Card>

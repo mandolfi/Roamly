@@ -27,3 +27,13 @@ html { background: var(--color-bg); color: var(--color-ink); }
 body { font-family: var(--font-sans); font-size: 14px; }
 a { color: inherit; }
 :focus-visible { outline: 2px solid var(--color-blue2); outline-offset: 2px; }
+
+/* Print pages (trip PDF, kids mission) */
+@page { size: A4; margin: 14mm; }
+.sheet { width: 210mm; min-height: 297mm; margin: 12px auto; padding: 14mm; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.12); }
+@media print {
+  body { background: #fff; }
+  .sheet { width: auto; min-height: auto; margin: 0; padding: 0; box-shadow: none; break-after: page; }
+  .sheet:last-child { break-after: auto; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
