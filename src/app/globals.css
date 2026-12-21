@@ -1,128 +1,29 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
 
-/* Roamly base — warm sand ground, deep-sea ink, system font stack. */
-:root {
-  color-scheme: light;
-  --background: #fff6e5;
-  --foreground: #07304d;
-  --deep: #006ba6;
-  --ocean: #0077b6;
-  --coral: #ff6b2c;
+@theme {
+  --color-ink: #14313f;
+  --color-muted: #5b7280;
+  --color-line: #dbe5e9;
+  --color-bg: #f5f8f7;
+  --color-card: #ffffff;
+  --color-blue: #0b4f6c;
+  --color-blue2: #1d7aa3;
+  --color-green: #2e8b6e;
+  --color-green-soft: #d6efe4;
+  --color-school: #cfe9dc;
+  --color-hol: #e0563b;
+  --color-leave: #f2c14e;
+  --color-weekend: #eef3f5;
+  --color-warn-soft: #fdeedd;
+  --color-warn: #9a5a12;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Noto Serif", Georgia, serif;
 }
 
-* { box-sizing: border-box; }
-
-html {
-  scroll-behavior: smooth;
-  -webkit-text-size-adjust: 100%;
-}
-
-body {
-  margin: 0;
-  background: var(--background);
-  color: var(--foreground);
-  font-family: "Avenir Next", Avenir, Inter, ui-sans-serif, system-ui,
-    -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  font-size: 16px;
-  line-height: 1.55;
-  overflow-x: clip;
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-}
-
-h1, h2, h3, h4 {
-  letter-spacing: -0.025em;
-  text-wrap: balance;
-}
-
-p { text-wrap: pretty; }
-
-img { max-width: 100%; }
-
-button, a, select, input { -webkit-tap-highlight-color: transparent; }
-
-:focus-visible {
-  outline: 3px solid var(--ocean);
-  outline-offset: 2px;
-  border-radius: 8px;
-}
-
-::selection { background: #ffe08a; color: #07304d; }
-
-/* Slim, quiet scrollbar that matches the palette. */
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-track { background: #ffedd0; }
-::-webkit-scrollbar-thumb {
-  background: #7cc7e8;
-  border-radius: 999px;
-  border: 2px solid #ffedd0;
-}
-::-webkit-scrollbar-thumb:hover { background: #0096d6; }
-
-@layer components {
-  /* Full-bleed photo card with a slow, gentle zoom on hover. */
-  .photo-card {
-    @apply relative overflow-hidden rounded-4xl bg-deep shadow-card;
-  }
-  .photo-card img {
-    @apply absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out;
-    filter: saturate(1.22) brightness(1.05) contrast(1.04);
-  }
-  /* Sunlit editorial treatment for every real travel photo. */
-  .vibrant-photo { filter: saturate(1.24) brightness(1.06) contrast(1.04); }
-  .vibrant-hero { filter: saturate(1.32) brightness(1.07) contrast(1.05); }
-  .photo-card:hover img { transform: scale(1.06); }
-
-  /* Frosted glass panel (hero badge, floating chips). */
-  .glass {
-    background: rgba(255, 255, 255, 0.16);
-    border: 1px solid rgba(255, 255, 255, 0.35);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-  }
-
-  /* Small-caps eyebrow label above section titles. */
-  .eyebrow {
-    @apply text-[11px] font-extrabold uppercase tracking-[0.18em] text-ocean;
-  }
-
-  /* Primary orange call to action, >= 48px tall. */
-  .btn-primary {
-    @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full
-      bg-gradient-to-b from-[#FF7A2F] via-coral to-ember px-6 py-3 text-sm font-extrabold text-white
-      shadow-glow transition hover:brightness-105 active:scale-[0.99];
-  }
-
-  /* Quiet secondary button on light ground. */
-  .btn-quiet {
-    @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full
-      border border-ink/10 bg-white px-6 py-3 text-sm font-bold text-ink
-      shadow-soft transition hover:border-ocean/40 hover:text-deep;
-  }
-}
-
-@layer utilities {
-  .no-scrollbar { scrollbar-width: none; }
-  .no-scrollbar::-webkit-scrollbar { display: none; }
-  /* Soft organic blob used behind light sections. */
-  .blob {
-    border-radius: 58% 42% 55% 45% / 55% 48% 52% 45%;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  *, *::before, *::after {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-  }
-  .photo-card:hover img { transform: none; }
-}
-
-@media print {
-  body { background: #fff; }
-  .print-hidden { display: none !important; }
-}
+html { background: var(--color-bg); color: var(--color-ink); }
+body { font-family: var(--font-sans); font-size: 14px; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--color-blue2); outline-offset: 2px; }
