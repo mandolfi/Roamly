@@ -228,9 +228,9 @@ for all to authenticated using (
 ) with check (
   exists (
     select 1 from public.trips t
-    join public.trip_stops s1 on s1.id = from_stop_id and s1.trip_id = t.id
-    join public.trip_stops s2 on s2.id = to_stop_id and s2.trip_id = t.id
-    where t.id = trip_id and public.is_household_member(t.household_id)
+    join public.trip_stops s1 on s1.id = transport_legs.from_stop_id and s1.trip_id = t.id
+    join public.trip_stops s2 on s2.id = transport_legs.to_stop_id and s2.trip_id = t.id
+    where t.id = transport_legs.trip_id and public.is_household_member(t.household_id)
   )
 );
 
@@ -239,8 +239,8 @@ for all to authenticated using (
   exists (select 1 from public.trips t where t.id = trip_id and public.is_household_member(t.household_id))
 ) with check (
   exists (
-    select 1 from public.trips t join public.trip_stops s on s.id = stop_id and s.trip_id = t.id
-    where t.id = trip_id and public.is_household_member(t.household_id)
+    select 1 from public.trips t join public.trip_stops s on s.id = accommodations.stop_id and s.trip_id = t.id
+    where t.id = accommodations.trip_id and public.is_household_member(t.household_id)
   )
 );
 
@@ -249,8 +249,8 @@ for all to authenticated using (
   exists (select 1 from public.trips t where t.id = trip_id and public.is_household_member(t.household_id))
 ) with check (
   exists (
-    select 1 from public.trips t join public.trip_stops s on s.id = stop_id and s.trip_id = t.id
-    where t.id = trip_id and public.is_household_member(t.household_id)
+    select 1 from public.trips t join public.trip_stops s on s.id = trip_activities.stop_id and s.trip_id = t.id
+    where t.id = trip_activities.trip_id and public.is_household_member(t.household_id)
   )
 );
 

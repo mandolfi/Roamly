@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bookmark, CalendarDays, Check, ChevronRight, Leaf, Luggage, MapPin, Plus, Sparkles, Trash2, Users, Wallet, X } from "lucide-react";
+import { Bookmark, CalendarDays, Check, ChevronRight, Leaf, Luggage, MapPin, Minus, Plus, Sparkles, Trash2, Users, Wallet, X } from "lucide-react";
 import { Badge, DestinationPhoto, inputCls, labelCls, useApp } from "@/components/app-shell";
 import { PageHero, PhotoEmptyState, SectionCard, SectionTitle, StatPill, btnGhost, btnOcean, btnPrimary } from "@/components/page-hero";
 import { IMAGES } from "@/lib/images";
@@ -10,6 +10,7 @@ import { formatDate, formatEur } from "@/i18n/messages";
 import { buildHouseholdCalendar, listRegions, SUPPORTED_MARKETS } from "@/domain/planner/calendars";
 import { generateOpportunities } from "@/domain/planner/opportunities";
 import { optimizeAnnualPlan } from "@/domain/planner/optimizer";
+import { assignDiverseDestinations, groupOpportunities, rankWindowGroups, type WindowGroup } from "@/domain/planner/window-groups";
 import type { OptimizationMode, Opportunity } from "@/domain/planner/types";
 import { recommendDestinations } from "@/domain/discovery/catalog";
 import { profileSignals } from "@/lib/profile-signals";
@@ -17,6 +18,28 @@ import { canCreateDetailedTrip, newId } from "@/lib/local-state";
 import type { TripPlan } from "@/domain/trips/types";
 
 const MODES: OptimizationMode[] = ["maximum-time-off", "budget-conscious", "balanced"];
+
+/** Exact numeric input with steppers — a slider alone makes exact leave
+ *  days (e.g. 27) needlessly hard to hit. */
+function NumberStepper({ value, min, max, step = 1, onChange, ariaLabel, suffix }: {
+  value: number; min: number; max: number; step?: number;
+  onChange: (next: number) => void; ariaLabel: string; suffix?: string;
+}) {
+  const clamp = (n: number) => Math.max(min, Math.min(max, Number.isFinite(n) ? n : min));
+  const btn = "grid h-11 w-11 shrink-0 place-items-center rounded-full bg-sand text-ink transition hover:bg-sky focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean disabled:opacity-40";
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <button type="button" aria-label={`${ariaLabel} −${step}`} disabled={value <= min} className={btn} onClick={() => onChange(clamp(value - step))}><Minus size={16} /></button>
+      <span className="relative">
+        <input type="number" inputMode="numeric" aria-label={ariaLabel} min={min} max={max} step={step}
+          className="h-11 w-24 rounded-full border border-ink/10 bg-white px-3 text-center text-base font-extrabold text-ink outline-none transition focus:border-ocean focus:ring-2 focus:ring-ocean/25"
+          value={value} onChange={(e) => onChange(clamp(Number(e.target.value)))} />
+        {suffix && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-ink/60">{suffix}</span>}
+      </span>
+      <button type="button" aria-label={`${ariaLabel} +${step}`} disabled={value >= max} className={btn} onClick={() => onChange(clamp(value + step))}><Plus size={16} /></button>
+    </span>
+  );
+}
 export default function YearPage() {
   const { t, state, update, language } = useApp();
   const router = useRouter();
@@ -26,6 +49,8 @@ export default function YearPage() {
   const [closureName, setClosureName] = useState("");
   const [closureStart, setClosureStart] = useState("");
   const [closureEnd, setClosureEnd] = useState("");
+  const [showAllWindows, setShowAllWindows] = useState(false);
+  const [variantChoice, setVariantChoice] = useState<Record<string, string>>({});
   const h = state.household;
   const modeLabel = (m: OptimizationMode) => m === "maximum-time-off" ? t("maximumTimeOff") : m === "budget-conscious" ? t("budgetConscious") : t("balanced");
 
@@ -49,6 +74,19 @@ export default function YearPage() {
   const planLeaveDays = Object.values(plan.leaveUsedByAdult).reduce((a, b) => a + b, 0);
   const accepted = opportunities.filter((o) => state.decisions[o.id] === "accepted");
   const visible = opportunities.filter((o) => state.decisions[o.id] !== "rejected");
+  // Group length variants per anchor; shortlist spreads across the year.
+  const allGroups = useMemo(() => groupOpportunities(visible), [visible]);
+  const shortlist = useMemo(() => rankWindowGroups(allGroups, 12), [allGroups]);
+  const displayedGroups = showAllWindows ? allGroups : shortlist;
+  const leadDestinations = useMemo(
+    () => assignDiverseDestinations(displayedGroups, (g) => recommendDestinations(g.recommended, signals, 24)),
+    [displayedGroups, signals]);
+  const planSignature = (mode: OptimizationMode) =>
+    [...plans[mode].selected.map((o) => o.id)].sort().join("|") + `#${plans[mode].totalEstimatedCostEur}`;
+  const allModesIdentical = new Set(MODES.map(planSignature)).size === 1;
+  const duplicateModes = MODES.filter((mode, i) => MODES.some((other, j) => j !== i && planSignature(other) === planSignature(mode)));
+  const chosenVariant = (group: WindowGroup) =>
+    group.variants.find((v) => v.id === variantChoice[group.key]) ?? group.recommended;
 
   function setDecision(opp: Opportunity, decision: "accepted" | "rejected" | "saved") {
     update((s) => ({ ...s, decisions: { ...s.decisions, [opp.id]: decision } }));
@@ -62,7 +100,7 @@ export default function YearPage() {
     }));
     setNotice(`${modeLabel(mode)}: ${plans[mode].selected.length} ${t("tripsSelected").toLowerCase()}, ${plans[mode].totalCalendarDays} ${t("daysAway").toLowerCase()}, ${formatEur(language, plans[mode].totalEstimatedCostEur)} (${t("estimate").toLowerCase()}).`);
   }
-  async function createTrip(opp: Opportunity) {
+  async function createTrip(opp: Opportunity, leadName?: string, leadCountry?: string) {
     const gate = canCreateDetailedTrip(state);
     if (!gate.allowed) {
       setNotice(t("additionalTrip") + " — opening secure checkout…");
@@ -75,14 +113,14 @@ export default function YearPage() {
       return;
     }
     const suggestions = recommendDestinations(opp, signals, 3);
-    const destination = suggestions[0]?.name ?? "Destination to choose";
+    const destination = leadName ?? suggestions[0]?.name ?? "Destination to choose";
     const trip: TripPlan = {
       id: newId("trip"), title: `${destination} — ${opp.title}`, startDate: opp.startDate, endDate: opp.endDate,
       travellers: [
         ...h.adults.filter((a) => opp.includedAdultIds.includes(a.id)).map((a) => ({ id: a.id, displayName: a.name, ageBand: "adult" as const })),
         ...h.children.filter((c) => opp.includedChildIds.includes(c.id)).map((c) => ({ id: c.id, displayName: c.name, ageBand: "child" as const })),
       ],
-      stops: [{ id: newId("stop"), name: destination, countryCode: suggestions[0]?.countryCode ?? "", arrivalDate: opp.startDate, departureDate: opp.endDate }],
+      stops: [{ id: newId("stop"), name: destination, countryCode: leadCountry ?? suggestions[0]?.countryCode ?? "", arrivalDate: opp.startDate, departureDate: opp.endDate }],
       transportLegs: [], accommodations: [], activities: [], days: [], budgetEur: opp.estimatedCostEur, currency: "EUR",
     };
     update((s) => ({ ...s, trips: [...s.trips, trip], tripMeta: { ...s.tripMeta, [trip.id]: { status: "planned", actualBudgetEur: 0, bookings: [], sharedWith: [] } } }));
@@ -125,6 +163,15 @@ export default function YearPage() {
         </div>
       </PageHero>
 
+      {state.isDemo && (
+        <div className="mt-5 rounded-[1.75rem] border-2 border-sun/60 bg-[#FFF6E5] p-5 sm:p-6" role="note">
+          <h2 className="flex items-center gap-2 text-base font-extrabold tracking-tight text-ink">
+            <Users size={18} className="text-ember" />{t("demoFamilyTitle")}: {h.adults.map((a) => a.name).join(" & ")}
+            {h.children.length > 0 && <> · {h.children.map((c) => c.name).join(" & ")}</>}
+          </h2>
+          <p className="mt-1.5 max-w-3xl text-sm leading-6 text-ink/80">{t("demoFamilyNote")}</p>
+        </div>
+      )}
       {built.warnings.length > 0 && (
         <div className="mt-5 rounded-[1.75rem] bg-[#FFF3D6] p-5 text-sm leading-6 text-amber-900" role="note">
           {built.warnings.map((w) => <p key={w}>⚠️ {w}</p>)}
@@ -153,17 +200,33 @@ export default function YearPage() {
                 </select></label>
               <label className={`${labelCls} col-span-2`}>{t("homeCity")}
                 <input className={inputCls} value={h.city} onChange={(e) => update((s) => ({ ...s, household: { ...s.household, city: e.target.value } }))} /></label>
-              <label className={`${labelCls} col-span-2`}>{t("householdBudget")} (€)
-                <input type="number" min={0} step={100} className={inputCls} value={h.budgetEur}
-                  onChange={(e) => update((s) => ({ ...s, household: { ...s.household, budgetEur: Math.max(0, Number(e.target.value)) } }))} /></label>
+              <div className={`${labelCls} col-span-2`}>{t("householdBudget")} (€)
+                <div className="mt-1.5">
+                  <NumberStepper ariaLabel={t("householdBudget")} value={h.budgetEur} min={0} max={100000} step={100}
+                    onChange={(next) => update((s) => ({ ...s, household: { ...s.household, budgetEur: next } }))} />
+                </div>
+              </div>
             </div>
-            <div className="mt-5 space-y-4 border-t border-ink/5 pt-5">
+            <div className="mt-5 space-y-5 border-t border-ink/5 pt-5">
+              <h3 className="text-sm font-extrabold">{state.isDemo ? t("demoFamilyTitle") : t("yourFamily")}</h3>
               {h.adults.map((adult) => (
-                <label key={adult.id} className="block">
-                  <span className="flex justify-between text-xs font-semibold text-ink/80"><span>{adult.name} · {t("leaveAllowance")}</span><strong>{adult.annualLeaveDays}d</strong></span>
-                  <input type="range" min={0} max={50} value={adult.annualLeaveDays} className="mt-1 w-full accent-[#176B87]"
-                    onChange={(e) => update((s) => ({ ...s, household: { ...s.household, adults: s.household.adults.map((a) => a.id === adult.id ? { ...a, annualLeaveDays: Number(e.target.value) } : a) } }))} />
-                  <span className="text-[11px] text-ink/70">{t("leaveUsed")}: {plan.leaveUsedByAdult[adult.id] ?? 0} / {adult.annualLeaveDays}</span>
+                <div key={adult.id}>
+                  <label className={labelCls}>{t("adultName")}
+                    <input className={inputCls} value={adult.name} aria-label={t("adultName")}
+                      onChange={(e) => update((s) => ({ ...s, isDemo: false, household: { ...s.household, adults: s.household.adults.map((a) => a.id === adult.id ? { ...a, name: e.target.value } : a) } }))} />
+                  </label>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-ink/80">{t("leaveAllowance")}</span>
+                    <NumberStepper ariaLabel={`${adult.name} · ${t("leaveAllowance")}`} value={adult.annualLeaveDays} min={0} max={60}
+                      onChange={(next) => update((s) => ({ ...s, household: { ...s.household, adults: s.household.adults.map((a) => a.id === adult.id ? { ...a, annualLeaveDays: next } : a) } }))} />
+                  </div>
+                  <span className="mt-1 block text-xs text-ink/70">{t("leaveUsed")}: {plan.leaveUsedByAdult[adult.id] ?? 0} / {adult.annualLeaveDays} {t("leaveDaysShort")}</span>
+                </div>
+              ))}
+              {h.children.map((child) => (
+                <label key={child.id} className={labelCls}>{t("childName")}
+                  <input className={inputCls} value={child.name} aria-label={t("childName")}
+                    onChange={(e) => update((s) => ({ ...s, isDemo: false, household: { ...s.household, children: s.household.children.map((c) => c.id === child.id ? { ...c, name: e.target.value } : c) } }))} />
                 </label>
               ))}
             </div>
@@ -230,8 +293,15 @@ export default function YearPage() {
         <div className="space-y-5">
           <SectionCard>
             <SectionTitle icon={<Sparkles size={17} />}>{t("compareModes")}</SectionTitle>
-            <div className="mt-5 grid gap-3.5 md:grid-cols-3">
-              {MODES.map((mode) => {
+            {allModesIdentical
+              ? <p className="mt-4 rounded-2xl bg-sky/60 p-4 text-sm leading-6 text-ink/85" role="note">{t("samePlanNote")}</p>
+              : duplicateModes.length > 0 && (
+                <p className="mt-4 rounded-2xl bg-sky/60 p-4 text-sm leading-6 text-ink/85" role="note">
+                  {t("someModesSame").replace("{modes}", duplicateModes.map(modeLabel).join(" + "))}
+                </p>
+              )}
+            <div className={`mt-5 grid gap-3.5 ${allModesIdentical ? "md:grid-cols-1" : "md:grid-cols-3"}`}>
+              {(allModesIdentical ? [state.mode] : MODES).map((mode) => {
                 const p = plans[mode];
                 const co2 = p.selected.reduce((sum, o) => sum + (o.estimatedCo2eKg ?? 0), 0);
                 const active = state.mode === mode;
@@ -269,36 +339,47 @@ export default function YearPage() {
 
           <SectionCard>
             <SectionTitle icon={<MapPin size={17} />}
-              action={<span className="rounded-full bg-sand px-3 py-1.5 text-xs font-bold text-ink/75">{visible.length} / {opportunities.length}</span>}>
+              action={<span className="rounded-full bg-sand px-3 py-1.5 text-xs font-bold text-ink/75">
+                {displayedGroups.length} {t("recommendedWindows")} {t("ofPossible")} {allGroups.length} {t("possibleWindows")}
+              </span>}>
               {t("candidateWindows")} {state.year}
             </SectionTitle>
-            <div className="mt-5 space-y-3">
-              {visible.slice(0, 40).map((opp) => {
+            <div className="mt-5 space-y-4">
+              {displayedGroups.map((group) => {
+                const opp = chosenVariant(group);
                 const decision = state.decisions[opp.id];
-                const suggestions = recommendDestinations(opp, signals, 3);
+                const lead = leadDestinations.get(group.key);
+                const alternatives = recommendDestinations(opp, signals, 24)
+                  .filter((place) => place.name !== lead?.name).slice(0, 2);
+                const includedChildren = h.children.filter((c) => opp.includedChildIds.includes(c.id));
                 const excludedChildren = h.children.filter((c) => !opp.includedChildIds.includes(c.id));
-                const lead = suggestions[0];
                 return (
-                  <article key={opp.id}
-                    className={`group overflow-hidden rounded-[1.75rem] border-2 bg-white transition duration-300 hover:-translate-y-0.5 hover:shadow-soft ${decision === "accepted" ? "border-ocean/60 shadow-soft" : "border-ink/10"}`}>
-                    <div className="grid sm:grid-cols-[210px_1fr]">
+                  <article key={group.key}
+                    className={`overflow-hidden rounded-[1.75rem] border-2 bg-white transition duration-300 hover:shadow-soft ${decision === "accepted" ? "border-ocean/60 shadow-soft" : "border-ink/10"}`}>
+                    <div className="grid sm:grid-cols-[230px_1fr]">
                       <div className="relative">
-                        <DestinationPhoto name={lead?.name ?? opp.title} className="h-44 w-full sm:h-full sm:min-h-[15rem]" />
-                        <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-extrabold text-ink backdrop-blur">
-                          <CalendarDays size={12} className="text-ocean" />{opp.calendarDays} {t("daysAway").toLowerCase()}
+                        <DestinationPhoto name={lead?.name ?? opp.title} className="h-48 w-full sm:h-full sm:min-h-[16rem]" />
+                        <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-xs font-extrabold text-ink backdrop-blur">
+                          <CalendarDays size={13} className="text-ocean" />{opp.calendarDays} {t("daysAway").toLowerCase()}
                         </span>
                         {opp.estimatedCo2eKg != null && (
-                          <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-moss/95 px-2.5 py-1 text-[11px] font-extrabold text-leaf backdrop-blur">
-                            <Leaf size={12} />{Math.round(opp.estimatedCo2eKg)} kg CO₂e
+                          <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-moss/95 px-2.5 py-1 text-xs font-extrabold text-leaf backdrop-blur">
+                            <Leaf size={13} />{Math.round(opp.estimatedCo2eKg)} kg CO₂e
                           </span>
                         )}
                       </div>
-                      <div className="min-w-0 p-5">
+                      <div className="min-w-0 p-5 sm:p-6">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div className="min-w-0">
-                            <div className="text-xs font-extrabold uppercase tracking-wide text-ocean">{formatDate(language, opp.startDate)} – {formatDate(language, opp.endDate)}</div>
-                            <h3 className="mt-1 text-lg font-extrabold tracking-tight">{opp.title}</h3>
-                            {lead && <p className="mt-0.5 flex items-center gap-1 text-sm font-semibold text-ink/80"><MapPin size={14} className="shrink-0 text-coral" />{lead.name} · {lead.country}</p>}
+                            <div className="text-sm font-extrabold uppercase tracking-wide text-ocean">{formatDate(language, opp.startDate)} – {formatDate(language, opp.endDate)}</div>
+                            <h3 className="mt-1 text-xl font-extrabold tracking-tight">{opp.title}</h3>
+                            {lead && (
+                              <p className="mt-1 text-[15px] leading-6 text-ink/85">
+                                <MapPin size={15} className="mr-1 inline shrink-0 text-coral" />
+                                <strong>{lead.name}</strong> · {lead.country}
+                                {(() => { const positive = (lead.reasons ?? []).filter((r) => !/weak|above|beyond|already|avoid|very crowded/i.test(r)); return positive.length > 0 && <span className="text-ink/70"> — {t("whyDestination")} {lead.name}: {positive.slice(0, 2).join(", ")}</span>; })()}
+                              </p>
+                            )}
                           </div>
                           <div className="flex shrink-0 gap-1.5">
                             <button aria-label={t("accept")} title={t("accept")} aria-pressed={decision === "accepted"} onClick={() => setDecision(opp, "accepted")} className={`grid h-11 w-11 place-items-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean ${decision === "accepted" ? "bg-ocean text-white" : "bg-sand hover:bg-sky"}`}><Check size={17} /></button>
@@ -306,31 +387,52 @@ export default function YearPage() {
                             <button aria-label={t("reject")} title={t("reject")} onClick={() => setDecision(opp, "rejected")} className="grid h-11 w-11 place-items-center rounded-full bg-sand transition hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean"><X size={17} /></button>
                           </div>
                         </div>
-                        <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
-                          <span className="text-sm"><strong className="text-xl font-extrabold tracking-tight">~{formatEur(language, opp.estimatedCostEur)}</strong> <span className="text-xs font-semibold text-ink/70">{t("estimatedCost").toLowerCase()}</span></span>
+
+                        {group.variants.length > 1 && (
+                          <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label={t("tripLength")}>
+                            <span className="text-sm font-semibold text-ink/75">{t("tripLength")}:</span>
+                            {group.variants.map((variant) => {
+                              const active = variant.id === opp.id;
+                              return (
+                                <button key={variant.id} aria-pressed={active}
+                                  onClick={() => setVariantChoice((prev) => ({ ...prev, [group.key]: variant.id }))}
+                                  className={`min-h-11 rounded-full px-4 text-sm font-extrabold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean ${active ? "bg-ocean text-white shadow-sm" : "bg-sand text-ink hover:bg-sky"}`}>
+                                  {variant.calendarDays}d{variant.id === group.recommended.id ? ` · ${t("recommendedLength")}` : ""}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+                          <span className="text-sm"><strong className="text-2xl font-extrabold tracking-tight">~{formatEur(language, opp.estimatedCostEur)}</strong> <span className="text-sm font-semibold text-ink/70">{t("estimatedCost").toLowerCase()}</span></span>
                           <Badge kind="estimate">{t("estimate")}</Badge>
-                          {opp.includedChildIds.length > 0 && <Badge kind="verified">{t("schoolClosed")}</Badge>}
-                          {excludedChildren.length > 0 && state.profile.withChildren && <Badge kind="estimate">{t("schoolOpenWarning")}: {excludedChildren.map((c) => c.name).join(", ")}</Badge>}
                         </div>
-                        <p className="mt-3 text-xs leading-5 text-ink/80">
-                          {h.adults.map((a) => `${a.name}: ${opp.leaveByAdult[a.id] ?? 0} leave`).join(" · ")}
-                          {opp.costBreakdown && <> · Transport ~{formatEur(language, opp.costBreakdown.transport)} · Stay ~{formatEur(language, opp.costBreakdown.accommodation)} · Activities/food ~{formatEur(language, opp.costBreakdown.activitiesFood)}</>}
+                        <p className="mt-2 text-[15px] leading-6 text-ink/85">
+                          {h.adults.map((a) => `${a.name}: ${opp.leaveByAdult[a.id] ?? 0} ${t("leaveDaysShort")}`).join(" · ")}
                         </p>
-                        <p className="mt-1 text-[11px] leading-4 text-ink/70">{opp.explanation.slice(0, 2).join(" ")}</p>
-                        <div className="mt-4 grid gap-2 sm:grid-cols-3">
-                          {suggestions.map((place) => (
-                            <div key={place.name} className="overflow-hidden rounded-2xl bg-sand/80">
-                              <DestinationPhoto name={place.name} className="h-16 w-full" />
-                              <div className="p-3">
-                                <div className="text-xs font-extrabold">{place.name}</div>
-                                <div className="text-[11px] text-ink/70">{place.country} · crowd {place.crowdLevel}/5 · cost {place.costLevel}/5</div>
-                                <div className="mt-1 text-[11px] leading-4 text-ocean">{(place.reasons ?? []).slice(0, 2).join(" · ")}</div>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
+                        {state.profile.withChildren && h.children.length > 0 && (
+                          <p className="mt-1 text-[15px] font-semibold leading-6">
+                            {excludedChildren.length === 0
+                              ? <span className="text-leaf">✓ {t("childrenIncluded")}{includedChildren.length ? ` (${includedChildren.map((c) => c.name).join(", ")})` : ""}</span>
+                              : <span className="text-ember">⚠ {t("childrenExcluded")}: {excludedChildren.map((c) => c.name).join(", ")}</span>}
+                          </p>
+                        )}
+
+                        <details className="mt-3">
+                          <summary className="cursor-pointer text-sm font-bold text-ocean">{t("costDetails")}</summary>
+                          <div className="mt-2 space-y-2 text-sm leading-6 text-ink/80">
+                            {opp.costBreakdown && (
+                              <p>{t("transportWord")} ~{formatEur(language, opp.costBreakdown.transport)} · {t("stayWord")} ~{formatEur(language, opp.costBreakdown.accommodation)} · {t("activitiesFoodWord")} ~{formatEur(language, opp.costBreakdown.activitiesFood)}</p>
+                            )}
+                            {alternatives.length > 0 && (
+                              <p>{t("alternatives")}: {alternatives.map((place) => `${place.name} (${place.country})`).join(" · ")}</p>
+                            )}
+                          </div>
+                        </details>
+
                         <div className="mt-4 flex flex-wrap gap-2">
-                          <button onClick={() => createTrip(opp)} className={btnPrimary}>{t("createTrip")}<ChevronRight size={15} /></button>
+                          <button onClick={() => createTrip(opp, lead?.name, lead?.countryCode)} className={btnPrimary}>{t("createTrip")}<ChevronRight size={15} /></button>
                           <Link href="/discovery" className={btnGhost}>{t("alternatives")}</Link>
                           <Link href="/advisor" className={btnGhost}>{t("navAdvisor")}</Link>
                         </div>
@@ -339,8 +441,14 @@ export default function YearPage() {
                   </article>
                 );
               })}
-              {visible.length === 0 && <PhotoEmptyState image={IMAGES.lakeGarda} title={t("empty")}><Link href="/discovery" className={btnPrimary}>{t("heroSecondary")}</Link></PhotoEmptyState>}
+              {displayedGroups.length === 0 && <PhotoEmptyState image={IMAGES.lakeGarda} title={t("empty")}><Link href="/discovery" className={btnPrimary}>{t("heroSecondary")}</Link></PhotoEmptyState>}
             </div>
+            {allGroups.length > shortlist.length && (
+              <button onClick={() => setShowAllWindows((v) => !v)} aria-expanded={showAllWindows}
+                className={`${btnGhost} mt-5 w-full`}>
+                {showAllWindows ? t("showLess") : `${t("showAllWindows")} (${allGroups.length})`}
+              </button>
+            )}
           </SectionCard>
         </div>
       </section>
