@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateOpportunities } from "./opportunities";
+import { buildHouseholdCalendar } from "./calendars";
 import { optimizeAnnualPlan } from "./optimizer";
 import type { HouseholdCalendar, Opportunity } from "./types";
 
@@ -133,5 +134,51 @@ describe("optimizer modes are genuinely distinct", () => {
       const a = plan.selected[i], b = plan.selected[j];
       expect(a.endDate < b.startDate || b.endDate < a.startDate).toBe(true);
     }
+  });
+});
+
+describe("demo household at €5,000 budget (Marco's screenshot)", () => {
+  const built = buildHouseholdCalendar({
+    year: 2027, countryCode: "DE", regionCode: "DE-BY",
+    adults: [
+      { id: "adult-1", name: "Anna", annualLeaveDays: 30, workingWeekdays: [1, 2, 3, 4, 5], unavailableDates: [] },
+      { id: "adult-2", name: "Ben", annualLeaveDays: 28, workingWeekdays: [1, 2, 3, 4, 5], unavailableDates: [] },
+    ],
+    children: [{ id: "child-1", name: "Mia" }, { id: "child-2", name: "Leo" }],
+    extraEvents: [],
+  });
+  const opportunities = generateOpportunities(built.calendar, { maxDays: 14, maxExtensionDays: 4, minimumDays: 3 });
+  const plans = Object.fromEntries(
+    (["maximum-time-off", "budget-conscious", "balanced"] as const).map((mode) => [
+      mode, optimizeAnnualPlan(built.calendar, opportunities, { mode, annualBudgetEur: 5000, maxTrips: 8 }),
+    ]));
+  const co2 = (mode: keyof typeof plans) =>
+    plans[mode].selected.reduce((sum, o) => sum + (o.estimatedCo2eKg ?? 0), 0);
+
+  it("the three modes differ materially, not just in the label", () => {
+    const max = plans["maximum-time-off"], budget = plans["budget-conscious"], balanced = plans.balanced;
+    // Budget keeps a real reserve: at least 10% cheaper than Maximum.
+    expect(budget.totalEstimatedCostEur).toBeLessThanOrEqual(max.totalEstimatedCostEur * 0.9);
+    expect(budget.unusedBudgetEur).toBeGreaterThanOrEqual(750);
+    // Maximum really is the most days away.
+    expect(max.totalCalendarDays).toBeGreaterThan(budget.totalCalendarDays);
+    expect(max.totalCalendarDays).toBeGreaterThan(balanced.totalCalendarDays);
+    // Balanced is structurally different: fewer, longer trips, children along, less CO2e.
+    expect(balanced.selected.length).toBeLessThan(max.selected.length);
+    expect(balanced.totalCalendarDays / balanced.selected.length)
+      .toBeGreaterThan(max.totalCalendarDays / max.selected.length + 1.5);
+    expect(balanced.selected.some((o) => o.includedChildIds.length > 0)).toBe(true);
+    expect(co2("balanced")).toBeLessThan(co2("maximum-time-off"));
+    // No two modes select the same set of trips.
+    const signatures = Object.values(plans).map((plan) =>
+      plan.selected.map((o) => o.id).sort().join("|"));
+    expect(new Set(signatures).size).toBe(3);
+  });
+
+  it("maximum explains that budget, not leave, is the limit", () => {
+    const max = plans["maximum-time-off"];
+    expect(max.leaveUsedByAdult["adult-1"]).toBeLessThan(30);
+    expect(max.explanations?.join(" ")).toContain("Budget, not leave, is the limit");
+    expect(max.explanations?.join(" ")).toContain("+€1,000");
   });
 });

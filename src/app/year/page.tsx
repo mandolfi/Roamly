@@ -70,6 +70,10 @@ export default function YearPage() {
     mode, optimizeAnnualPlan(built.calendar, opportunities, { mode, annualBudgetEur: h.budgetEur, maxTrips: 8 }),
   ])) as Record<OptimizationMode, ReturnType<typeof optimizeAnnualPlan>>, [built, opportunities, h.budgetEur]);
   const plan = plans[state.mode];
+  // What-if for the Maximum card: what would +€1,000 of budget buy?
+  const richerPlan = useMemo(() => optimizeAnnualPlan(built.calendar, opportunities,
+    { mode: "maximum-time-off", annualBudgetEur: h.budgetEur + 1000, maxTrips: 8 }),
+  [built, opportunities, h.budgetEur]);
   const planCo2 = plan.selected.reduce((sum, o) => sum + (o.estimatedCo2eKg ?? 0), 0);
   const planLeaveDays = Object.values(plan.leaveUsedByAdult).reduce((a, b) => a + b, 0);
   const accepted = opportunities.filter((o) => state.decisions[o.id] === "accepted");
@@ -305,6 +309,29 @@ export default function YearPage() {
                 const p = plans[mode];
                 const co2 = p.selected.reduce((sum, o) => sum + (o.estimatedCo2eKg ?? 0), 0);
                 const active = state.mode === mode;
+                const maxPlan = plans["maximum-time-off"];
+                const referenceMode: OptimizationMode = mode === "maximum-time-off" ? "balanced" : "maximum-time-off";
+                const reference = plans[referenceMode];
+                const referenceCo2 = reference.selected.reduce((sum, o) => sum + (o.estimatedCo2eKg ?? 0), 0);
+                const signed = (value: number, unit: string) =>
+                  value === 0 ? null : `${value > 0 ? "+" : "−"}${Math.abs(value)} ${unit}`;
+                const tradeoffParts = [
+                  signed(p.selected.length - reference.selected.length, Math.abs(p.selected.length - reference.selected.length) === 1 ? t("tripWord") : t("tripsWord")),
+                  signed(p.totalCalendarDays - reference.totalCalendarDays, t("daysShort")),
+                  p.totalEstimatedCostEur === reference.totalEstimatedCostEur ? null
+                    : `${p.totalEstimatedCostEur > reference.totalEstimatedCostEur ? "+" : "−"}${formatEur(language, Math.abs(p.totalEstimatedCostEur - reference.totalEstimatedCostEur))}`,
+                  signed(Math.round(co2 - referenceCo2), "kg CO₂e"),
+                ].filter(Boolean);
+                const promise = mode === "maximum-time-off" ? t("promiseMaximum")
+                  : mode === "budget-conscious"
+                    ? t("promiseBudget")
+                      .replace("{saving}", formatEur(language, Math.max(0, maxPlan.totalEstimatedCostEur - p.totalEstimatedCostEur)))
+                      .replace("{days}", String(Math.max(0, maxPlan.totalCalendarDays - p.totalCalendarDays)))
+                    : t("promiseBalanced");
+                const unusedLeave = h.adults
+                  .map((a) => ({ name: a.name, days: a.annualLeaveDays - (p.leaveUsedByAdult[a.id] ?? 0) }))
+                  .filter((entry) => entry.days > 0);
+                const richerGain = richerPlan.totalCalendarDays - maxPlan.totalCalendarDays;
                 return (
                   <article key={mode} aria-current={active || undefined}
                     className={`flex flex-col rounded-[1.75rem] border-2 p-5 transition duration-300 hover:-translate-y-0.5 hover:shadow-soft ${active ? "border-ocean bg-sky/50 shadow-soft" : "border-ink/10 bg-white"}`}>
@@ -312,19 +339,42 @@ export default function YearPage() {
                       <h3 className="font-extrabold tracking-tight">{modeLabel(mode)}</h3>
                       {active && <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-ocean text-white"><Check size={15} /></span>}
                     </div>
+                    <p className="mt-1.5 text-sm font-semibold leading-5 text-ocean">{promise}</p>
                     <div className="mt-4 flex items-end gap-2">
                       <span className="text-4xl font-extrabold leading-none tracking-tight">{p.totalCalendarDays}</span>
                       <span className="pb-0.5 text-xs font-semibold uppercase tracking-wide text-ink/70">{t("daysAway")}</span>
                     </div>
                     <dl className="mt-4 space-y-2 border-t border-ink/10 pt-4 text-sm">
                       <div className="flex justify-between gap-2"><dt className="text-ink/75">{t("tripsSelected")}</dt><dd className="font-extrabold">{p.selected.length}</dd></div>
+                      <div className="flex justify-between gap-2"><dt className="text-ink/75">{t("avgTripLength")}</dt><dd className="font-bold">{p.selected.length ? (p.totalCalendarDays / p.selected.length).toFixed(1) : "0"} {t("daysShort")}</dd></div>
                       <div className="flex justify-between gap-2"><dt className="text-ink/75">{t("estimatedCost")}</dt><dd className="font-extrabold">{formatEur(language, p.totalEstimatedCostEur)}</dd></div>
                       <div className="flex justify-between gap-2"><dt className="text-ink/75">{t("budgetRemaining")}</dt><dd className="font-bold">{formatEur(language, p.unusedBudgetEur)}</dd></div>
                       <div className="flex justify-between gap-2"><dt className="flex items-center gap-1 text-ink/75"><Leaf size={13} className="text-leaf" />CO₂e</dt><dd className="font-bold">{Math.round(co2)} kg</dd></div>
+                      <div className="flex justify-between gap-2"><dt className="text-ink/75">{t("leaveUsed")}</dt><dd className="text-right font-bold">{h.adults.map((a) => `${a.name} ${p.leaveUsedByAdult[a.id] ?? 0}/${a.annualLeaveDays}`).join(" · ")}</dd></div>
                     </dl>
-                    <ul className="mt-3 list-disc space-y-1 pl-4 text-[11px] leading-4 text-ink/75">
-                      {(p.explanations ?? []).slice(0, 3).map((x) => <li key={x}>{x}</li>)}
-                    </ul>
+                    {!allModesIdentical && tradeoffParts.length > 0 && (
+                      <p className="mt-3 rounded-xl bg-sand px-3 py-2 text-[13px] font-semibold leading-5 text-ink/85">
+                        {t("tradeoffVs").replace("{mode}", modeLabel(referenceMode))} {tradeoffParts.join(" · ")}
+                      </p>
+                    )}
+                    {mode === "maximum-time-off" && unusedLeave.length > 0 && richerGain > 0 && (
+                      <p className="mt-2 rounded-xl bg-[#FFF3D6] px-3 py-2 text-[13px] font-semibold leading-5 text-amber-900">
+                        {t("budgetLimitNote")
+                          .replace("{unused}", unusedLeave.map((e) => t("leaveUnusedList").replace("{name}", e.name).replace("{days}", String(e.days))).join(", "))
+                          .replace("{extra}", formatEur(language, 1000))
+                          .replace("{days}", String(richerGain))}
+                      </p>
+                    )}
+                    {p.selected.length > 0 && (
+                      <ul className="mt-3 space-y-1 text-[13px] leading-5 text-ink/80">
+                        {p.selected.map((o) => (
+                          <li key={o.id} className="flex items-baseline gap-1.5">
+                            <span className="shrink-0 font-extrabold capitalize text-ocean">{formatDate(language, o.startDate, { month: "short" })}</span>
+                            <span className="min-w-0">{o.title} · {o.calendarDays}{t("daysShort").slice(0, 1)}{o.includedChildIds.length > 0 ? ` · ${t("withChildrenShort")}` : ""}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                     <div className="mt-auto pt-5">
                       <button onClick={() => applyPlan(mode)} aria-pressed={active} className={`${active ? btnOcean : btnPrimary} w-full`}>
                         {t("optimizeYear")}

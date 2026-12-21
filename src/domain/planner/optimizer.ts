@@ -19,13 +19,17 @@ import type {
  * revisited with a no-better score. If the node limit is ever hit,
  * `searchComplete` is false and the best plan found so far is returned.
  *
- * The three modes optimise genuinely different normalised objectives:
- * - maximum-time-off: calendar days first, leave efficiency second, cost
- *   only as a tie-break.
- * - budget-conscious: days per euro first, so it can (and will) pick a
- *   cheaper plan with fewer days when that buys much better value.
- * - balanced: days + leave efficiency + profile preference, minus
- *   cost-per-day and CO2e terms.
+ * The three modes are genuinely different policies, not three weightings of
+ * the same objective (weightings alone converged to near-identical plans):
+ * - maximum-time-off: most calendar days away, many short trips welcome,
+ *   budget spent to the last euro. When leave stays unused because the
+ *   budget runs out first, the explanation says so and prices +€1,000.
+ * - budget-conscious: hard spending cap at 85% of the annual budget — it
+ *   deliberately keeps a reserve unspent — then most days within that cap,
+ *   cheapest first. It must end up visibly cheaper than maximum-time-off.
+ * - balanced: at most 6 trips, at least 5 days each (when such windows
+ *   exist), strong bonus for trips the children can join and for school-
+ *   holiday anchors, per-trip penalty, CO2e term: fewer, longer, together.
  */
 
 const NODE_LIMIT = 2_000_000;
@@ -44,20 +48,46 @@ export function scoreOpportunity(
   const efficiency = item.calendarDays / Math.max(1, leave);
   const cost = Math.max(1, item.estimatedCostEur);
   if (mode === "maximum-time-off") {
-    return item.calendarDays * 10 + efficiency * 2 - (cost / 10_000) * costWeight;
+    // Lexicographic in practice: one more day away beats any cost saving.
+    return item.calendarDays * 100 + efficiency - (cost / 1000) * costWeight;
   }
   if (mode === "budget-conscious") {
-    // Days bought per €1,000 dominate; a small per-day term still prefers
-    // longer trips at equal value, and leave is mildly penalised.
-    return (item.calendarDays * 1000 / cost) * 10 + item.calendarDays * 0.5
-      - leave * 0.2 - (cost / 2000) * costWeight;
+    // Within the 85% spending cap (see modePolicy): most days, then cheapest.
+    return item.calendarDays * 100 - (cost / 20) * costWeight - leave * 0.5;
   }
   const preference = constraints.preferenceScoreByOpportunityId?.[item.id];
   const co2 = item.estimatedCo2eKg ?? item.calendarDays * 15;
-  return item.calendarDays * 6 + efficiency * 3
+  const childrenTogether = item.includedChildIds.length * 20;
+  const schoolAnchor = item.anchorKinds?.includes("school-holiday") ? 8 : 0;
+  const shortTripPenalty = Math.max(0, 5 - item.calendarDays) * 12;
+  return item.calendarDays * 8 + efficiency * 2 + childrenTogether + schoolAnchor
     + (preference !== undefined ? Math.max(0, Math.min(1, preference)) * 15 : 0)
-    - (cost / Math.max(1, item.calendarDays)) * 0.02 * costWeight
-    - co2 * 0.01 * (constraints.co2Weight ?? 1);
+    - 18 // fixed per-trip penalty: fewer, longer trips
+    - shortTripPenalty
+    - (cost / Math.max(1, item.calendarDays)) * 0.03 * costWeight
+    - co2 * 0.02 * (constraints.co2Weight ?? 1);
+}
+
+/** Per-mode hard policy on top of the caller's constraints. */
+export function modePolicy(constraints: OptimizerConstraints): {
+  budgetCapEur: number; maxTrips: number; minimumTripDays: number;
+} {
+  const maxTrips = constraints.maxTrips ?? 12;
+  const minimumTripDays = constraints.minimumTripDays ?? 0;
+  if (constraints.mode === "budget-conscious") {
+    const cap = constraints.annualBudgetEur >= 500
+      ? Math.floor((constraints.annualBudgetEur * 0.85) / 50) * 50
+      : constraints.annualBudgetEur;
+    return { budgetCapEur: cap, maxTrips, minimumTripDays };
+  }
+  if (constraints.mode === "balanced") {
+    return {
+      budgetCapEur: constraints.annualBudgetEur,
+      maxTrips: Math.min(maxTrips, 6),
+      minimumTripDays: Math.max(minimumTripDays, 5),
+    };
+  }
+  return { budgetCapEur: constraints.annualBudgetEur, maxTrips, minimumTripDays };
 }
 
 interface SolveResult {
@@ -73,8 +103,14 @@ function solve(
   constraints: OptimizerConstraints,
   allowance: Record<string, number>,
 ): SolveResult {
-  const maxTrips = constraints.maxTrips ?? 12;
-  const minimumTripDays = constraints.minimumTripDays ?? 0;
+  const policy = modePolicy(constraints);
+  const maxTrips = policy.maxTrips;
+  const budgetCapEur = policy.budgetCapEur;
+  // Balanced prefers >=5-day trips, but never returns an empty plan just
+  // because only shorter windows exist.
+  const minimumTripDays = opportunities.some(
+    (item) => item.calendarDays >= policy.minimumTripDays && item.estimatedCostEur <= budgetCapEur)
+    ? policy.minimumTripDays : (constraints.minimumTripDays ?? 0);
   const preRejected = new Map<string, string>();
 
   const scored = opportunities.map((item) => ({
@@ -85,8 +121,10 @@ function solve(
       preRejected.set(item.id, `Shorter than the minimum trip length of ${minimumTripDays} days.`);
       return false;
     }
-    if (item.estimatedCostEur > constraints.annualBudgetEur) {
-      preRejected.set(item.id, "Exceeds the annual budget on its own.");
+    if (item.estimatedCostEur > budgetCapEur) {
+      preRejected.set(item.id, constraints.mode === "budget-conscious"
+        ? "Exceeds the budget-conscious spending cap (85% of the annual budget) on its own."
+        : "Exceeds the annual budget on its own.");
       return false;
     }
     const overLeave = Object.entries(item.leaveByAdult)
@@ -128,9 +166,9 @@ function solve(
   // shifted by a day make proving optimality combinatorially hard).
   const totalLeaveOf = (item: Opportunity) =>
     Object.values(item.leaveByAdult).reduce((sum, days) => sum + days, 0);
-  const budgetUnitEur = constraints.annualBudgetEur > 12_000
-    ? Math.ceil(constraints.annualBudgetEur / 120) : 100;
-  const budgetUnitsTotal = Math.floor(constraints.annualBudgetEur / budgetUnitEur);
+  const budgetUnitEur = budgetCapEur > 12_000
+    ? Math.ceil(budgetCapEur / 120) : 100;
+  const budgetUnitsTotal = Math.floor(budgetCapEur / budgetUnitEur);
   const totalAllowance = Object.values(allowance).reduce((sum, days) => sum + days, 0);
   const leaveScale = totalAllowance > 120 ? Math.ceil(totalAllowance / 120) : 1;
   const leaveUnitsTotal = Math.floor(totalAllowance / leaveScale);
@@ -190,7 +228,7 @@ function solve(
     let cost = 0, score = 0;
     for (const { item, score: itemScore } of order) {
       if (picked.length >= maxTrips) break;
-      if (cost + item.estimatedCostEur > constraints.annualBudgetEur) continue;
+      if (cost + item.estimatedCostEur > budgetCapEur) continue;
       if (picked.some((chosen) => overlaps(chosen, item))) continue;
       if (Object.entries(item.leaveByAdult)
         .some(([id, days]) => (leave[id] ?? 0) + days > (allowance[id] ?? 0))) continue;
@@ -214,13 +252,13 @@ function solve(
     const remainingLeave = adultIds.reduce(
       (sum, id) => sum + (allowance[id] ?? 0) - (usedLeave[id] ?? 0), 0);
     if (score + upperBound(index, maxTrips - selected.length,
-      constraints.annualBudgetEur - cost, remainingLeave) <= bestScore + 1e-9) return;
+      budgetCapEur - cost, remainingLeave) <= bestScore + 1e-9) return;
     const memoKey = `${index}|${selected.length}|${cost}|${adultIds.map((id) => usedLeave[id] ?? 0).join(",")}`;
     if ((memo.get(memoKey) ?? -Infinity) >= score) return;
     memo.set(memoKey, score);
 
     const { item, score: itemScore } = candidates[index];
-    const fitsBudget = cost + item.estimatedCostEur <= constraints.annualBudgetEur;
+    const fitsBudget = cost + item.estimatedCostEur <= budgetCapEur;
     const fitsLeave = Object.entries(item.leaveByAdult)
       .every(([id, days]) => (usedLeave[id] ?? 0) + days <= (allowance[id] ?? 0));
     if (fitsBudget && fitsLeave) {
@@ -237,9 +275,9 @@ function solve(
 }
 
 const MODE_DESCRIPTIONS: Record<OptimizationMode, string> = {
-  "maximum-time-off": "Maximum time off: maximises total calendar days away and leave efficiency; cost only breaks ties.",
-  "budget-conscious": "Budget-conscious: maximises days per euro, so it may choose a cheaper plan with fewer days when the value is much better.",
-  balanced: "Balanced: weighs days and leave efficiency against cost per day, CO2e and your destination preferences.",
+  "maximum-time-off": "Maximum time off: the most calendar days away the budget can buy, short trips included.",
+  "budget-conscious": "Budget-conscious: spends at most 85% of the annual budget and keeps the rest in reserve, then takes the most days that cap allows.",
+  balanced: "Balanced: fewer, longer trips (at least 5 days when possible), children along whenever school is closed, lower CO2e.",
 };
 
 export function optimizeAnnualPlan(
@@ -297,8 +335,33 @@ export function optimizeAnnualPlan(
       explanations.push(
         `${adult.name}: ${leaveUsedByAdult[adult.id] ?? 0} of ${allowance[adult.id] ?? 0} leave days used.`);
     }
+    if (constraints.mode === "budget-conscious" && constraints.annualBudgetEur >= 500) {
+      explanations.push(
+        `Reserve kept unspent on purpose: €${unusedBudgetEur} of the €${constraints.annualBudgetEur} budget ` +
+        `(spending cap €${modePolicy(constraints).budgetCapEur}).`);
+    }
+    if (constraints.mode === "balanced") {
+      const withChildren = selected.filter((item) => item.includedChildIds.length > 0).length;
+      explanations.push(
+        `Average trip length ${(totalCalendarDays / selected.length).toFixed(1)} days` +
+        (withChildren > 0 ? `; children join ${withChildren} of ${selected.length} trips.` : "."));
+    }
+    const unusedLeave = calendar.adults.map((adult) => ({
+      name: adult.name,
+      days: (allowance[adult.id] ?? 0) - (leaveUsedByAdult[adult.id] ?? 0),
+    })).filter((entry) => entry.days > 0);
     if (unusedBudgetEur < Math.min(...opportunities.map((o) => o.estimatedCostEur), Infinity)) {
       explanations.push("The annual budget is the binding constraint: no further candidate fits the remaining budget.");
+      if (constraints.mode === "maximum-time-off" && unusedLeave.length > 0) {
+        const richer = solve(calendar, opportunities,
+          { ...constraints, annualBudgetEur: constraints.annualBudgetEur + 1000 }, allowance);
+        const richerDays = richer.selected.reduce((sum, item) => sum + item.calendarDays, 0);
+        explanations.push(
+          `Budget, not leave, is the limit: ${unusedLeave.map((e) => `${e.name} keeps ${e.days} leave days unused`).join(", ")}` +
+          (richerDays > totalCalendarDays
+            ? ` — +€1,000 of budget would buy about ${richerDays - totalCalendarDays} more days away.`
+            : "."));
+      }
     }
     if (selected.length >= maxTrips) {
       explanations.push(`The maximum of ${maxTrips} trips is the binding constraint.`);

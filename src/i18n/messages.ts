@@ -75,6 +75,13 @@ const en = {
   samePlanNote: "With your current leave and budget, all three modes lead to the same plan — so we show it once instead of pretending they differ. Change leave or budget and they will diverge.",
   leaveDaysShort: "leave days", perAdult: "per adult",
   someModesSame: "{modes} currently lead to the same plan with your leave and budget — that is a real result, not a copy. Change leave or budget and they will diverge.",
+  promiseMaximum: "Most days away — short trips welcome, budget spent in full.",
+  promiseBudget: "Keeps at least 15% of the budget in reserve: {saving} less than Maximum, {days} fewer days.",
+  promiseBalanced: "Fewer, longer trips — children along whenever school is closed.",
+  avgTripLength: "Avg. trip length", daysShort: "days", tripsWord: "trips", tripWord: "trip",
+  tradeoffVs: "vs {mode}:", withChildrenShort: "with children",
+  budgetLimitNote: "Budget, not leave, is the limit here: {unused}. +{extra} of budget would buy about {days} more days away.",
+  leaveUnusedList: "{name} keeps {days} leave days unused",
 };
 export type MessageKey = keyof typeof en;
 type Messages = Record<MessageKey, string>;
@@ -148,6 +155,13 @@ const it: Messages = { ...en,
   samePlanNote: "Con le tue ferie e il tuo budget attuali, le tre modalità portano allo stesso piano: lo mostriamo una volta sola invece di fingere che siano diversi. Cambia ferie o budget e si separeranno.",
   leaveDaysShort: "giorni di ferie", perAdult: "per adulto",
   someModesSame: "{modes} al momento portano allo stesso piano con le tue ferie e il tuo budget: è un risultato vero, non una copia. Cambia ferie o budget e si separeranno.",
+  promiseMaximum: "Più giorni fuori casa possibile — viaggi brevi benvenuti, budget usato tutto.",
+  promiseBudget: "Tiene almeno il 15% del budget in riserva: {saving} in meno di Massimizzare, {days} giorni in meno.",
+  promiseBalanced: "Meno viaggi ma più lunghi — bambini insieme quando la scuola è chiusa.",
+  avgTripLength: "Durata media viaggio", daysShort: "giorni", tripsWord: "viaggi", tripWord: "viaggio",
+  tradeoffVs: "rispetto a {mode}:", withChildrenShort: "con bambini",
+  budgetLimitNote: "Qui il limite è il budget, non le ferie: {unused}. Con +{extra} di budget compreresti circa {days} giorni fuori casa in più.",
+  leaveUnusedList: "{name} tiene {days} giorni di ferie inutilizzati",
 };
 const de: Messages = { ...en,
   navHome: "Start", navYear: "Mein Jahr", navTrip: "Reiseplaner", navTrips: "Meine Reisen", navDiscovery: "Entdecken", navAdvisor: "KI-Berater",
@@ -219,6 +233,13 @@ const de: Messages = { ...en,
   samePlanNote: "Mit deinem aktuellen Urlaub und Budget führen alle drei Modi zum selben Plan — wir zeigen ihn einmal, statt Unterschiede vorzutäuschen. Ändere Urlaub oder Budget, dann trennen sie sich.",
   leaveDaysShort: "Urlaubstage", perAdult: "pro Erwachsenem",
   someModesSame: "{modes} führen mit deinem Urlaub und Budget aktuell zum selben Plan — ein echtes Ergebnis, keine Kopie. Ändere Urlaub oder Budget, dann trennen sie sich.",
+  promiseMaximum: "Die meisten Reisetage — Kurztrips willkommen, Budget voll genutzt.",
+  promiseBudget: "Hält mindestens 15% des Budgets als Reserve: {saving} weniger als Maximale freie Tage, {days} Tage weniger.",
+  promiseBalanced: "Weniger, längere Reisen — Kinder dabei, wenn die Schule geschlossen ist.",
+  avgTripLength: "Ø Reisedauer", daysShort: "Tage", tripsWord: "Reisen", tripWord: "Reise",
+  tradeoffVs: "vs. {mode}:", withChildrenShort: "mit Kindern",
+  budgetLimitNote: "Hier begrenzt das Budget, nicht der Urlaub: {unused}. +{extra} Budget würden etwa {days} Reisetage mehr kaufen.",
+  leaveUnusedList: "{name} behält {days} Urlaubstage ungenutzt",
 };
 export const messages: Record<AppLanguage, Messages> = { en, it, de };
 export function translate(language: AppLanguage, key: MessageKey): string { return messages[language][key] ?? messages.en[key]; }
