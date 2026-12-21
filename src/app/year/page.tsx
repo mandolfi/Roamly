@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bookmark, CalendarDays, Check, ChevronRight, Leaf, Luggage, MapPin, Minus, Plus, Sparkles, Trash2, Users, Wallet, X } from "lucide-react";
 import { Badge, DestinationPhoto, inputCls, labelCls, useApp } from "@/components/app-shell";
+import { ChildrenControls } from "@/components/children-controls";
 import { PageHero, PhotoEmptyState, SectionCard, SectionTitle, StatPill, btnGhost, btnOcean, btnPrimary } from "@/components/page-hero";
 import { IMAGES } from "@/lib/images";
 import { formatDate, formatEur } from "@/i18n/messages";
@@ -227,12 +228,7 @@ export default function YearPage() {
                   <span className="mt-1 block text-xs text-ink/70">{t("leaveUsed")}: {plan.leaveUsedByAdult[adult.id] ?? 0} / {adult.annualLeaveDays} {t("leaveDaysShort")}</span>
                 </div>
               ))}
-              {h.children.map((child) => (
-                <label key={child.id} className={labelCls}>{t("childName")}
-                  <input className={inputCls} value={child.name} aria-label={t("childName")}
-                    onChange={(e) => update((s) => ({ ...s, isDemo: false, household: { ...s.household, children: s.household.children.map((c) => c.id === child.id ? { ...c, name: e.target.value } : c) } }))} />
-                </label>
-              ))}
+              <ChildrenControls compact />
             </div>
             <p className="mt-4 text-xs leading-5 text-ink/70">
               {t("source")}: {built.publicHolidays.sourceName} ({built.publicHolidays.confidence}).

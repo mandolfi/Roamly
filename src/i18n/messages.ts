@@ -82,6 +82,10 @@ const en = {
   tradeoffVs: "vs {mode}:", withChildrenShort: "with children",
   budgetLimitNote: "Budget, not leave, is the limit here: {unused}. +{extra} of budget would buy about {days} more days away.",
   leaveUnusedList: "{name} keeps {days} leave days unused",
+  childrenCount: "How many children?", addChild: "Add child", removeChild: "Remove child",
+  childAge: "Age", yearsOld: "years old", undo: "Undo", childRemoved: "{name} removed.",
+  noChildren: "No children — windows and costs are calculated for the adults only.",
+  childrenAffectCosts: "Children join trips only when school is closed; costs and CO₂e update instantly.",
 };
 export type MessageKey = keyof typeof en;
 type Messages = Record<MessageKey, string>;
@@ -162,6 +166,10 @@ const it: Messages = { ...en,
   tradeoffVs: "rispetto a {mode}:", withChildrenShort: "con bambini",
   budgetLimitNote: "Qui il limite è il budget, non le ferie: {unused}. Con +{extra} di budget compreresti circa {days} giorni fuori casa in più.",
   leaveUnusedList: "{name} tiene {days} giorni di ferie inutilizzati",
+  childrenCount: "Quanti bambini?", addChild: "Aggiungi bambino", removeChild: "Rimuovi bambino",
+  childAge: "Età", yearsOld: "anni", undo: "Annulla", childRemoved: "{name} rimosso.",
+  noChildren: "Nessun bambino — finestre e costi sono calcolati solo per gli adulti.",
+  childrenAffectCosts: "I bambini partecipano solo a scuola chiusa; costi e CO₂e si aggiornano subito.",
 };
 const de: Messages = { ...en,
   navHome: "Start", navYear: "Mein Jahr", navTrip: "Reiseplaner", navTrips: "Meine Reisen", navDiscovery: "Entdecken", navAdvisor: "KI-Berater",
@@ -240,6 +248,10 @@ const de: Messages = { ...en,
   tradeoffVs: "vs. {mode}:", withChildrenShort: "mit Kindern",
   budgetLimitNote: "Hier begrenzt das Budget, nicht der Urlaub: {unused}. +{extra} Budget würden etwa {days} Reisetage mehr kaufen.",
   leaveUnusedList: "{name} behält {days} Urlaubstage ungenutzt",
+  childrenCount: "Wie viele Kinder?", addChild: "Kind hinzufügen", removeChild: "Kind entfernen",
+  childAge: "Alter", yearsOld: "Jahre alt", undo: "Rückgängig", childRemoved: "{name} entfernt.",
+  noChildren: "Keine Kinder — Fenster und Kosten gelten nur für die Erwachsenen.",
+  childrenAffectCosts: "Kinder reisen nur bei geschlossener Schule mit; Kosten und CO₂e aktualisieren sich sofort.",
 };
 export const messages: Record<AppLanguage, Messages> = { en, it, de };
 export function translate(language: AppLanguage, key: MessageKey): string { return messages[language][key] ?? messages.en[key]; }

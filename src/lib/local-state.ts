@@ -29,6 +29,29 @@ export interface RoamlyState {
   isDemo: boolean;
 }
 export const STORAGE_KEY = "roamly-state-v2";
+/** Children count is editable everywhere (0 = travelling without children). */
+export const MAX_CHILDREN = 6;
+export function makeChild(country: string, region: string, year: number): ChildState {
+  return {
+    id: newId("child"), name: "Child",
+    dateOfBirth: `${year - 8}-01-01`, schoolSystem: "primary",
+    schoolCountry: country, schoolRegionCode: region,
+  };
+}
+/** Age the child turns in the planning year. */
+export function childAge(child: ChildState, year: number): number {
+  const birthYear = Number(child.dateOfBirth.slice(0, 4));
+  return Number.isFinite(birthYear) ? Math.max(0, Math.min(17, year - birthYear)) : 8;
+}
+export function childWithAge(child: ChildState, age: number, year: number): ChildState {
+  const clamped = Math.max(0, Math.min(17, Math.round(age)));
+  return {
+    ...child,
+    dateOfBirth: `${year - clamped}-01-01`,
+    schoolSystem: clamped < 6 ? "kindergarten" : clamped <= 10 ? "primary"
+      : clamped <= 15 ? "lower-secondary" : "upper-secondary",
+  };
+}
 const uid = (p: string) => `${p}-${Math.random().toString(36).slice(2, 9)}`;
 export const newId = uid;
 

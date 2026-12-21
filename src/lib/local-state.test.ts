@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canCreateDetailedTrip, defaultState, validateState } from "./local-state";
+import { MAX_CHILDREN, canCreateDetailedTrip, childAge, childWithAge, defaultState, makeChild, validateState } from "./local-state";
 import { formatDate, formatEur, messages, translate } from "@/i18n/messages";
 
 describe("local state validation", () => {
@@ -34,5 +34,17 @@ describe("i18n", () => {
   it("formats dates and currency per locale", () => {
     expect(formatEur("en", 2450)).toContain("2,450");
     expect(formatDate("de", "2027-07-18")).toContain("2027");
+  });
+});
+
+describe("children count helpers", () => {
+  it("age round-trips through date of birth and sets school system", () => {
+    const child = makeChild("DE", "DE-BY", 2027);
+    expect(childAge(child, 2027)).toBe(8);
+    expect(childAge(childWithAge(child, 4, 2027), 2027)).toBe(4);
+    expect(childWithAge(child, 4, 2027).schoolSystem).toBe("kindergarten");
+    expect(childWithAge(child, 12, 2027).schoolSystem).toBe("lower-secondary");
+    expect(childAge(childWithAge(child, 99, 2027), 2027)).toBe(17);
+    expect(MAX_CHILDREN).toBe(6);
   });
 });
