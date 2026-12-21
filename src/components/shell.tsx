@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { getT } from "@/i18n";
+import { demoMode } from "@/lib/supabase/env";
+import { fakeAgent } from "@/server/agent/core";
 import { getUser } from "@/server/session";
 import { Logo } from "./logo";
 import { LocaleSwitch } from "./locale-switch";
@@ -29,6 +31,11 @@ export async function Shell({ children }: { children: React.ReactNode }) {
           </nav>
         </div>
       </header>
+      {demoMode() && (
+        <div className="bg-leave/30 px-4 py-1 text-center text-xs print:hidden">
+          Versione demo: i dati sono temporanei e possono sparire{fakeAgent() ? "; l'agente dà risposte di esempio, non ricerche vere" : ""}.
+        </div>
+      )}
       {children}
     </div>
   );

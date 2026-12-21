@@ -8,7 +8,12 @@ export function serviceKey(): string | null {
   return process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY ?? null;
 }
 
-/** Local file store + dev login: only outside production and only without Supabase. */
+/** Preview demo: temporary file store in /tmp and one throwaway account per visitor. Never with Supabase. */
+export function demoMode(): boolean {
+  return process.env.ROAMLY_DEMO === "1" && !supabaseEnv();
+}
+
+/** Local file store + dev login: only outside production (or in demo mode) and only without Supabase. */
 export function devMode(): boolean {
-  return process.env.NODE_ENV !== "production" && !supabaseEnv();
+  return (process.env.NODE_ENV !== "production" || demoMode()) && !supabaseEnv();
 }

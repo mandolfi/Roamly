@@ -1,12 +1,13 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import type { z } from "zod";
+import { demoMode } from "@/lib/supabase/env";
 
 export const MODEL = "claude-opus-5-5";
 
 /** Canned answers for local development without an API key. Never in production. */
 export const fakeAgent = () =>
-  !process.env.ANTHROPIC_API_KEY && process.env.ROAMLY_FAKE_AGENT === "1" && process.env.NODE_ENV !== "production";
+  !process.env.ANTHROPIC_API_KEY && process.env.ROAMLY_FAKE_AGENT === "1" && (process.env.NODE_ENV !== "production" || demoMode());
 
 export const agentEnabled = () => !!process.env.ANTHROPIC_API_KEY || fakeAgent();
 
