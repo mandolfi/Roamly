@@ -1,0 +1,67 @@
+import "server-only";
+import Anthropic from "@anthropic-ai/sdk";
+import type { z } from "zod";
+
+export const MODEL = "claude-opus-5-5";
+
+/** Canned answers for local development without an API key. Never in production. */
+export const fakeAgent = () =>
+  !process.env.ANTHROPIC_API_KEY && process.env.ROAMLY_FAKE_AGENT === "1" && process.env.NODE_ENV !== "production";
+
+export const agentEnabled = () => !!process.env.ANTHROPIC_API_KEY || fakeAgent();
+
+export class AgentError extends Error {}
+
+type SubmitTool = { name: string; description: string; input_schema: Record<string, unknown> };
+
+/**
+ * One agent task: Claude may search the web, then must hand the result to `tool`
+ * (strict schema). The result is validated again with zod before use.
+ */
+export async function runAgent<T>(opts: {
+  system: string;
+  prompt: string;
+  tool: SubmitTool;
+  schema: z.ZodType<T>;
+  maxSearches?: number;
+  effort?: "low" | "medium" | "high";
+}): Promise<T> {
+  if (!process.env.ANTHROPIC_API_KEY) throw new AgentError("Agente non configurato");
+  const client = new Anthropic();
+  const tools = [
+    { type: "web_search_20260318" as const, name: "web_search" as const, max_uses: opts.maxSearches ?? 5 },
+    { ...opts.tool, strict: true },
+  ];
+  const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: opts.prompt }];
+  let container: string | undefined;
+  let nudged = false;
+
+  for (let i = 0; i < 8; i++) {
+    const res = await client.beta.messages.create({
+      model: MODEL,
+      max_tokens: 16000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      system: [{ type: "text", text: opts.system, cache_control: { type: "ephemeral" } }],
+      output_config: { effort: opts.effort ?? "medium" },
+      tools: tools as Anthropic.Beta.BetaToolUnion[],
+      messages,
+      ...(container ? { container } : {}),
+    });
+    container = res.container?.id ?? container;
+    if (res.stop_reason === "refusal") throw new AgentError("Richiesta rifiutata");
+
+    const call = res.content.find((b) => b.type === "tool_use" && b.name === opts.tool.name);
+    if (call && call.type === "tool_use") {
+      const parsed = opts.schema.safeParse(call.input);
+      if (!parsed.success) throw new AgentError("Risposta dell'agente non valida");
+      return parsed.data;
+    }
+    messages.push({ role: "assistant", content: res.content });
+    if (res.stop_reason === "pause_turn") continue;
+    if (res.stop_reason === "max_tokens" || nudged) break;
+    nudged = true;
+    messages.push({ role: "user", content: `Ora chiama ${opts.tool.name} con il risultato.` });
+  }
+  throw new AgentError("L'agente non ha prodotto un risultato");
+}

@@ -1,0 +1,211 @@
+import "server-only";
+import { z } from "zod";
+import type { Household, TripType } from "@/domain/household/types";
+import type { DestinationCard, SearchMessage, TweakId } from "@/domain/search";
+import { TWEAKS } from "@/domain/search";
+import type { Lodging, Poi, Trip } from "@/domain/trips/types";
+import { TYPE_LABEL, fmtRange } from "@/lib/format";
+import { fakeAgent, runAgent } from "./core";
+import * as fake from "./fake";
+
+const LANG = { it: "italiano", de: "tedesco", en: "inglese" } as const;
+
+const str = { type: "string" };
+const num = { type: "number" };
+const bool = { type: "boolean" };
+const obj = (properties: Record<string, unknown>) => ({
+  type: "object", additionalProperties: false, properties, required: Object.keys(properties),
+});
+const arr = (items: unknown) => ({ type: "array", items });
+
+function family(h: Household, year: number): string {
+  const kids = h.children.map((c) => `${c.name} (${year - c.birthYear} anni)`).join(", ");
+  return `${h.adults.length} adulti${kids ? `, bambini: ${kids}` : ""}`;
+}
+
+function persona(h: Household): string {
+  return [
+    "Sei l'agente di viaggio di Roamly, un'app che aiuta le famiglie a pianificare le vacanze dell'anno.",
+    `Rispondi in ${LANG[h.locale]}. Tono asciutto e concreto, niente superlativi.`,
+    "Usa la ricerca web per verificare quello che proponi (stagione, eventi, tempi di viaggio). Non inventare link: metti solo URL che hai visto nei risultati.",
+    "Le coordinate devono essere quelle reali del luogo.",
+  ].join("\n");
+}
+
+/* ---------- Destination search ---------- */
+
+export type SearchInput = {
+  household: Household;
+  year: number;
+  from: string;
+  to: string;
+  days: number;
+  tripType: TripType;
+  previous: DestinationCard[];
+  discarded: DestinationCard[];
+  messages: SearchMessage[];
+  tweak?: TweakId;
+  text?: string;
+};
+
+const TravelZ = z.object({ mode: z.enum(["auto", "treno", "aereo"]), hours: z.number(), km: z.number() });
+const DestZ = z.object({
+  name: z.string().min(1), country: z.string(), lat: z.number(), lng: z.number(), why: z.string(),
+  travel: z.array(TravelZ).min(1), transportCost: z.number(), sources: z.array(z.string()),
+});
+const SearchOutZ = z.object({ reply: z.string(), destinations: z.array(DestZ).min(1).max(3) });
+export type SearchOut = z.infer<typeof SearchOutZ>;
+
+const searchTool = {
+  name: "proponi_mete",
+  description: "Consegna esattamente 3 mete proposte e una breve risposta alla famiglia.",
+  input_schema: obj({
+    reply: { ...str, description: "Una o due frasi alla famiglia: cosa hai cambiato rispetto a prima." },
+    destinations: arr(obj({
+      name: { ...str, description: "Nome della meta (città, zona o itinerario)" },
+      country: str,
+      lat: num,
+      lng: num,
+      why: { ...str, description: "Due o tre frasi: perché è adatta a questa famiglia in queste date." },
+      travel: arr(obj({ mode: { type: "string", enum: ["auto", "treno", "aereo"] }, hours: num, km: { ...num, description: "km su strada da casa, 0 se non in auto" } })),
+      transportCost: { ...num, description: "Costo stimato di treno o volo andata e ritorno per tutta la famiglia, 0 se si va in auto." },
+      sources: arr({ ...str, description: "URL visti nella ricerca" }),
+    })),
+  }),
+};
+
+export async function searchDestinations(i: SearchInput): Promise<SearchOut> {
+  if (fakeAgent()) return fake.destinations(i);
+  const h = i.household;
+  const tweak = i.tweak ? TWEAKS.find((t) => t.id === i.tweak)?.label : undefined;
+  const lines = [
+    `Famiglia: ${family(h, i.year)}. Partenza da ${h.homeCity}.`,
+    `Date: ${fmtRange(i.from, i.to)} ${i.year} (${i.days} giorni). Tipo di viaggio: ${TYPE_LABEL[i.tripType]}.`,
+    h.visited.length ? `Già visitati (non riproporli): ${h.visited.join(", ")}.` : "",
+    `Regola di budget della famiglia: alloggio ~${h.budgetRules.lodgingPerNight} €/notte, spese ~${h.budgetRules.spendPerDay} €/giorno.`,
+    i.discarded.length || i.previous.length
+      ? `Mete già proposte (non riproporle): ${[...i.previous, ...i.discarded].map((d) => d.name).join(", ")}.`
+      : "",
+    ...i.messages.slice(-6).map((m) => `${m.role === "user" ? "Famiglia" : "Tu"}: ${m.text}`),
+    tweak ? `La famiglia chiede: ${tweak}.` : "",
+    i.text ? `La famiglia scrive: ${i.text}` : "",
+    "Proponi 3 mete diverse tra loro, raggiungibili in modo ragionevole per la durata del viaggio. Indica i tempi di viaggio realistici (auto, treno, aereo quando hanno senso). Poi chiama proponi_mete.",
+  ];
+  return runAgent({ system: persona(h), prompt: lines.filter(Boolean).join("\n"), tool: searchTool, schema: SearchOutZ, maxSearches: 6 });
+}
+
+/* ---------- Stops along the route ---------- */
+
+const StopsZ = z.object({ stops: z.array(z.object({ name: z.string(), lat: z.number(), lng: z.number(), why: z.string() })).max(3) });
+export type StopsOut = z.infer<typeof StopsZ>;
+
+export async function suggestStops(h: Household, trip: Trip): Promise<StopsOut> {
+  if (fakeAgent()) return fake.stops(trip);
+  const dest = trip.destination!;
+  return runAgent({
+    system: persona(h),
+    prompt: `Famiglia: ${family(h, trip.year)}. Viaggio in auto da ${h.homeCity} a ${dest.name} (${dest.country ?? ""}), ${fmtRange(trip.from, trip.to)} ${trip.year}.
+Proponi 2 o 3 tappe lungo il percorso (o una piccola deviazione) dove vale la pena fermarsi una notte o qualche ora con i bambini. In ordine di percorso. Poi chiama proponi_tappe.`,
+    tool: {
+      name: "proponi_tappe",
+      description: "Consegna 2-3 tappe lungo il percorso, in ordine.",
+      input_schema: obj({ stops: arr(obj({ name: str, lat: num, lng: num, why: str })) }),
+    },
+    schema: StopsZ,
+    maxSearches: 4,
+  });
+}
+
+/* ---------- Points of interest ---------- */
+
+const CATS = ["museo", "attivita", "natura", "ristorante", "intrattenimento", "altro"] as const;
+const PoisZ = z.object({
+  pois: z.array(z.object({ name: z.string(), category: z.enum(CATS), lat: z.number(), lng: z.number(), note: z.string(), url: z.string() })).max(16),
+});
+
+export async function suggestPois(h: Household, trip: Trip, place: { name: string; country?: string }): Promise<Omit<Poi, "id">[]> {
+  if (fakeAgent()) return fake.pois(place);
+  const out = await runAgent({
+    system: persona(h),
+    prompt: `Famiglia: ${family(h, trip.year)}. Soggiorno a ${place.name} (${place.country ?? ""}), ${fmtRange(trip.from, trip.to)} ${trip.year}.
+Trova 10-14 cose da fare adatte a questa famiglia: musei, attività, natura, posti dove mangiare, intrattenimento. Controlla che siano aperte in quelle date se possibile (mostre temporanee, eventi). Per ognuna una nota breve (orari, età, prenotazione). Poi chiama proponi_luoghi.`,
+    tool: {
+      name: "proponi_luoghi",
+      description: "Consegna i luoghi di interesse.",
+      input_schema: obj({
+        pois: arr(obj({ name: str, category: { type: "string", enum: [...CATS] }, lat: num, lng: num, note: str, url: { ...str, description: "Sito ufficiale se visto, altrimenti stringa vuota" } })),
+      }),
+    },
+    schema: PoisZ,
+    maxSearches: 6,
+  });
+  return out.pois.map((p) => ({ ...p, url: p.url || undefined }));
+}
+
+/* ---------- Lodging ---------- */
+
+const KINDS = ["hotel", "appartamento", "insolito", "campeggio"] as const;
+const LodgZ = z.object({
+  lodgings: z.array(z.object({
+    name: z.string(), kind: z.enum(KINDS), url: z.string(), priceFrom: z.number(), central: z.boolean(), breakfast: z.boolean(),
+    pool: z.boolean(), parking: z.boolean(), sleeping: z.string(), rating: z.number(), note: z.string(), lat: z.number(), lng: z.number(),
+  })).max(6),
+});
+
+export async function suggestLodging(h: Household, trip: Trip, base: { name: string; country?: string; from: string; to: string }): Promise<Omit<Lodging, "id">[]> {
+  if (fakeAgent()) return fake.lodgings(base);
+  const out = await runAgent({
+    system: persona(h),
+    prompt: `Famiglia: ${family(h, trip.year)}. Cerca alloggi a ${base.name} (${base.country ?? ""}) dal ${base.from} al ${base.to}. Budget indicativo ~${h.budgetRules.lodgingPerNight} €/notte.
+Proponi 4-6 alloggi: hotel o appartamenti familiari, e almeno uno insolito o avventuroso se esiste (casa sull'albero, fattoria, faro...). Per ognuno: link (pagina ufficiale o del portale vista nei risultati), prezzo indicativo a notte "da", se è in centro, colazione, piscina, parcheggio, come dormirebbe la famiglia. Il prezzo è indicativo: la famiglia inserirà quello vero. Poi chiama proponi_alloggi.`,
+    tool: {
+      name: "proponi_alloggi",
+      description: "Consegna gli alloggi proposti.",
+      input_schema: obj({
+        lodgings: arr(obj({
+          name: str, kind: { type: "string", enum: [...KINDS] }, url: str, priceFrom: num, central: bool, breakfast: bool, pool: bool,
+          parking: bool, sleeping: str, rating: { ...num, description: "Voto medio su 10 se visto, altrimenti 0" }, note: str, lat: num, lng: num,
+        })),
+      }),
+    },
+    schema: LodgZ,
+    maxSearches: 6,
+  });
+  const seenAt = new Date().toISOString().slice(0, 10);
+  return out.lodgings.map((l) => ({ ...l, seenAt, rating: l.rating || undefined }));
+}
+
+/* ---------- Kids mission ---------- */
+
+const MissionZ = z.object({
+  title: z.string(),
+  intro: z.string(),
+  chapters: z.array(z.object({ place: z.string(), story: z.string(), challenges: z.array(z.string()), facts: z.array(z.string()) })),
+  quiz: z.array(z.object({ q: z.string(), a: z.string() })),
+  packing: z.array(z.string()),
+});
+export type KidsMission = z.infer<typeof MissionZ>;
+
+export async function kidsMission(h: Household, trip: Trip): Promise<KidsMission> {
+  if (fakeAgent()) return fake.mission(trip);
+  const places = [trip.destination?.name, ...trip.stops.map((s) => s.name), ...trip.pois.slice(0, 8).map((p) => p.name)].filter(Boolean).join(", ");
+  return runAgent({
+    system: persona(h),
+    prompt: `Bambini: ${h.children.map((c) => `${c.name}, ${trip.year - c.birthYear} anni`).join("; ") || "nessuno"}.
+Viaggio: ${trip.title}, ${fmtRange(trip.from, trip.to)} ${trip.year}. Luoghi: ${places}.
+Scrivi un quaderno "Missione" per i bambini, da stampare: un titolo, un'introduzione come missione segreta, un capitolo per luogo con una piccola storia, 3 sfide da fare sul posto (trovare, contare, disegnare) e 2 curiosità vere. Poi 6 domande di quiz con risposta e una lista di cose da mettere nello zaino. Linguaggio adatto all'età. Poi chiama consegna_missione.`,
+    tool: {
+      name: "consegna_missione",
+      description: "Consegna il quaderno Missione per i bambini.",
+      input_schema: obj({
+        title: str, intro: str,
+        chapters: arr(obj({ place: str, story: str, challenges: arr(str), facts: arr(str) })),
+        quiz: arr(obj({ q: str, a: str })),
+        packing: arr(str),
+      }),
+    },
+    schema: MissionZ,
+    maxSearches: 4,
+    effort: "medium",
+  });
+}

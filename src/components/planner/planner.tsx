@@ -17,6 +17,7 @@ export function Planner({ data }: { data: PlannerData }) {
   const [view, setView] = useState<"calendario" | "elenco">("calendario");
   const firstUseful = data.periods.find((p) => p.kind === "school" && p.to >= new Date().toISOString().slice(0, 10)) ?? data.periods[0];
   const [selected, setSelected] = useState<string | undefined>(firstUseful?.id);
+  const [preChosen, setPreChosen] = useState<string | undefined>();
   const period = data.periods.find((p) => p.id === selected);
 
   const dayToPeriod = useMemo(() => {
@@ -42,13 +43,13 @@ export function Planner({ data }: { data: PlannerData }) {
 
       {view === "calendario" ? (
         <div className="grid lg:grid-cols-[1fr_360px]">
-          <YearCalendar data={data} selected={period} dayToPeriod={dayToPeriod} onSelect={setSelected} />
+          <YearCalendar data={data} selected={period} dayToPeriod={dayToPeriod} onSelect={(id) => { setSelected(id); setPreChosen(undefined); }} />
           <aside className="border-t border-line bg-[#fbfcfc] p-4 lg:border-l lg:border-t-0">
-            {period ? <PeriodPanel key={period.id} p={period} data={data} /> : <p className="text-muted">Clicca un periodo colorato nel calendario.</p>}
+            {period ? <PeriodPanel key={period.id + (preChosen ?? "")} p={period} data={data} initialChosen={preChosen} /> : <p className="text-muted">Clicca un periodo colorato nel calendario.</p>}
           </aside>
         </div>
       ) : (
-        <PeriodList data={data} />
+        <PeriodList data={data} onPick={(pid, vid) => { setSelected(pid); setPreChosen(vid); setView("calendario"); }} />
       )}
     </div>
   );
@@ -104,9 +105,9 @@ function leaveText(v: Variant, adults: PlannerData["household"]["adults"]) {
   return adults.map((a) => `${a.name} ${v.leave[a.id]}`).join(" · ") + " ferie";
 }
 
-function PeriodPanel({ p, data }: { p: P; data: PlannerData }) {
+function PeriodPanel({ p, data, initialChosen }: { p: P; data: PlannerData; initialChosen?: string }) {
   const [variants, setVariants] = useState<Variant[]>(p.variants);
-  const [chosen, setChosen] = useState<string | undefined>();
+  const [chosen, setChosen] = useState<string | undefined>(initialChosen);
   const [pending, start] = useTransition();
   const trips = data.trips.filter((t) => t.from <= p.to && t.to >= p.from);
   const canShift = p.kind === "school" && (new Date(p.to).getTime() - new Date(p.from).getTime()) / 86_400_000 > 17;
@@ -194,7 +195,7 @@ function ChooseTrip({ p, v, year }: { p: P; v: Variant; year: number }) {
   );
 }
 
-function PeriodList({ data }: { data: PlannerData }) {
+function PeriodList({ data, onPick }: { data: PlannerData; onPick: (periodId: string, variantId: string) => void }) {
   return (
     <div className="divide-y divide-line bg-white px-4">
       {data.periods.map((p) => {
@@ -207,9 +208,10 @@ function PeriodList({ data }: { data: PlannerData }) {
             </div>
             <div className="flex flex-wrap gap-1.5">
               {p.variants.map((v) => (
-                <span key={v.id} className={clsx("rounded-md border px-2.5 py-1 text-[13px]", v.best ? "border-green bg-green-soft" : "border-line")}>
+                <button key={v.id} onClick={() => onPick(p.id, v.id)} title="Apri nel calendario e scegli il viaggio"
+                  className={clsx("rounded-md border px-2.5 py-1 text-left text-[13px] hover:border-blue2", v.best ? "border-green bg-green-soft" : "border-line bg-white")}>
                   <b>{v.label}</b> <span className="text-muted">· {v.days} gg · {leaveText(v, data.household.adults)}</span>
-                </span>
+                </button>
               ))}
             </div>
             <div className="text-[13px]">

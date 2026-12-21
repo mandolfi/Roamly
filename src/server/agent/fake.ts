@@ -1,0 +1,58 @@
+import "server-only";
+import type { Lodging, Poi, Trip } from "@/domain/trips/types";
+import type { KidsMission, SearchInput, SearchOut, StopsOut } from "./tasks";
+
+/** Deterministic answers used only in local development (ROAMLY_FAKE_AGENT=1). */
+const POOL = [
+  { name: "Lago di Garda", country: "Italia", lat: 45.6, lng: 10.63, km: 420 },
+  { name: "Strasburgo", country: "Francia", lat: 48.573, lng: 7.752, km: 370 },
+  { name: "Salisburgo", country: "Austria", lat: 47.809, lng: 13.055, km: 145 },
+  { name: "Lubiana", country: "Slovenia", lat: 46.056, lng: 14.505, km: 400 },
+  { name: "Praga", country: "Cechia", lat: 50.075, lng: 14.437, km: 380 },
+  { name: "Dolomiti di Brenta", country: "Italia", lat: 46.17, lng: 10.86, km: 390 },
+  { name: "Colmar", country: "Francia", lat: 48.079, lng: 7.358, km: 420 },
+  { name: "Lucerna", country: "Svizzera", lat: 47.05, lng: 8.309, km: 370 },
+  { name: "Trieste", country: "Italia", lat: 45.65, lng: 13.777, km: 520 },
+];
+
+export function destinations(i: SearchInput): SearchOut {
+  const used = new Set([...i.previous, ...i.discarded].map((d) => d.name));
+  const free = POOL.filter((p) => !used.has(p.name)).slice(0, 3);
+  return {
+    reply: i.tweak || i.text ? "Ecco tre alternative che tengono conto della richiesta." : "Ecco tre idee per queste date.",
+    destinations: free.map((p) => ({
+      name: p.name, country: p.country, lat: p.lat, lng: p.lng,
+      why: `Raggiungibile in giornata, adatta ai bambini, con abbastanza da fare per ${i.days} giorni.`,
+      travel: [{ mode: "auto", hours: Math.round((p.km / 85) * 10) / 10, km: p.km }, { mode: "treno", hours: Math.round((p.km / 70) * 10) / 10, km: 0 }],
+      transportCost: 0, sources: [],
+    })),
+  };
+}
+
+export function stops(trip: Trip): StopsOut {
+  const d = trip.destination!;
+  return { stops: [{ name: `Tappa verso ${d.name}`, lat: (48.14 + d.lat) / 2, lng: (11.58 + d.lng) / 2, why: "A metà strada, buona per una pausa pranzo." }] };
+}
+
+export function pois(place: { name: string; country?: string }): Omit<Poi, "id">[] {
+  const base = { lat: 48.14, lng: 11.58 };
+  const cats: Poi["category"][] = ["museo", "attivita", "natura", "ristorante", "intrattenimento"];
+  return cats.map((category, k) => ({ name: `${place.name}: ${category} ${k + 1}`, category, lat: base.lat + k * 0.01, lng: base.lng + k * 0.012, note: "Esempio locale" }));
+}
+
+export function lodgings(b: { name: string }): Omit<Lodging, "id">[] {
+  return [
+    { name: `Hotel Centrale ${b.name}`, kind: "hotel", url: "https://example.com/hotel", priceFrom: 180, central: true, breakfast: true, parking: false, sleeping: "Camera familiare 4 letti", seenAt: new Date().toISOString().slice(0, 10) },
+    { name: `Casa sull'albero vicino a ${b.name}`, kind: "insolito", url: "https://example.com/albero", priceFrom: 140, central: false, parking: true, sleeping: "2 camere", seenAt: new Date().toISOString().slice(0, 10) },
+  ];
+}
+
+export function mission(trip: Trip): KidsMission {
+  return {
+    title: `Missione ${trip.destination?.name ?? trip.title}`,
+    intro: "Agenti, la vostra missione segreta inizia ora.",
+    chapters: [{ place: trip.destination?.name ?? trip.title, story: "Una città piena di segreti.", challenges: ["Conta i ponti", "Disegna una torre", "Trova un leone di pietra"], facts: ["Curiosità 1", "Curiosità 2"] }],
+    quiz: [{ q: "Quanti ponti hai contato?", a: "Dipende!" }],
+    packing: ["Taccuino", "Matite colorate", "Borraccia"],
+  };
+}
