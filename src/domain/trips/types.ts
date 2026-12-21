@@ -38,6 +38,13 @@ export interface Accommodation {
   estimatedTotalEur: number;
   bookingUrl?: string;
   bookingStatus: "idea" | "shortlisted" | "booked";
+  /** Hotel shortlist attributes (tour planning). */
+  central?: boolean;
+  cancellable?: boolean;
+  breakfast?: boolean;
+  pool?: boolean;
+  sizeSqm?: number;
+  cancellationDeadline?: string;
 }
 export interface TripActivity {
   id: string;
@@ -66,6 +73,9 @@ export interface TripPlan {
   accommodations: Accommodation[];
   activities: TripActivity[];
   days: TripDay[];
+  /** easy = city weekend checklist; tour = day-by-day road trip. */
+  kind?: "easy" | "tour";
+  assumptions?: import("./day-plan").TripAssumptions;
   budgetEur: number;
   currency: "EUR";
 }

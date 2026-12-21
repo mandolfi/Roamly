@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, BedDouble, Car, Download, Leaf, Map as MapIcon, MapPin, Plus, Printer, Route, Search, Share2, Ticket, Trash2, Wallet } from "lucide-react";
+import { ArrowDown, ArrowUp, BedDouble, Car, Download, Leaf, Map as MapIcon, MapPin, Plus, Printer, Route, Search, Share2, Sparkles, Ticket, Trash2, Wallet } from "lucide-react";
 import { DestinationPhoto, inputCls, labelCls, useApp } from "@/components/app-shell";
 import { PageHero, SectionCard, SectionTitle, btnGhostOnPhoto, btnOcean, btnPrimary } from "@/components/page-hero";
 import { IMAGES } from "@/lib/images";
@@ -10,6 +10,8 @@ import { formatDate, formatEur, formatKm } from "@/i18n/messages";
 import type { ActivityCategory, TripPlan, TripTransportMode } from "@/domain/trips/types";
 import { compareTransportModes, estimateTripEmissions, EMISSIONS_METHODOLOGY } from "@/domain/trips/emissions";
 import { buildDailyItinerary } from "@/domain/trips/itinerary";
+import { buildDayPlans, dayPlansTotal, DEFAULT_TRIP_ASSUMPTIONS } from "@/domain/trips/day-plan";
+import { downloadTripPdf } from "@/domain/trips/pdf";
 import { buildResearchLinks, RESEARCH_LINK_CATEGORIES } from "@/domain/research/links";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { newId } from "@/lib/local-state";
@@ -19,7 +21,7 @@ const MODES: TripTransportMode[] = ["car", "rail", "flight", "bus", "ferry", "wa
 const CATEGORIES: ActivityCategory[] = ["sightseeing", "food", "nature", "museum", "family", "event", "other"];
 function demoTrip(): TripPlan {
   return {
-    id: newId("trip"), title: "Italian Riviera road trip (demo)", startDate: "2027-07-18", endDate: "2027-07-26",
+    id: newId("trip"), kind: "tour", title: "Italian Riviera road trip (demo)", startDate: "2027-07-18", endDate: "2027-07-26",
     travellers: [
       { id: "adult-1", displayName: "Anna", ageBand: "adult" }, { id: "adult-2", displayName: "Ben", ageBand: "adult" },
       { id: "child-1", displayName: "Mia", ageBand: "child" }, { id: "child-2", displayName: "Leo", ageBand: "child" },
@@ -48,9 +50,35 @@ export default function TripPage() {
   const [geoResults, setGeoResults] = useState<Array<{ label: string; latitude: number; longitude: number }>>([]);
   const [researchItems, setResearchItems] = useState<Array<{ title?: string; label?: string; url?: string; provider?: string; price?: { amount: number; currency: string } }>>([]);
   const [researchNote, setResearchNote] = useState("");
+  const [tutorReply, setTutorReply] = useState("");
+  const [tutorSource, setTutorSource] = useState("");
   const trip = state.trips.find((x) => x.id === selectedId) ?? state.trips[state.trips.length - 1] ?? null;
   const emissions = useMemo(() => estimateTripEmissions(trip?.transportLegs ?? []), [trip]);
   const itinerary = useMemo(() => (trip ? buildDailyItinerary(trip) : []), [trip]);
+  const kind = trip?.kind ?? "tour";
+  const assumptions = trip?.assumptions ?? DEFAULT_TRIP_ASSUMPTIONS;
+  const dayPlans = useMemo(() => (trip ? buildDayPlans(trip, assumptions) : []), [trip, assumptions]);
+  const meta = trip ? state.tripMeta[trip.id] : undefined;
+  const tutorTips: string[] = [];
+  if (trip) {
+    for (const d of dayPlans) {
+      if (d.warnings.includes("long-drive")) tutorTips.push(`${d.date}: ${d.km} km (~${d.driveHours.toFixed(1)} h) — add a stopover or split the drive; cost of one extra hotel night vs arriving exhausted.`);
+      if (d.warnings.includes("no-hotel")) tutorTips.push(`${d.date}: no hotel in ${d.sleepStop ?? "this stop"} yet — shortlist 2-3 stays, compare total price and cancellation, then choose.`);
+    }
+    if (dayPlansTotal(dayPlans) > trip.budgetEur) tutorTips.push(`Day-by-day estimate ${Math.round(dayPlansTotal(dayPlans))} EUR is over the ${trip.budgetEur} EUR budget — trim food/hotel assumptions or drop a paid activity.`);
+    if (tutorTips.length === 0) tutorTips.push("Plan looks balanced. Next choice: confirm hotels with free cancellation first, then transport.");
+  }
+  async function askTutor() {
+    if (!trip) return;
+    setTutorReply(t("loading"));
+    try {
+      const res = await fetch("/api/advisor", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: `I am planning "${trip.title}" (${kind}) ${trip.startDate} to ${trip.endDate}, stops: ${trip.stops.map((x) => x.name).join(", ")}. Budget ${trip.budgetEur} EUR. Suggest the next single decision, with alternatives, pros/cons and total costs. Do not book anything.` }) });
+      const data = await res.json().catch(() => ({}));
+      setTutorReply(data.reply ?? data.error ?? t("error"));
+      setTutorSource(data.source === "llm" ? "AI" : "Deterministic suggestions (LLM not configured)");
+    } catch { setTutorReply(t("error")); }
+  }
 
   function patch(fn: (trip: TripPlan) => TripPlan) {
     if (!trip) return;
@@ -164,6 +192,7 @@ export default function TripPage() {
           </select>
           <button className={btnPrimary} onClick={cloudSave}>Save to household</button>
           <button className={btnGhostOnPhoto} onClick={cloudLoad}>Load shared</button>
+          <button className={btnPrimary} onClick={() => downloadTripPdf(trip, meta?.bookings ?? [])}><Download size={15} />{t("downloadPdf")}</button>
           <button className={btnGhostOnPhoto} onClick={() => window.print()}><Printer size={15} />{t("exportPdf")}</button>
           <button className={btnGhostOnPhoto}
             onClick={() => {
@@ -178,6 +207,82 @@ export default function TripPage() {
       </PageHero>
       {notice && <p className="mt-5 rounded-[1.4rem] bg-sky/70 px-5 py-4 text-sm font-semibold" role="status">{notice}</p>}
 
+      <section className="mt-6 grid gap-3 sm:grid-cols-2" aria-label="Trip type">
+        {([["easy", t("easyTrip"), t("easyTripHint")], ["tour", t("tourTrip"), t("tourTripHint")]] as const).map(([k, label, hint]) => (
+          <button key={k} type="button" aria-pressed={kind === k} onClick={() => patch((x) => ({ ...x, kind: k }))}
+            className={`rounded-[1.75rem] border-2 p-5 text-left transition ${kind === k ? "border-ocean bg-sky/60 shadow-soft" : "border-ink/10 bg-white hover:border-ocean/40"}`}>
+            <span className="text-lg font-extrabold tracking-tight">{label}{kind === k ? " ✓" : ""}</span>
+            <span className="mt-1 block text-sm leading-6 text-ink/75">{hint}</span>
+          </button>
+        ))}
+      </section>
+      {kind === "easy" ? (
+        <SectionCard className="mt-5">
+          <SectionTitle icon={<Ticket size={17} />}>{t("bookingChecklist")}</SectionTitle>
+          <p className="mt-1 text-sm text-ink/70">{trip.stops[0]?.name ?? trip.title} · {formatDate(language, trip.startDate)} – {formatDate(language, trip.endDate)} · {t("easyTripHint")}</p>
+          <ul className="mt-4 space-y-2.5">
+            {(meta?.bookings ?? []).map((b) => (
+              <li key={b.id} className="flex flex-wrap items-center gap-3 rounded-2xl bg-sand px-4 py-3 text-sm">
+                <span aria-hidden>{b.status === "booked" ? "✅" : "⬜"}</span>
+                <strong>{b.label}</strong><span className="text-ink/70">{b.status}{b.priceEur != null ? ` · ${formatEur(language, b.priceEur)}` : ""}{b.cancellationDeadline ? ` · ⏰ ${formatDate(language, b.cancellationDeadline)}` : ""}</span>
+                {b.url && <a href={b.url} target="_blank" rel="noreferrer" className="font-bold text-ocean hover:underline">Link</a>}
+              </li>
+            ))}
+            {trip.accommodations.map((stay) => (
+              <li key={stay.id} className="flex flex-wrap items-center gap-3 rounded-2xl bg-sand px-4 py-3 text-sm">
+                <span aria-hidden>{stay.bookingStatus === "booked" ? "✅" : "⬜"}</span>
+                <strong>Hotel: {stay.name}</strong><span className="text-ink/70">{stay.bookingStatus} · {formatEur(language, stay.estimatedTotalEur)}{stay.cancellationDeadline ? ` · ⏰ ${formatDate(language, stay.cancellationDeadline)}` : ""}</span>
+                {stay.bookingUrl && <a href={stay.bookingUrl} target="_blank" rel="noreferrer" className="font-bold text-ocean hover:underline">Link</a>}
+              </li>
+            ))}
+            {trip.transportLegs.map((leg) => (
+              <li key={leg.id} className="flex flex-wrap items-center gap-3 rounded-2xl bg-sand px-4 py-3 text-sm">
+                <span aria-hidden>⬜</span>
+                <strong className="capitalize">{leg.mode}</strong>
+                <span className="text-ink/70">{trip.stops.find((x) => x.id === leg.fromStopId)?.name} → {trip.stops.find((x) => x.id === leg.toStopId)?.name} · {leg.distanceKm} km{leg.estimatedCostEur != null ? ` · ~${formatEur(language, leg.estimatedCostEur)}` : ""}</span>
+              </li>
+            ))}
+          </ul>
+          {trip.activities.length > 0 && <p className="mt-4 text-sm text-ink/80">{trip.activities.map((a) => `${formatDate(language, a.date)}: ${a.title}`).join(" · ")}</p>}
+        </SectionCard>
+      ) : (
+        <SectionCard className="mt-5">
+          <SectionTitle icon={<Route size={17} />}>Day by day · {formatEur(language, dayPlansTotal(dayPlans))}</SectionTitle>
+          {dayPlansTotal(dayPlans) > trip.budgetEur && <p className="mt-2 rounded-2xl bg-[#FFF3D6] px-4 py-3 text-sm font-semibold text-amber-900">⚠️ {t("overBudgetWarning")}</p>}
+          <div className="mt-4 flex flex-wrap gap-x-6 gap-y-3">
+            {([["fuelPriceEurPerLitre", "Fuel €/L", 0.05], ["consumptionLitresPer100Km", "L/100 km", 0.5], ["foodEurPerDayPerPerson", "Food €/day/person", 5], ["tollsEurPer100Km", "Tolls €/100 km", 1], ["parkingEurPerDay", "Parking €/day", 2]] as const).map(([key, label, step]) => (
+              <label key={key} className="text-xs font-bold text-ink/70">{label}
+                <input type="number" min={0} step={step} className={`${inputCls} mt-1 w-28`} value={assumptions[key]}
+                  onChange={(e) => patch((x) => ({ ...x, assumptions: { ...assumptions, [key]: Math.max(0, Number(e.target.value)) } }))} />
+              </label>
+            ))}
+          </div>
+          <div className="mt-5 space-y-3">
+            {dayPlans.map((d) => (
+              <details key={d.date} className="overflow-hidden rounded-[1.4rem] border border-ink/5 bg-sand/60">
+                <summary className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3.5">
+                  <strong className="text-sm">{formatDate(language, d.date)}</strong>
+                  <span className="text-sm font-semibold text-ocean">{d.fromStop ?? ""}{d.visitStop && d.visitStop !== d.fromStop ? ` → ${d.visitStop}` : ""}</span>
+                  {d.km > 0 && <span className="text-xs font-bold text-ink/70">{d.km} km · ~{d.driveHours.toFixed(1)} h</span>}
+                  <span className="text-xs text-ink/70">🛏 {d.sleepStop ?? "—"}</span>
+                  <span className="ml-auto text-sm font-extrabold">{formatEur(language, d.costs.total)}</span>
+                  {d.warnings.includes("long-drive") && <span className="w-full text-xs font-bold text-ember">⚠️ {t("longDriveWarning")}</span>}
+                  {d.warnings.includes("no-hotel") && <span className="w-full text-xs font-bold text-ember">⚠️ {t("noHotelWarning")}</span>}
+                </summary>
+                <div className="grid gap-4 px-4 pb-4 sm:grid-cols-[180px_1fr]">
+                  <DestinationPhoto name={d.sleepStop ?? trip.title} className="h-28 w-full rounded-2xl" />
+                  <ul className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm text-ink/85 sm:grid-cols-3">
+                    <li>Fuel {formatEur(language, d.costs.fuel)}</li><li>Tolls {formatEur(language, d.costs.tolls)}</li>
+                    <li>Transport {formatEur(language, d.costs.transport)}</li><li>Parking {formatEur(language, d.costs.parking)}</li>
+                    <li>Food {formatEur(language, d.costs.food)}</li><li>Hotel {formatEur(language, d.costs.hotel)}</li>
+                    <li>Activities {formatEur(language, d.costs.activities)}</li>
+                  </ul>
+                </div>
+              </details>
+            ))}
+          </div>
+        </SectionCard>
+      )}
       <section className="mt-6 grid gap-5 lg:grid-cols-[1fr_360px]">
         <div className="space-y-5">
           <SectionCard className="!p-0 overflow-hidden">
@@ -311,6 +416,20 @@ export default function TripPage() {
                   <label className={labelCls}>Est. total (€)
                     <span className="flex gap-1"><input type="number" min={0} className={inputCls} value={stay.estimatedTotalEur} onChange={(e) => patch((x) => ({ ...x, accommodations: x.accommodations.map((a) => a.id === stay.id ? { ...a, estimatedTotalEur: Math.max(0, Number(e.target.value)) } : a) }))} />
                     <button aria-label={t("remove")} className="rounded-xl bg-red-50 px-3 text-red-700 print:hidden" onClick={() => patch((x) => ({ ...x, accommodations: x.accommodations.filter((a) => a.id !== stay.id) }))}><Trash2 size={15} /></button></span></label>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold sm:col-span-4">
+                    {([["central", "Central"], ["cancellable", "Cancellable"], ["breakfast", "Breakfast"], ["pool", "Pool"]] as const).map(([key, label]) => (
+                      <label key={key} className="inline-flex items-center gap-1.5">
+                        <input type="checkbox" checked={Boolean(stay[key])} className="h-4 w-4 accent-ocean"
+                          onChange={(e) => patch((x) => ({ ...x, accommodations: x.accommodations.map((a) => a.id === stay.id ? { ...a, [key]: e.target.checked } : a) }))} />{label}
+                      </label>
+                    ))}
+                    <label className="inline-flex items-center gap-1.5">m²
+                      <input type="number" min={0} className="w-20 rounded-full border border-ink/10 bg-white px-3 py-1.5" value={stay.sizeSqm ?? ""}
+                        onChange={(e) => patch((x) => ({ ...x, accommodations: x.accommodations.map((a) => a.id === stay.id ? { ...a, sizeSqm: Number(e.target.value) || undefined } : a) }))} /></label>
+                    <label className="inline-flex items-center gap-1.5">Cancel by
+                      <input type="date" className="rounded-full border border-ink/10 bg-white px-3 py-1.5" value={stay.cancellationDeadline ?? ""}
+                        onChange={(e) => patch((x) => ({ ...x, accommodations: x.accommodations.map((a) => a.id === stay.id ? { ...a, cancellationDeadline: e.target.value || undefined } : a) }))} /></label>
+                  </div>
                 </fieldset>
               ))}
               {trip.activities.map((act) => (
@@ -360,6 +479,15 @@ export default function TripPage() {
               ))}
             </ul>
             <Link href="/advisor" className="mt-4 inline-flex min-h-11 items-center rounded-full bg-leaf px-5 text-sm font-bold text-white print:hidden">{t("navAdvisor")} →</Link>
+          </SectionCard>
+          <SectionCard className="print:hidden !bg-sky/50">
+            <SectionTitle icon={<Sparkles size={17} />}>{t("aiTutor")}</SectionTitle>
+            <p className="mt-1 text-xs leading-5 text-ink/70">{t("aiTutorHint")}</p>
+            <ul className="mt-3 space-y-2 text-sm leading-6 text-ink/85">
+              {tutorTips.slice(0, 4).map((tip) => <li key={tip} className="rounded-2xl bg-white/80 px-3.5 py-2.5">{tip}</li>)}
+            </ul>
+            <button className={`${btnPrimary} mt-4 w-full`} onClick={askTutor}>{t("askTutor")}</button>
+            {tutorReply && <div className="mt-3 rounded-2xl bg-white px-4 py-3 text-sm leading-6"><p className="text-[11px] font-extrabold uppercase tracking-wide text-ocean">{tutorSource}</p><p className="mt-1 whitespace-pre-wrap">{tutorReply}</p></div>}
           </SectionCard>
           <SectionCard className="print:hidden">
             <SectionTitle icon={<Search size={17} />}>{t("research")}</SectionTitle>

@@ -4,6 +4,7 @@ import { inputCls, labelCls, useApp } from "@/components/app-shell";
 import { PageHero, SectionCard, SectionTitle, btnOcean } from "@/components/page-hero";
 import { IMAGES } from "@/lib/images";
 import { newId } from "@/lib/local-state";
+import { ChildrenControls } from "@/components/children-controls";
 
 const COUNTRIES = ["DE", "IT", "AT", "CH", "NL"];
 const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
@@ -63,31 +64,31 @@ export default function ProfilePage() {
       </SectionCard>
 
       <SectionCard className="mt-5">
-        <div className="flex flex-wrap items-center justify-between gap-3"><SectionTitle icon={<Baby size={17} />}>{t("children")}</SectionTitle>
-          <button className={btnOcean}
-            onClick={() => setH({ children: [...h.children, { id: newId("child"), name: "Child", dateOfBirth: "2018-01-01", schoolSystem: "primary", schoolCountry: h.country, schoolRegionCode: h.region }] })}><Plus size={14} />{t("add")}</button></div>
-        <div className="mt-5 space-y-4">
-          {h.children.map((child) => (
-            <fieldset key={child.id} className="grid gap-3 rounded-[1.4rem] border border-ink/5 bg-sand/50 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-5">
-              <div className="flex items-center gap-3 sm:col-span-2 lg:col-span-5">
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-coral text-base font-extrabold text-white">{(child.name || "C").slice(0, 1).toUpperCase()}</span>
-                <strong className="truncate">{child.name}</strong>
-              </div>
-              <label className={labelCls}>First name<input className={inputCls} value={child.name} onChange={(e) => setH({ children: h.children.map((c) => c.id === child.id ? { ...c, name: e.target.value } : c) })} /></label>
-              <label className={labelCls}>Date of birth<input type="date" className={inputCls} value={child.dateOfBirth} onChange={(e) => setH({ children: h.children.map((c) => c.id === child.id ? { ...c, dateOfBirth: e.target.value } : c) })} /></label>
-              <label className={labelCls}>School type
-                <select className={inputCls} value={child.schoolSystem} onChange={(e) => setH({ children: h.children.map((c) => c.id === child.id ? { ...c, schoolSystem: e.target.value } : c) })}>
-                  {["kindergarten", "primary", "lower-secondary", "upper-secondary", "other"].map((x) => <option key={x}>{x}</option>)}
-                </select></label>
-              <label className={labelCls}>School country
-                <select className={inputCls} value={child.schoolCountry} onChange={(e) => setH({ children: h.children.map((c) => c.id === child.id ? { ...c, schoolCountry: e.target.value } : c) })}>{COUNTRIES.map((c) => <option key={c}>{c}</option>)}</select></label>
-              <label className={labelCls}>School region code
-                <span className="flex gap-2"><input className={inputCls} value={child.schoolRegionCode} onChange={(e) => setH({ children: h.children.map((c) => c.id === child.id ? { ...c, schoolRegionCode: e.target.value.toUpperCase() } : c) })} />
-                <button aria-label={t("remove")} className="grid min-h-11 w-11 shrink-0 place-items-center rounded-full bg-red-50 text-red-700 transition hover:bg-red-100" onClick={() => setH({ children: h.children.filter((c) => c.id !== child.id) })}><Trash2 size={15} /></button></span></label>
-            </fieldset>
-          ))}
-          {h.children.length === 0 && <p className="text-sm text-ink/70">{t("empty")}</p>}
+        <SectionTitle icon={<Baby size={17} />}>{t("children")}</SectionTitle>
+        <div className="mt-4">
+          <ChildrenControls />
         </div>
+        {h.children.length > 0 && (
+          <div className="mt-5 space-y-4 border-t border-ink/5 pt-5">
+            {h.children.map((child) => (
+              <fieldset key={child.id} className="grid gap-3 rounded-[1.4rem] border border-ink/5 bg-sand/50 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-4">
+                <div className="flex items-center gap-3 sm:col-span-2 lg:col-span-4">
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-coral text-base font-extrabold text-white">{(child.name || "C").slice(0, 1).toUpperCase()}</span>
+                  <strong className="truncate">{child.name}</strong>
+                </div>
+                <label className={labelCls}>Date of birth<input type="date" className={inputCls} value={child.dateOfBirth} onChange={(e) => setH({ children: h.children.map((c) => c.id === child.id ? { ...c, dateOfBirth: e.target.value } : c) })} /></label>
+                <label className={labelCls}>School type
+                  <select className={inputCls} value={child.schoolSystem} onChange={(e) => setH({ children: h.children.map((c) => c.id === child.id ? { ...c, schoolSystem: e.target.value } : c) })}>
+                    {["kindergarten", "primary", "lower-secondary", "upper-secondary", "other"].map((x) => <option key={x}>{x}</option>)}
+                  </select></label>
+                <label className={labelCls}>School country
+                  <select className={inputCls} value={child.schoolCountry} onChange={(e) => setH({ children: h.children.map((c) => c.id === child.id ? { ...c, schoolCountry: e.target.value } : c) })}>{COUNTRIES.map((c) => <option key={c}>{c}</option>)}</select></label>
+                <label className={labelCls}>School region code
+                  <input className={inputCls} value={child.schoolRegionCode} onChange={(e) => setH({ children: h.children.map((c) => c.id === child.id ? { ...c, schoolRegionCode: e.target.value.toUpperCase() } : c) })} /></label>
+              </fieldset>
+            ))}
+          </div>
+        )}
       </SectionCard>
     </div>
   );

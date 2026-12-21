@@ -84,3 +84,34 @@ describe("opportunity generation", () => {
       .toBe(opportunities.length);
   });
 });
+
+describe("children count changes windows and costs", () => {
+  const withChildren = (count: number) => {
+    const { calendar: bavaria } = buildHouseholdCalendar({
+      year: 2027, countryCode: "DE", regionCode: "DE-BY",
+      adults: [
+        { id: "a", name: "Alex", annualLeaveDays: 30, workingWeekdays: [1, 2, 3, 4, 5] },
+        { id: "b", name: "Sam", annualLeaveDays: 30, workingWeekdays: [1, 2, 3, 4, 5] },
+      ],
+      children: Array.from({ length: count }, (_, i) => ({ id: `kid-${i + 1}`, name: `Kid ${i + 1}` })),
+    });
+    return generateOpportunities(bavaria, { maxDays: 14, minimumDays: 3 });
+  };
+  // A school-holiday window every child can join (Easter holidays 2027).
+  const familyWindow = (count: number) => withChildren(count)
+    .find((o) => o.startDate === "2027-03-27" && o.endDate === "2027-04-02");
+
+  it("0/1/2/3 children: included counts and estimated cost grow per child", () => {
+    const windows = [0, 1, 2, 3].map(familyWindow);
+    for (const [count, window] of windows.entries()) {
+      expect(window, `window for ${count} children`).toBeDefined();
+      expect(window?.includedChildIds).toHaveLength(count);
+    }
+    const costs = windows.map((w) => w?.estimatedCostEur ?? 0);
+    expect(costs[1]).toBeGreaterThan(costs[0]);
+    expect(costs[2]).toBeGreaterThan(costs[1]);
+    expect(costs[3]).toBeGreaterThan(costs[2]);
+    const co2 = windows.map((w) => w?.estimatedCo2eKg ?? 0);
+    expect(co2[3]).toBeGreaterThan(co2[0]);
+  });
+});

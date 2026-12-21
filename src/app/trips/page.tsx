@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { CalendarDays, Globe2, Luggage, MapPin, Sparkles, Trash2 } from "lucide-react";
+import { CalendarDays, Download, Globe2, Luggage, MapPin, Sparkles, Trash2 } from "lucide-react";
+import { downloadTripPdf } from "@/domain/trips/pdf";
 import { Badge, DestinationPhoto, inputCls, labelCls, useApp } from "@/components/app-shell";
 import { PageHero, PhotoEmptyState, SectionCard, SectionTitle, StatPill, btnOcean, btnPrimary } from "@/components/page-hero";
 import { IMAGES } from "@/lib/images";
@@ -115,6 +116,7 @@ export default function TripsPage() {
                   )}
                   <div className="mt-5 flex flex-wrap gap-2">
                     <Link href="/trip" className={btnOcean}>{t("tripPlanner")}</Link>
+                    <button className={btnPrimary} onClick={() => downloadTripPdf(trip, meta.bookings)}><Download size={15} />{t("downloadPdf")}</button>
                     <button className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-red-50 px-5 text-sm font-bold text-red-700 transition hover:bg-red-100"
                       onClick={() => update((s) => ({ ...s, trips: s.trips.filter((x) => x.id !== trip.id) }))}><Trash2 size={13} />{t("remove")}</button>
                   </div>
