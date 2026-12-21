@@ -5,11 +5,11 @@
 /* Roamly base — warm sand ground, deep-sea ink, system font stack. */
 :root {
   color-scheme: light;
-  --background: #fbf5ea;
-  --foreground: #0c2b3e;
-  --deep: #06324f;
-  --ocean: #0e7fa8;
-  --coral: #ff7a45;
+  --background: #fff6e5;
+  --foreground: #07304d;
+  --deep: #006ba6;
+  --ocean: #0077b6;
+  --coral: #ff6b2c;
 }
 
 * { box-sizing: border-box; }
@@ -49,17 +49,17 @@ button, a, select, input { -webkit-tap-highlight-color: transparent; }
   border-radius: 8px;
 }
 
-::selection { background: #bfe6f2; color: #04263f; }
+::selection { background: #ffe08a; color: #07304d; }
 
 /* Slim, quiet scrollbar that matches the palette. */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-track { background: #f3ecdd; }
+::-webkit-scrollbar-track { background: #ffedd0; }
 ::-webkit-scrollbar-thumb {
-  background: #c9d8de;
+  background: #7cc7e8;
   border-radius: 999px;
-  border: 2px solid #f3ecdd;
+  border: 2px solid #ffedd0;
 }
-::-webkit-scrollbar-thumb:hover { background: #0e7fa8; }
+::-webkit-scrollbar-thumb:hover { background: #0096d6; }
 
 @layer components {
   /* Full-bleed photo card with a slow, gentle zoom on hover. */
@@ -68,7 +68,11 @@ button, a, select, input { -webkit-tap-highlight-color: transparent; }
   }
   .photo-card img {
     @apply absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out;
+    filter: saturate(1.22) brightness(1.05) contrast(1.04);
   }
+  /* Sunlit editorial treatment for every real travel photo. */
+  .vibrant-photo { filter: saturate(1.24) brightness(1.06) contrast(1.04); }
+  .vibrant-hero { filter: saturate(1.32) brightness(1.07) contrast(1.05); }
   .photo-card:hover img { transform: scale(1.06); }
 
   /* Frosted glass panel (hero badge, floating chips). */
@@ -87,7 +91,7 @@ button, a, select, input { -webkit-tap-highlight-color: transparent; }
   /* Primary orange call to action, >= 48px tall. */
   .btn-primary {
     @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full
-      bg-gradient-to-b from-coral to-ember px-6 py-3 text-sm font-extrabold text-white
+      bg-gradient-to-b from-[#FF7A2F] via-coral to-ember px-6 py-3 text-sm font-extrabold text-white
       shadow-glow transition hover:brightness-105 active:scale-[0.99];
   }
 

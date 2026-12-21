@@ -53,14 +53,14 @@ export function RoamlyLogo({ light = false }: { light?: boolean }) {
       <svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true" className="shrink-0 drop-shadow-sm">
         <defs>
           <linearGradient id="roamly-mark" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#14A3C7" />
-            <stop offset="100%" stopColor="#06324F" />
+            <stop offset="0%" stopColor="#00A9CE" />
+            <stop offset="100%" stopColor="#006BA6" />
           </linearGradient>
         </defs>
         <rect width="40" height="40" rx="12" fill="url(#roamly-mark)" />
-        <circle cx="27.5" cy="12.5" r="3.4" fill="#FFB84D" />
+        <circle cx="27.5" cy="12.5" r="3.4" fill="#FFB703" />
         <path d="M6 30 L16.5 15 L22 23 L25.5 18.5 L34 30 Z" fill="#FFFFFF" />
-        <path d="M6 30 L16.5 15 L19.5 19.5 L13 30 Z" fill="#BFE6F2" />
+        <path d="M6 30 L16.5 15 L19.5 19.5 L13 30 Z" fill="#C9F0FF" />
       </svg>
       <span className={`text-[22px] font-extrabold tracking-tight ${light ? "text-white" : "text-deep"}`}>
         Roamly<span className="text-ember">.</span>
@@ -124,7 +124,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </a>
 
         <header className={`sticky top-0 z-40 print:hidden transition-shadow duration-300 ${scrolled ? "shadow-header" : ""}`}>
-          <div className="border-b border-ink/5 bg-cream/85 backdrop-blur-xl">
+          <div className="border-b border-ink/5 bg-cream/90 backdrop-blur-xl">
             <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
               <Link href="/" aria-label="Roamly" className="shrink-0 rounded-2xl">
                 <RoamlyLogo />
@@ -153,7 +153,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     className="min-h-[44px] cursor-pointer appearance-none rounded-full border border-ink/10 bg-white py-2 pl-9 pr-8 text-sm font-extrabold uppercase tracking-wide text-deep shadow-soft transition hover:border-ocean/40">
                     {LANGUAGES.map((l) => <option key={l} value={l}>{l}</option>)}
                   </select>
-                  <ChevronDown size={15} aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink/50" />
+                  <ChevronDown size={15} aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink/70" />
                 </div>
 
                 <div className="relative hidden lg:block">
@@ -161,7 +161,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     onClick={() => setProfileOpen((v) => !v)}
                     className="flex min-h-[44px] items-center gap-1.5 rounded-full border border-ink/10 bg-white py-1.5 pl-1.5 pr-3 shadow-soft transition hover:border-ocean/40">
                     <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-lagoon to-deep text-sm font-extrabold text-white">{initial}</span>
-                    <ChevronDown size={15} aria-hidden="true" className={`text-ink/50 transition-transform ${profileOpen ? "rotate-180" : ""}`} />
+                    <ChevronDown size={15} aria-hidden="true" className={`text-ink/70 transition-transform ${profileOpen ? "rotate-180" : ""}`} />
                   </button>
                   {profileOpen && (
                     <>
@@ -243,7 +243,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <main id="main">{children}</main>
 
-        <footer className="print:hidden bg-deep text-white">
+        <footer className="print:hidden bg-gradient-to-br from-abyss via-deep to-lagoon text-white">
           <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr] lg:px-8">
             <div>
               <RoamlyLogo light />
@@ -307,10 +307,10 @@ export function Badge({ kind, children, className = "" }: {
   className?: string;
 }) {
   const styles = {
-    verified: "bg-moss text-emerald-900 ring-emerald-600/20",
-    estimate: "bg-amber-100 text-amber-900 ring-amber-600/25",
-    ai: "bg-violet-100 text-violet-900 ring-violet-600/20",
-    neutral: "bg-ink/5 text-ink/65 ring-ink/10",
+    verified: "bg-moss text-emerald-950 ring-leaf/30",
+    estimate: "bg-[#FFEFC4] text-[#7A4D00] ring-sun/50",
+    ai: "bg-[#F3E8FF] text-[#5B21B6] ring-violet-500/30",
+    neutral: "bg-sky/70 text-ink/80 ring-ocean/20",
   } as const;
   const Icon = kind === "verified" ? BadgeCheck : kind === "ai" ? Sparkles : kind === "estimate" ? Info : null;
   return (
@@ -322,12 +322,12 @@ export function Badge({ kind, children, className = "" }: {
 }
 
 const FALLBACK_GRADIENTS = [
-  "linear-gradient(140deg,#06324F 0%,#0E7FA8 55%,#7FD1C0 100%)",
-  "linear-gradient(140deg,#F45D22 0%,#FF7A45 50%,#FFB84D 100%)",
-  "linear-gradient(140deg,#14532D 0%,#2E9E6B 55%,#A9D3A0 100%)",
-  "linear-gradient(140deg,#123A6D 0%,#2B6CB0 55%,#8EC9E8 100%)",
-  "linear-gradient(140deg,#5B2A86 0%,#8E5EA2 55%,#E8A2C8 100%)",
-  "linear-gradient(140deg,#7C3F21 0%,#C96F4A 55%,#F2D492 100%)",
+  "linear-gradient(140deg,#006BA6 0%,#00A9CE 55%,#2EE6A8 100%)",
+  "linear-gradient(140deg,#E8490F 0%,#FF6B2C 50%,#FFB703 100%)",
+  "linear-gradient(140deg,#0B7A43 0%,#12B76A 55%,#A6F4C5 100%)",
+  "linear-gradient(140deg,#0057B8 0%,#0096D6 55%,#7FDBFF 100%)",
+  "linear-gradient(140deg,#7C3AED 0%,#C026D3 55%,#FF5C8A 100%)",
+  "linear-gradient(140deg,#B45309 0%,#F59E0B 55%,#FFD166 100%)",
 ];
 
 /**
@@ -367,7 +367,7 @@ export function DestinationPhoto({
           loading={priority ? "eager" : "lazy"}
           fetchPriority={priority ? "high" : undefined}
           decoding="async"
-          className="absolute inset-0 h-full w-full object-cover"
+          className="vibrant-photo absolute inset-0 h-full w-full object-cover"
           onError={() => setFailedSrc(imgSrc)} />
       )}
       {showCredit && imgCredit && failedSrc !== imgSrc && (
@@ -392,5 +392,5 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
 }
 
 export const inputCls =
-  "min-h-[48px] w-full rounded-2xl border border-ink/10 bg-cream px-4 py-3 text-[15px] text-ink shadow-[inset_0_1px_2px_rgba(6,50,79,0.04)] outline-none transition placeholder:text-ink/35 hover:border-ink/20 focus:border-ocean focus:bg-white focus:ring-4 focus:ring-ocean/15";
-export const labelCls = "block text-[11px] font-extrabold uppercase tracking-[0.14em] text-ink/55";
+  "min-h-[48px] w-full rounded-2xl border border-ink/10 bg-cream px-4 py-3 text-[15px] text-ink shadow-[inset_0_1px_2px_rgba(6,50,79,0.04)] outline-none transition placeholder:text-ink/80 hover:border-ink/20 focus:border-ocean focus:bg-white focus:ring-4 focus:ring-ocean/15";
+export const labelCls = "block text-[11px] font-extrabold uppercase tracking-[0.14em] text-ink/75";

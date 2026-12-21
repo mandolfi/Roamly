@@ -32,8 +32,8 @@ export default function DiscoveryPage() {
         <label className="block max-w-lg">
           <span className="sr-only">{t("alternatives")}</span>
           <span className="relative block">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-ink/40" size={18} />
-            <input className="min-h-12 w-full rounded-full border-0 bg-white py-3 pl-11 pr-4 text-sm font-semibold text-ink shadow-lg outline-none placeholder:font-normal placeholder:text-ink/40 focus:ring-2 focus:ring-coral"
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-ink/65" size={18} />
+            <input className="min-h-12 w-full rounded-full border-0 bg-white py-3 pl-11 pr-4 text-sm font-semibold text-ink shadow-lg outline-none placeholder:font-normal placeholder:text-ink/65 focus:ring-2 focus:ring-coral"
               value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Paris, Venice, Amsterdam…" />
           </span>
         </label>
@@ -46,8 +46,8 @@ export default function DiscoveryPage() {
             <article key={place.name} className="group overflow-hidden rounded-[1.75rem] border border-ink/5 bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-soft">
               <DestinationPhoto name={place.name} className="h-44 w-full [&_img]:transition-transform [&_img]:duration-700 group-hover:[&_img]:scale-105" />
               <div className="p-5">
-                <h3 className="flex items-center gap-1.5 text-lg font-extrabold tracking-tight"><MapPin size={16} className="shrink-0 text-coral" />{place.name} <span className="font-semibold text-ink/45">· {place.country}</span></h3>
-                <p className="mt-1.5 text-sm leading-6 text-ink/60">{place.summary}</p>
+                <h3 className="flex items-center gap-1.5 text-lg font-extrabold tracking-tight"><MapPin size={16} className="shrink-0 text-coral" />{place.name} <span className="font-semibold text-ink/70">· {place.country}</span></h3>
+                <p className="mt-1.5 text-sm leading-6 text-ink/80">{place.summary}</p>
                 <div className="mt-3.5 flex flex-wrap gap-1.5">
                   <Badge kind="estimate">Crowd {place.crowdLevel}/5</Badge>
                   <Badge kind="estimate">Cost {place.costLevel}/5</Badge>
@@ -73,7 +73,7 @@ export default function DiscoveryPage() {
                 <div className="relative"><DestinationPhoto name={place.name} className="h-56 w-full [&_img]:transition-transform [&_img]:duration-700 group-hover:[&_img]:scale-105" /><span className="absolute bottom-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-xs font-extrabold text-ink backdrop-blur"><MapPin size={13} className="text-coral" />{place.country}</span></div>
                 <div className="p-5">
                   <h3 className="text-xl font-extrabold tracking-tight">{place.name}</h3>
-                  <p className="mt-1.5 text-sm leading-6 text-ink/60">{place.summary}</p>
+                  <p className="mt-1.5 text-sm leading-6 text-ink/80">{place.summary}</p>
                   <p className="mt-2 text-xs font-semibold text-ocean">{(place.reasons ?? []).slice(0, 2).join(" · ")}</p>
                   <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs font-bold">
                     {links.map((link) => <a key={link.category} href={link.url} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center rounded-full bg-sand px-3 text-ocean transition hover:bg-sky">{link.label}</a>)}
@@ -103,14 +103,14 @@ export default function DiscoveryPage() {
               <DestinationPhoto name={place.name} className="h-32 w-full [&_img]:transition-transform [&_img]:duration-700 group-hover:[&_img]:scale-105" />
               <div className="p-5">
                 <h3 className="flex items-center gap-1.5 font-extrabold tracking-tight"><MapPin size={15} className="shrink-0 text-coral" />{place.name}</h3>
-                <p className="mt-0.5 text-xs font-semibold text-ink/50">{place.country} · {place.styles.join(", ")}</p>
-                <p className="mt-2 text-xs leading-5 text-ink/60">{place.summary}</p>
+                <p className="mt-0.5 text-xs font-semibold text-ink/70">{place.country} · {place.styles.join(", ")}</p>
+                <p className="mt-2 text-xs leading-5 text-ink/80">{place.summary}</p>
                 <div className="mt-3 flex flex-wrap gap-1.5"><Badge kind="estimate">Crowd {place.crowdLevel}/5</Badge><Badge kind="estimate">Cost {place.costLevel}/5</Badge></div>
               </div>
             </article>
           ))}
         </div>
-        <p className="mt-6 text-xs text-ink/45">Scores are transparent and profile-based. <Link href="/travel-profile" className="font-bold text-ocean">{t("travelProfileTitle")} →</Link></p>
+        <p className="mt-6 text-xs text-ink/70">Scores are transparent and profile-based. <Link href="/travel-profile" className="font-bold text-ocean">{t("travelProfileTitle")} →</Link></p>
       </section>
     </div>
   );

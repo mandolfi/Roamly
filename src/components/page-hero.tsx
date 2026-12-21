@@ -39,12 +39,12 @@ export function PageHero({
       <img
         src={image.src}
         alt={image.alt}
-        className="absolute inset-0 -z-20 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+        className="vibrant-photo absolute inset-0 -z-20 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
       />
       {/* AA-friendly scrim: strong at the text side, clear over the photo */}
       <div
         aria-hidden
-        className="absolute inset-0 -z-10 bg-gradient-to-t from-ink/85 via-ink/45 to-ink/10 sm:bg-gradient-to-r sm:from-ink/85 sm:via-ink/50 sm:to-transparent"
+        className="absolute inset-0 -z-10 bg-gradient-to-t from-abyss/70 via-abyss/25 to-transparent sm:bg-gradient-to-r sm:from-abyss/75 sm:via-abyss/30 sm:to-transparent"
       />
       <div className="flex min-h-[inherit] flex-col justify-end p-6 sm:p-10">
         {eyebrow ? (
@@ -93,10 +93,10 @@ export function StatPill({
   className?: string;
 }) {
   const tones = {
-    sky: "bg-sky/70 text-ink [&_.stat-icon]:bg-ocean/15 [&_.stat-icon]:text-ocean",
-    sand: "bg-[#FBF3E4] text-ink [&_.stat-icon]:bg-coral/20 [&_.stat-icon]:text-[#B45309]",
-    coral: "bg-[#FDECE4] text-ink [&_.stat-icon]:bg-coral/25 [&_.stat-icon]:text-[#9A3412]",
-    leaf: "bg-[#E7F2EA] text-ink [&_.stat-icon]:bg-leaf/20 [&_.stat-icon]:text-leaf",
+    sky: "bg-sky text-ink [&_.stat-icon]:bg-ocean/20 [&_.stat-icon]:text-ocean",
+    sand: "bg-[#FFEFC4] text-ink [&_.stat-icon]:bg-sun/35 [&_.stat-icon]:text-[#8A5A00]",
+    coral: "bg-[#FFE0D1] text-ink [&_.stat-icon]:bg-coral/30 [&_.stat-icon]:text-ember",
+    leaf: "bg-moss text-ink [&_.stat-icon]:bg-leaf/25 [&_.stat-icon]:text-leaf",
     white: "bg-white text-ink shadow-soft [&_.stat-icon]:bg-sky [&_.stat-icon]:text-ocean",
   } as const;
   return (
@@ -108,7 +108,7 @@ export function StatPill({
         <span className="block truncate text-xl font-extrabold leading-tight tracking-tight sm:text-2xl">
           {value}
         </span>
-        <span className="block text-[11px] font-semibold uppercase tracking-wide text-ink/55">
+        <span className="block text-[11px] font-semibold uppercase tracking-wide text-ink/75">
           {label}
         </span>
       </span>
@@ -144,7 +144,7 @@ export function SectionTitle({
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h2 className="flex items-center gap-2.5 text-lg font-extrabold tracking-tight text-ink">
         {icon ? (
-          <span className="grid h-9 w-9 place-items-center rounded-2xl bg-sky/80 text-ocean">
+          <span className="grid h-9 w-9 place-items-center rounded-2xl bg-sky text-ocean">
             {icon}
           </span>
         ) : null}
@@ -172,9 +172,9 @@ export function PhotoEmptyState({
         src={image.src}
         alt={image.alt}
         loading="lazy"
-        className="absolute inset-0 -z-20 h-full w-full object-cover"
+        className="vibrant-photo absolute inset-0 -z-20 h-full w-full object-cover"
       />
-      <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-ink/85 via-ink/40 to-ink/10" />
+      <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-abyss/70 via-abyss/20 to-transparent" />
       <div className="flex min-h-[16rem] flex-col items-start justify-end p-6 sm:p-8">
         {title ? (
           <p className="max-w-md text-xl font-extrabold tracking-tight text-white sm:text-2xl">{title}</p>
@@ -197,7 +197,7 @@ export function PhotoEmptyState({
 
 /** Shared button styles so CTAs stay consistent across inner pages. */
 export const btnPrimary =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-coral px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-gradient-to-b from-[#FF7A2F] via-coral to-ember px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40";
 export const btnOcean =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-ocean px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40";
 export const btnGhost =

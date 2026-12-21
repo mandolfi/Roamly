@@ -10,7 +10,7 @@ import { IMAGES } from "@/lib/images";
 
 const fieldCls =
   "mt-1.5 w-full rounded-2xl border border-ink/10 bg-white px-3.5 py-3 text-sm text-ink outline-none transition focus:border-ocean focus:ring-2 focus:ring-ocean/25";
-const fieldLabelCls = "text-xs font-semibold text-ink/55";
+const fieldLabelCls = "text-xs font-semibold text-ink/75";
 
 export default async function AccountPage() {
   if (!hasSupabaseEnv()) {
@@ -91,14 +91,14 @@ export default async function AccountPage() {
                     </span>
                     <span className="min-w-0">
                       <strong className="block truncate">{h?.name ?? "Household"}</strong>
-                      <span className="text-xs font-semibold text-ink/50">{m.role} · {m.display_name}</span>
+                      <span className="text-xs font-semibold text-ink/70">{m.role} · {m.display_name}</span>
                     </span>
                   </li>
                 );
               })}
             </ul>
           ) : (
-            <p className="mt-3 max-w-xl text-sm leading-6 text-ink/60">
+            <p className="mt-3 max-w-xl text-sm leading-6 text-ink/80">
               Create the shared space for your family. Your household data is protected by database access policies.
             </p>
           )}
@@ -127,7 +127,7 @@ export default async function AccountPage() {
             </form>
           ) : null}
 
-          <p className="mt-4 text-[11px] leading-5 text-ink/45">
+          <p className="mt-4 text-[11px] leading-5 text-ink/70">
             Apply all migrations in supabase/migrations (see docs/SETUP_CHECKLIST.md) before using household features.
             Invitation links expire after seven days and can be accepted only by the invited email address.
             Roamly does not send invitation emails yet; copy the generated link and share it yourself.

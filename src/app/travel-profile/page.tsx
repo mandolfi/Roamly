@@ -11,7 +11,7 @@ function Chips({ values, options, onChange }: { values: string[]; options: strin
   return <div className="mt-2 flex flex-wrap gap-2">{options.map((option) => {
     const active = values.includes(option);
     return <button key={option} aria-pressed={active} onClick={() => onChange(active ? values.filter((v) => v !== option) : [...values, option])}
-      className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-bold capitalize transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean/50 ${active ? "bg-ocean text-white shadow-sm" : "bg-sand text-ink/60 hover:bg-sky"}`}>{active && <Check size={14} />}{option.replace("-", " ")}</button>;
+      className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-bold capitalize transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean/50 ${active ? "bg-ocean text-white shadow-sm" : "bg-sand text-ink/80 hover:bg-sky"}`}>{active && <Check size={14} />}{option.replace("-", " ")}</button>;
   })}</div>;
 }
 const lines = (v: string[]) => v.join("\n");
@@ -42,7 +42,7 @@ export default function TravelProfilePage() {
                 <DestinationPhoto name={card.title} src={imageForInterest(card.value).src} alt={imageForInterest(card.value).alt} className="h-44 w-full [&_img]:transition-transform [&_img]:duration-700 group-hover:[&_img]:scale-105" />
                 {active && <span className="absolute right-3.5 top-3.5 grid h-8 w-8 place-items-center rounded-full bg-ocean text-white shadow"><Check size={16} /></span>}
               </span>
-              <span className="block p-5"><strong className="tracking-tight">{card.title}</strong><span className="mt-1 block text-sm leading-5 text-ink/55">{card.sub}</span></span>
+              <span className="block p-5"><strong className="tracking-tight">{card.title}</strong><span className="mt-1 block text-sm leading-5 text-ink/75">{card.sub}</span></span>
             </button>
           );
         })}

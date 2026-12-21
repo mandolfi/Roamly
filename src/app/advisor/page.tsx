@@ -86,7 +86,7 @@ export default function AdvisorPage() {
           <Badge kind="ai">{t("aiSuggestion")}</Badge>
         </div>
       </PageHero>
-      <SectionCard className="mt-6 !bg-[#FFFDF8]">
+      <SectionCard className="mt-6 !bg-cream">
         <div className="max-h-[55vh] space-y-4 overflow-y-auto pr-1" aria-live="polite">
           {messages.length === 0 && (
             <div className="py-2">
@@ -119,14 +119,14 @@ export default function AdvisorPage() {
               </div>
             </div>
           ))}
-          {busy && <div className="flex items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-ocean to-leaf text-white"><Compass size={18} /></span><p className="flex items-center gap-2 rounded-[1.4rem] rounded-tl-md bg-sand px-5 py-3.5 text-sm font-semibold text-ink/60"><Loader2 className="animate-spin" size={16} />{t("loading")}</p></div>}
+          {busy && <div className="flex items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-ocean to-leaf text-white"><Compass size={18} /></span><p className="flex items-center gap-2 rounded-[1.4rem] rounded-tl-md bg-sand px-5 py-3.5 text-sm font-semibold text-ink/80"><Loader2 className="animate-spin" size={16} />{t("loading")}</p></div>}
           <div ref={endRef} />
         </div>
         {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
         <form className="mt-5 flex flex-col gap-2 border-t border-ink/5 pt-5 sm:flex-row" onSubmit={(e) => { e.preventDefault(); send(); }}>
           <label className="sr-only" htmlFor="advisor-input">{t("advisorTitle")}</label>
           <input id="advisor-input" value={input} maxLength={2000} onChange={(e) => setInput(e.target.value)} placeholder={t("advisorPlaceholder")}
-            className="min-h-12 flex-1 rounded-full border border-ink/10 bg-sand/70 px-5 py-3 text-sm outline-none transition placeholder:text-ink/40 focus:border-ocean focus:bg-white focus:ring-2 focus:ring-ocean/25" />
+            className="min-h-12 flex-1 rounded-full border border-ink/10 bg-sand/70 px-5 py-3 text-sm outline-none transition placeholder:text-ink/65 focus:border-ocean focus:bg-white focus:ring-2 focus:ring-ocean/25" />
           <button disabled={busy || !input.trim()} className={`${btnPrimary} shrink-0 px-6`}>
             <Send size={15} />{t("send")}
           </button>

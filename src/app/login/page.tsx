@@ -56,14 +56,14 @@ export default function LoginPage() {
       <div className="grid overflow-hidden rounded-[2rem] bg-white shadow-soft lg:grid-cols-2">
         <div className="relative min-h-48 lg:min-h-full">
           <div aria-hidden className="absolute inset-0"><DestinationPhoto name="Vienna" src={IMAGES.vienna.src} alt={IMAGES.vienna.alt} className="h-full w-full" /></div>
-          <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-ink/70 via-transparent to-transparent" />
+          <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-abyss/55 via-transparent to-transparent" />
           <p className="absolute bottom-5 left-6 right-6 text-xl font-extrabold tracking-tight text-white drop-shadow">{t("tagline")}</p>
         </div>
         <div className="p-7 sm:p-10">
         <h1 className="text-3xl font-extrabold tracking-tight">{t("signIn")}</h1>
-        <p className="mt-3 text-sm leading-6 text-ink/55">Google SSO or email/password. Your household data is isolated with row-level security; children never need their own accounts.</p>
+        <p className="mt-3 text-sm leading-6 text-ink/75">Google SSO or email/password. Your household data is isolated with row-level security; children never need their own accounts.</p>
         {!configured ? (
-          <div className="mt-6 rounded-[1.4rem] bg-amber-50 p-5 text-sm leading-6 text-amber-900">
+          <div className="mt-6 rounded-[1.4rem] bg-[#FFF3D6] p-5 text-sm leading-6 text-amber-900">
             {t("notConfigured")} Supabase + Google OAuth setup is documented in <code>docs/SETUP_CHECKLIST.md</code>. The planner works locally in the meantime.
             <Link href="/year" className="mt-3 block font-bold text-ocean">{t("heroCta")} →</Link>
           </div>
@@ -73,7 +73,7 @@ export default function LoginPage() {
               {loading === "google" ? <Loader2 className="animate-spin" size={17} /> : <span className="grid h-5 w-5 place-items-center rounded-full bg-white text-xs font-bold text-ink">G</span>}
               Continue with Google
             </button>
-            <div className="my-6 flex items-center gap-3 text-xs font-bold text-ink/40"><span className="h-px flex-1 bg-ink/10" />OR<span className="h-px flex-1 bg-ink/10" /></div>
+            <div className="my-6 flex items-center gap-3 text-xs font-bold text-ink/65"><span className="h-px flex-1 bg-ink/10" />OR<span className="h-px flex-1 bg-ink/10" /></div>
             <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); emailAuth("in"); }}>
               <label className={labelCls}>Email<input type="email" required autoComplete="email" className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} /></label>
               <label className={labelCls}>Password<input type="password" required minLength={8} autoComplete="current-password" className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
@@ -86,7 +86,7 @@ export default function LoginPage() {
             </form>
           </>
         )}
-        {notice && <p className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</p>}
+        {notice && <p className="mt-4 rounded-xl bg-moss px-4 py-3 text-sm text-emerald-800">{notice}</p>}
         {error && <p role="alert" className="mt-4 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
         </div>
       </div>

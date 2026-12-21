@@ -126,11 +126,11 @@ export default function YearPage() {
       </PageHero>
 
       {built.warnings.length > 0 && (
-        <div className="mt-5 rounded-[1.75rem] bg-amber-50 p-5 text-sm leading-6 text-amber-900" role="note">
+        <div className="mt-5 rounded-[1.75rem] bg-[#FFF3D6] p-5 text-sm leading-6 text-amber-900" role="note">
           {built.warnings.map((w) => <p key={w}>⚠️ {w}</p>)}
         </div>
       )}
-      {notice && <p className="mt-5 rounded-[1.75rem] bg-emerald-50 p-5 text-sm font-semibold text-emerald-900" role="status">{notice}</p>}
+      {notice && <p className="mt-5 rounded-[1.75rem] bg-moss p-5 text-sm font-semibold text-emerald-900" role="status">{notice}</p>}
 
       <section className="mt-6 grid gap-5 lg:grid-cols-[360px_1fr]">
         <div className="space-y-5">
@@ -160,14 +160,14 @@ export default function YearPage() {
             <div className="mt-5 space-y-4 border-t border-ink/5 pt-5">
               {h.adults.map((adult) => (
                 <label key={adult.id} className="block">
-                  <span className="flex justify-between text-xs font-semibold text-ink/60"><span>{adult.name} · {t("leaveAllowance")}</span><strong>{adult.annualLeaveDays}d</strong></span>
+                  <span className="flex justify-between text-xs font-semibold text-ink/80"><span>{adult.name} · {t("leaveAllowance")}</span><strong>{adult.annualLeaveDays}d</strong></span>
                   <input type="range" min={0} max={50} value={adult.annualLeaveDays} className="mt-1 w-full accent-[#176B87]"
                     onChange={(e) => update((s) => ({ ...s, household: { ...s.household, adults: s.household.adults.map((a) => a.id === adult.id ? { ...a, annualLeaveDays: Number(e.target.value) } : a) } }))} />
-                  <span className="text-[11px] text-ink/45">{t("leaveUsed")}: {plan.leaveUsedByAdult[adult.id] ?? 0} / {adult.annualLeaveDays}</span>
+                  <span className="text-[11px] text-ink/70">{t("leaveUsed")}: {plan.leaveUsedByAdult[adult.id] ?? 0} / {adult.annualLeaveDays}</span>
                 </label>
               ))}
             </div>
-            <p className="mt-4 text-xs leading-5 text-ink/50">
+            <p className="mt-4 text-xs leading-5 text-ink/70">
               {t("source")}: {built.publicHolidays.sourceName} ({built.publicHolidays.confidence}).
               {built.schoolHolidays.supported ? ` School: ${built.schoolHolidays.sourceName}${built.schoolHolidays.verifiedAt ? `, verified ${built.schoolHolidays.verifiedAt}` : ""}.` : ` ${built.schoolHolidays.note}`}
             </p>
@@ -178,7 +178,7 @@ export default function YearPage() {
             <ul className="mt-3 space-y-2 text-sm">
               {state.closures.map((c) => (
                 <li key={c.id} className="flex items-center justify-between gap-2 rounded-xl bg-sand px-3 py-2">
-                  <span><strong>{c.name}</strong><span className="block text-xs text-ink/50">{formatDate(language, c.startDate)} – {formatDate(language, c.endDate)}</span></span>
+                  <span><strong>{c.name}</strong><span className="block text-xs text-ink/70">{formatDate(language, c.startDate)} – {formatDate(language, c.endDate)}</span></span>
                   <button aria-label={t("remove")} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-red-50 text-red-700" onClick={() => update((s) => ({ ...s, closures: s.closures.filter((x) => x.id !== c.id) }))}><Trash2 size={15} /></button>
                 </li>
               ))}
@@ -210,7 +210,7 @@ export default function YearPage() {
               {months.map((m) => (
                 <div key={m.month} className={`rounded-2xl px-2 py-3.5 ${m.trips.length ? "bg-ocean text-white shadow-sm" : "bg-sand"}`}>
                   <div className="text-xs font-extrabold">{m.month}</div>
-                  <div className={`mt-1 text-[10px] leading-4 ${m.trips.length ? "text-white/80" : "text-ink/50"}`}>
+                  <div className={`mt-1 text-[10px] leading-4 ${m.trips.length ? "text-white/80" : "text-ink/70"}`}>
                     {m.events.length} holidays{m.trips.length ? ` · ${m.trips.length} trip${m.trips.length > 1 ? "s" : ""}` : ""}
                   </div>
                 </div>
@@ -220,7 +220,7 @@ export default function YearPage() {
               <summary className="cursor-pointer text-xs font-bold text-ocean">{t("calendar")} {state.year} ({built.calendar.events.length})</summary>
               <ul className="mt-3 max-h-64 space-y-1.5 overflow-y-auto text-xs leading-5 text-ink/65">
                 {built.calendar.events.map((e) => (
-                  <li key={e.id}><strong>{formatDate(language, e.startDate)}{e.endDate !== e.startDate ? ` – ${formatDate(language, e.endDate)}` : ""}</strong> · {e.name} <span className="text-ink/40">({e.kind}, {e.sourceName})</span></li>
+                  <li key={e.id}><strong>{formatDate(language, e.startDate)}{e.endDate !== e.startDate ? ` – ${formatDate(language, e.endDate)}` : ""}</strong> · {e.name} <span className="text-ink/65">({e.kind}, {e.sourceName})</span></li>
                 ))}
               </ul>
             </details>
@@ -244,15 +244,15 @@ export default function YearPage() {
                     </div>
                     <div className="mt-4 flex items-end gap-2">
                       <span className="text-4xl font-extrabold leading-none tracking-tight">{p.totalCalendarDays}</span>
-                      <span className="pb-0.5 text-xs font-semibold uppercase tracking-wide text-ink/50">{t("daysAway")}</span>
+                      <span className="pb-0.5 text-xs font-semibold uppercase tracking-wide text-ink/70">{t("daysAway")}</span>
                     </div>
                     <dl className="mt-4 space-y-2 border-t border-ink/10 pt-4 text-sm">
-                      <div className="flex justify-between gap-2"><dt className="text-ink/55">{t("tripsSelected")}</dt><dd className="font-extrabold">{p.selected.length}</dd></div>
-                      <div className="flex justify-between gap-2"><dt className="text-ink/55">{t("estimatedCost")}</dt><dd className="font-extrabold">{formatEur(language, p.totalEstimatedCostEur)}</dd></div>
-                      <div className="flex justify-between gap-2"><dt className="text-ink/55">{t("budgetRemaining")}</dt><dd className="font-bold">{formatEur(language, p.unusedBudgetEur)}</dd></div>
-                      <div className="flex justify-between gap-2"><dt className="flex items-center gap-1 text-ink/55"><Leaf size={13} className="text-leaf" />CO₂e</dt><dd className="font-bold">{Math.round(co2)} kg</dd></div>
+                      <div className="flex justify-between gap-2"><dt className="text-ink/75">{t("tripsSelected")}</dt><dd className="font-extrabold">{p.selected.length}</dd></div>
+                      <div className="flex justify-between gap-2"><dt className="text-ink/75">{t("estimatedCost")}</dt><dd className="font-extrabold">{formatEur(language, p.totalEstimatedCostEur)}</dd></div>
+                      <div className="flex justify-between gap-2"><dt className="text-ink/75">{t("budgetRemaining")}</dt><dd className="font-bold">{formatEur(language, p.unusedBudgetEur)}</dd></div>
+                      <div className="flex justify-between gap-2"><dt className="flex items-center gap-1 text-ink/75"><Leaf size={13} className="text-leaf" />CO₂e</dt><dd className="font-bold">{Math.round(co2)} kg</dd></div>
                     </dl>
-                    <ul className="mt-3 list-disc space-y-1 pl-4 text-[11px] leading-4 text-ink/55">
+                    <ul className="mt-3 list-disc space-y-1 pl-4 text-[11px] leading-4 text-ink/75">
                       {(p.explanations ?? []).slice(0, 3).map((x) => <li key={x}>{x}</li>)}
                     </ul>
                     <div className="mt-auto pt-5">
@@ -264,12 +264,12 @@ export default function YearPage() {
                 );
               })}
             </div>
-            <p className="mt-4 flex items-center gap-2 text-xs text-ink/50"><Leaf size={14} className="text-leaf" />{t("indicativeEstimate")} {t("firstTripFree")}; {t("additionalTrip").toLowerCase()}.</p>
+            <p className="mt-4 flex items-center gap-2 text-xs text-ink/70"><Leaf size={14} className="text-leaf" />{t("indicativeEstimate")} {t("firstTripFree")}; {t("additionalTrip").toLowerCase()}.</p>
           </SectionCard>
 
           <SectionCard>
             <SectionTitle icon={<MapPin size={17} />}
-              action={<span className="rounded-full bg-sand px-3 py-1.5 text-xs font-bold text-ink/55">{visible.length} / {opportunities.length}</span>}>
+              action={<span className="rounded-full bg-sand px-3 py-1.5 text-xs font-bold text-ink/75">{visible.length} / {opportunities.length}</span>}>
               {t("candidateWindows")} {state.year}
             </SectionTitle>
             <div className="mt-5 space-y-3">
@@ -288,7 +288,7 @@ export default function YearPage() {
                           <CalendarDays size={12} className="text-ocean" />{opp.calendarDays} {t("daysAway").toLowerCase()}
                         </span>
                         {opp.estimatedCo2eKg != null && (
-                          <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-[#E7F2EA]/95 px-2.5 py-1 text-[11px] font-extrabold text-leaf backdrop-blur">
+                          <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-moss/95 px-2.5 py-1 text-[11px] font-extrabold text-leaf backdrop-blur">
                             <Leaf size={12} />{Math.round(opp.estimatedCo2eKg)} kg CO₂e
                           </span>
                         )}
@@ -298,7 +298,7 @@ export default function YearPage() {
                           <div className="min-w-0">
                             <div className="text-xs font-extrabold uppercase tracking-wide text-ocean">{formatDate(language, opp.startDate)} – {formatDate(language, opp.endDate)}</div>
                             <h3 className="mt-1 text-lg font-extrabold tracking-tight">{opp.title}</h3>
-                            {lead && <p className="mt-0.5 flex items-center gap-1 text-sm font-semibold text-ink/60"><MapPin size={14} className="shrink-0 text-coral" />{lead.name} · {lead.country}</p>}
+                            {lead && <p className="mt-0.5 flex items-center gap-1 text-sm font-semibold text-ink/80"><MapPin size={14} className="shrink-0 text-coral" />{lead.name} · {lead.country}</p>}
                           </div>
                           <div className="flex shrink-0 gap-1.5">
                             <button aria-label={t("accept")} title={t("accept")} aria-pressed={decision === "accepted"} onClick={() => setDecision(opp, "accepted")} className={`grid h-11 w-11 place-items-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean ${decision === "accepted" ? "bg-ocean text-white" : "bg-sand hover:bg-sky"}`}><Check size={17} /></button>
@@ -307,23 +307,23 @@ export default function YearPage() {
                           </div>
                         </div>
                         <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
-                          <span className="text-sm"><strong className="text-xl font-extrabold tracking-tight">~{formatEur(language, opp.estimatedCostEur)}</strong> <span className="text-xs font-semibold text-ink/50">{t("estimatedCost").toLowerCase()}</span></span>
+                          <span className="text-sm"><strong className="text-xl font-extrabold tracking-tight">~{formatEur(language, opp.estimatedCostEur)}</strong> <span className="text-xs font-semibold text-ink/70">{t("estimatedCost").toLowerCase()}</span></span>
                           <Badge kind="estimate">{t("estimate")}</Badge>
                           {opp.includedChildIds.length > 0 && <Badge kind="verified">{t("schoolClosed")}</Badge>}
                           {excludedChildren.length > 0 && state.profile.withChildren && <Badge kind="estimate">{t("schoolOpenWarning")}: {excludedChildren.map((c) => c.name).join(", ")}</Badge>}
                         </div>
-                        <p className="mt-3 text-xs leading-5 text-ink/60">
+                        <p className="mt-3 text-xs leading-5 text-ink/80">
                           {h.adults.map((a) => `${a.name}: ${opp.leaveByAdult[a.id] ?? 0} leave`).join(" · ")}
                           {opp.costBreakdown && <> · Transport ~{formatEur(language, opp.costBreakdown.transport)} · Stay ~{formatEur(language, opp.costBreakdown.accommodation)} · Activities/food ~{formatEur(language, opp.costBreakdown.activitiesFood)}</>}
                         </p>
-                        <p className="mt-1 text-[11px] leading-4 text-ink/45">{opp.explanation.slice(0, 2).join(" ")}</p>
+                        <p className="mt-1 text-[11px] leading-4 text-ink/70">{opp.explanation.slice(0, 2).join(" ")}</p>
                         <div className="mt-4 grid gap-2 sm:grid-cols-3">
                           {suggestions.map((place) => (
                             <div key={place.name} className="overflow-hidden rounded-2xl bg-sand/80">
                               <DestinationPhoto name={place.name} className="h-16 w-full" />
                               <div className="p-3">
                                 <div className="text-xs font-extrabold">{place.name}</div>
-                                <div className="text-[11px] text-ink/50">{place.country} · crowd {place.crowdLevel}/5 · cost {place.costLevel}/5</div>
+                                <div className="text-[11px] text-ink/70">{place.country} · crowd {place.crowdLevel}/5 · cost {place.costLevel}/5</div>
                                 <div className="mt-1 text-[11px] leading-4 text-ocean">{(place.reasons ?? []).slice(0, 2).join(" · ")}</div>
                               </div>
                             </div>

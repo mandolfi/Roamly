@@ -37,7 +37,7 @@ export default function ProfilePage() {
             <fieldset key={adult.id} className="rounded-[1.4rem] border border-ink/5 bg-sand/50 p-4 sm:p-5">
               <div className="mb-4 flex items-center gap-3">
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ocean text-base font-extrabold text-white">{(adult.name || "A").slice(0, 1).toUpperCase()}</span>
-                <span className="min-w-0"><strong className="block truncate">{adult.name}</strong><span className="text-xs font-semibold text-ink/50">{adult.annualLeaveDays} · {t("leaveAllowance")}</span></span>
+                <span className="min-w-0"><strong className="block truncate">{adult.name}</strong><span className="text-xs font-semibold text-ink/70">{adult.annualLeaveDays} · {t("leaveAllowance")}</span></span>
               </div>
               <div className="grid gap-3 sm:grid-cols-3">
                 <label className={labelCls}>Name<input className={inputCls} value={adult.name} onChange={(e) => setH({ adults: h.adults.map((a) => a.id === adult.id ? { ...a, name: e.target.value } : a) })} /></label>
@@ -46,13 +46,13 @@ export default function ProfilePage() {
                   onChange={(e) => setH({ adults: h.adults.map((a) => a.id === adult.id ? { ...a, annualLeaveDays: Math.max(0, Math.min(80, Number(e.target.value))) } : a) })} /></label>
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                <span className="text-xs font-semibold text-ink/50">Working days:</span>
+                <span className="text-xs font-semibold text-ink/70">Working days:</span>
                 {WEEKDAYS.map((day, idx) => {
                   const active = adult.workingWeekdays.includes(idx);
                   return <button key={day} aria-pressed={active} onClick={() => setH({ adults: h.adults.map((a) => a.id === adult.id ? { ...a, workingWeekdays: active ? a.workingWeekdays.filter((d) => d !== idx) : [...a.workingWeekdays, idx].sort() } : a) })}
-                    className={`min-h-10 rounded-full px-3.5 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean/50 ${active ? "bg-ocean text-white shadow-sm" : "bg-white text-ink/55 hover:bg-sky"}`}>{day}</button>;
+                    className={`min-h-10 rounded-full px-3.5 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ocean/50 ${active ? "bg-ocean text-white shadow-sm" : "bg-white text-ink/75 hover:bg-sky"}`}>{day}</button>;
                 })}
-                <label className="w-full text-xs font-semibold text-ink/50 sm:ml-auto sm:w-auto">Unavailable dates (YYYY-MM-DD, comma separated)
+                <label className="w-full text-xs font-semibold text-ink/70 sm:ml-auto sm:w-auto">Unavailable dates (YYYY-MM-DD, comma separated)
                   <input className={`${inputCls} mt-1`} value={adult.unavailableDates.join(", ")}
                     onChange={(e) => setH({ adults: h.adults.map((a) => a.id === adult.id ? { ...a, unavailableDates: e.target.value.split(",").map((x) => x.trim()).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x)) } : a) })} /></label>
                 {h.adults.length > 1 && <button aria-label={t("remove")} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-red-50 text-red-700 transition hover:bg-red-100" onClick={() => setH({ adults: h.adults.filter((a) => a.id !== adult.id) })}><Trash2 size={15} /></button>}
@@ -86,7 +86,7 @@ export default function ProfilePage() {
                 <button aria-label={t("remove")} className="grid min-h-11 w-11 shrink-0 place-items-center rounded-full bg-red-50 text-red-700 transition hover:bg-red-100" onClick={() => setH({ children: h.children.filter((c) => c.id !== child.id) })}><Trash2 size={15} /></button></span></label>
             </fieldset>
           ))}
-          {h.children.length === 0 && <p className="text-sm text-ink/50">{t("empty")}</p>}
+          {h.children.length === 0 && <p className="text-sm text-ink/70">{t("empty")}</p>}
         </div>
       </SectionCard>
     </div>

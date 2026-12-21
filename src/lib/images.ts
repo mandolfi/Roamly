@@ -21,10 +21,10 @@ export interface RoamlyImage {
 
 export const IMAGES: Record<string, RoamlyImage> = {
   hero: {
-    src: "https://images.pexels.com/photos/9296182/pexels-photo-9296182.jpeg?auto=compress&cs=tinysrgb&w=2400",
-    alt: "Colourful houses of Manarola in Cinque Terre above the Ligurian Sea",
-    credit: "Pexels",
-    creditUrl: "https://www.pexels.com/photo/9296182/",
+    src: "https://images.unsplash.com/photo-1516483638261-f4dbaf036963?auto=format&fit=crop&crop=entropy&w=2400&h=1500&q=82",
+    alt: "Sunlit colourful houses of Manarola in Cinque Terre above the turquoise Ligurian Sea",
+    credit: "Unsplash",
+    creditUrl: "https://unsplash.com",
   },
   cinqueTerre: {
     src: "https://images.unsplash.com/photo-1516483638261-f4dbaf036963?auto=format&fit=crop&w=1600&q=80",
