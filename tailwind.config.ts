@@ -1,27 +1,29 @@
 import type { Config } from "tailwindcss";
 
-/** Roamly design tokens — Mediterranean light: deep sea blue, sky, warm
- * orange, leaf green and warm sand. Class names kept stable for all pages
+/** Roamly design tokens — Vibrant Mediterranean: saturated azure sky,
+ * turquoise lagoon, hot orange, fresh leaf green, sun yellow and pink. Class names kept stable for all pages
  * (ink/ocean/sky/coral/sand/leaf); new tokens are additive. */
 const config: Config = {
   content: ["./src/**/*.{js,ts,jsx,tsx,mdx}"],
   theme: {
     extend: {
       colors: {
-        ink: "#0C2B3E",
-        deep: "#06324F",
-        abyss: "#04263F",
-        ocean: "#0E7FA8",
-        lagoon: "#14A3C7",
-        sky: "#DDF1F8",
-        mist: "#EFF7FA",
-        coral: "#FF7A45",
-        ember: "#F45D22",
-        sun: "#FFB84D",
-        sand: "#FBF5EA",
-        cream: "#FFFDF8",
-        leaf: "#2E9E6B",
-        moss: "#E4F3E9",
+        ink: "#07304D",
+        deep: "#006BA6",
+        abyss: "#043A5E",
+        ocean: "#0077B6",
+        lagoon: "#00A9CE",
+        sky: "#C9F0FF",
+        mist: "#EAF9FF",
+        coral: "#FF6B2C",
+        ember: "#D9480F",
+        sun: "#FFB703",
+        sand: "#FFF6E5",
+        cream: "#FFFDF5",
+        leaf: "#0B7A43",
+        moss: "#D8F5E2",
+        pink: "#FF5C8A",
+        berry: "#D6336C",
       },
       fontFamily: {
         sans: [
@@ -35,11 +37,11 @@ const config: Config = {
         hand: ['"Segoe Print"', '"Bradley Hand"', '"Comic Sans MS"', "cursive"],
       },
       boxShadow: {
-        soft: "0 12px 40px rgba(6, 50, 79, 0.09)",
-        card: "0 2px 10px rgba(6, 50, 79, 0.05), 0 18px 44px -18px rgba(6, 50, 79, 0.18)",
-        lift: "0 24px 60px -18px rgba(4, 38, 63, 0.35)",
-        glow: "0 12px 32px -8px rgba(244, 93, 34, 0.55)",
-        header: "0 10px 36px -14px rgba(4, 38, 63, 0.28)",
+        soft: "0 12px 40px rgba(0, 90, 150, 0.12)",
+        card: "0 2px 10px rgba(0, 90, 150, 0.07), 0 20px 46px -18px rgba(0, 90, 150, 0.28)",
+        lift: "0 26px 62px -18px rgba(4, 58, 94, 0.42)",
+        glow: "0 14px 34px -8px rgba(255, 107, 44, 0.65)",
+        header: "0 10px 36px -14px rgba(0, 90, 150, 0.32)",
       },
       borderRadius: {
         "4xl": "2rem",

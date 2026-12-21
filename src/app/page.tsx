@@ -28,10 +28,10 @@ interface PlanRow {
   photoName: string;
 }
 
-const fieldLabelCls = "block text-[11px] font-extrabold uppercase tracking-[0.14em] text-ink/50";
+const fieldLabelCls = "block text-[11px] font-extrabold uppercase tracking-[0.14em] text-ink/70";
 const fieldBoxCls =
   "mt-1.5 flex min-h-[52px] w-full items-center gap-2 rounded-2xl border border-ink/10 bg-cream px-4 text-[15px] font-bold text-ink transition focus-within:border-ocean focus-within:bg-white focus-within:ring-4 focus-within:ring-ocean/15";
-const fieldInputCls = "w-full min-w-0 bg-transparent font-bold text-ink outline-none placeholder:font-semibold placeholder:text-ink/35";
+const fieldInputCls = "w-full min-w-0 bg-transparent font-bold text-ink outline-none placeholder:font-semibold placeholder:text-ink/80";
 
 export default function HomePage() {
   const { t, state, update, language } = useApp();
@@ -80,10 +80,10 @@ export default function HomePage() {
   const totalCo2 = rows.reduce((sum, r) => sum + (r.co2Kg ?? 0), 0);
 
   const benefits = [
-    { icon: CalendarDays, title: t("benefitBestTitle"), sub: t("benefitBestSub"), chip: "bg-amber-100 text-amber-700" },
-    { icon: Sparkles, title: t("benefitAiTitle"), sub: t("benefitAiSub"), chip: "bg-violet-100 text-violet-700" },
-    { icon: Leaf, title: t("benefitSustainTitle"), sub: t("benefitSustainSub"), chip: "bg-moss text-leaf" },
-    { icon: Heart, title: t("benefitMemoriesTitle"), sub: t("benefitMemoriesSub"), chip: "bg-rose-100 text-rose-600" },
+    { icon: CalendarDays, title: t("benefitBestTitle"), sub: t("benefitBestSub"), chip: "bg-sun text-[#5C3D00]" },
+    { icon: Sparkles, title: t("benefitAiTitle"), sub: t("benefitAiSub"), chip: "bg-violet-600 text-white" },
+    { icon: Leaf, title: t("benefitSustainTitle"), sub: t("benefitSustainSub"), chip: "bg-leaf text-white" },
+    { icon: Heart, title: t("benefitMemoriesTitle"), sub: t("benefitMemoriesSub"), chip: "bg-pink text-white" },
   ];
 
   const categories = [
@@ -108,12 +108,12 @@ export default function HomePage() {
           src={IMAGES.hero.src} alt={IMAGES.hero.alt}
           credit={IMAGES.hero.credit} creditUrl={IMAGES.hero.creditUrl}
           priority showCredit
-          className="absolute inset-0 h-full w-full [&_img]:object-[center_38%]"
+          className="absolute inset-0 h-full w-full [&_img]:object-[center_38%] [&_img]:[filter:saturate(1.32)_brightness(1.07)_contrast(1.05)]"
         />
         {/* Deep-sea gradient from the left keeps the headline legible
             while the photograph stays the hero on the right. */}
-        <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-abyss/80 via-deep/60 to-abyss/70 lg:bg-gradient-to-r lg:from-abyss/85 lg:via-deep/50 lg:to-deep/5" />
-        <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-abyss/55 to-transparent" />
+        <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-abyss/55 via-abyss/25 to-abyss/45 lg:bg-gradient-to-r lg:from-abyss/65 lg:via-abyss/25 lg:to-transparent" />
+        <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-abyss/35 to-transparent" />
 
         <div className="relative mx-auto flex min-h-[86svh] w-full max-w-7xl flex-col justify-end px-4 pb-24 pt-14 sm:px-6 sm:pt-20 lg:px-8">
           <div className="max-w-3xl animate-fade-up">
@@ -126,13 +126,13 @@ export default function HomePage() {
               <br />
               {t("heroTitleLine2")}
             </h1>
-            <p className="mt-5 max-w-xl text-base leading-7 text-white/90 sm:text-lg sm:leading-8">
+            <p className="mt-5 max-w-xl text-base font-medium leading-7 text-white drop-shadow-[0_1px_10px_rgba(4,58,94,0.65)] sm:text-lg sm:leading-8">
               {t("heroSub")}
             </p>
           </div>
 
           <p aria-hidden="true"
-            className="pointer-events-none absolute right-10 top-24 hidden -rotate-3 font-hand text-2xl leading-snug text-white drop-shadow-[0_2px_10px_rgba(4,38,63,0.6)] xl:block">
+            className="pointer-events-none absolute right-10 top-24 hidden -rotate-3 font-hand text-2xl leading-snug text-white drop-shadow-[0_2px_12px_rgba(4,58,94,0.85)] xl:block">
             {t("heroMoreTime")}
             <Heart size={18} className="ml-2 inline fill-coral text-coral" />
           </p>
@@ -146,12 +146,12 @@ export default function HomePage() {
                 {t("navYear")}
               </Link>
               <Link href="/trip"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 py-2 text-sm font-bold text-ink/60 transition hover:bg-mist hover:text-deep">
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 py-2 text-sm font-bold text-ink/80 transition hover:bg-mist hover:text-deep">
                 <MapPin size={16} aria-hidden="true" />
                 {t("navTrip")}
               </Link>
               <Link href="/trips"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 py-2 text-sm font-bold text-ink/60 transition hover:bg-mist hover:text-deep">
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 py-2 text-sm font-bold text-ink/80 transition hover:bg-mist hover:text-deep">
                 <Wallet size={16} aria-hidden="true" />
                 {t("navTrips")}
               </Link>
@@ -180,7 +180,7 @@ export default function HomePage() {
                     value={state.household.city}
                     onChange={(e) => update((s) => ({ ...s, household: { ...s.household, city: e.target.value } }))}
                     className={fieldInputCls} />
-                  <span className="shrink-0 text-xs font-extrabold uppercase tracking-wide text-ink/40">
+                  <span className="shrink-0 text-xs font-extrabold uppercase tracking-wide text-ink/65">
                     {state.household.country}
                   </span>
                 </div>
@@ -195,7 +195,7 @@ export default function HomePage() {
                     <Users size={17} aria-hidden="true" className="shrink-0 text-ocean" />
                     <span className="truncate">{familySummary}</span>
                   </span>
-                  <ChevronRight size={17} aria-hidden="true" className="shrink-0 text-ink/35" />
+                  <ChevronRight size={17} aria-hidden="true" className="shrink-0 text-ink/80" />
                 </Link>
               </div>
 
@@ -238,7 +238,7 @@ export default function HomePage() {
       {/* ---------------------------- BENEFITS ---------------------------- */}
       <section aria-label={t("heroBadge")} className="relative">
         <div aria-hidden="true" className="blob absolute -left-24 top-6 h-56 w-56 bg-sky/70 blur-2xl" />
-        <div aria-hidden="true" className="blob absolute -right-20 bottom-0 h-48 w-48 bg-amber-100/80 blur-2xl" />
+        <div aria-hidden="true" className="blob absolute -right-20 bottom-0 h-48 w-48 bg-sun/40 blur-2xl" />
         <div className="relative mx-auto grid max-w-7xl grid-cols-1 gap-x-8 gap-y-8 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8 lg:py-16">
           {benefits.map((b) => {
             const Icon = b.icon;
@@ -249,7 +249,7 @@ export default function HomePage() {
                 </span>
                 <div>
                   <h2 className="text-[15px] font-extrabold leading-snug text-deep">{b.title}</h2>
-                  <p className="mt-1 text-sm leading-6 text-ink/60">{b.sub}</p>
+                  <p className="mt-1 text-sm leading-6 text-ink/80">{b.sub}</p>
                 </div>
               </div>
             );
@@ -283,7 +283,7 @@ export default function HomePage() {
               </Link>
             </div>
             {state.isDemo && (
-              <p className="mt-6 flex max-w-lg items-start gap-2 text-xs leading-5 text-ink/45">
+              <p className="mt-6 flex max-w-lg items-start gap-2 text-xs leading-5 text-ink/70">
                 <Info size={14} aria-hidden="true" className="mt-0.5 shrink-0" />
                 {t("demoNote")}
               </p>
@@ -295,21 +295,21 @@ export default function HomePage() {
               <div className="rounded-3xl bg-sky/80 px-4 py-4">
                 <CalendarDays size={18} aria-hidden="true" className="text-ocean" />
                 <p className="mt-2 text-2xl font-extrabold leading-none text-deep sm:text-3xl">{totalDays}</p>
-                <p className="mt-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink/50">{t("travelDays")}</p>
+                <p className="mt-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink/70">{t("travelDays")}</p>
               </div>
-              <div className="rounded-3xl bg-amber-100/90 px-4 py-4">
+              <div className="rounded-3xl bg-[#FFEFC4] px-4 py-4">
                 <Sun size={18} aria-hidden="true" className="text-amber-700" />
                 <p className="mt-2 text-2xl font-extrabold leading-none text-deep sm:text-3xl">
                   {hasRealPlan ? planned.length : 12}
                 </p>
-                <p className="mt-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink/50">
+                <p className="mt-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink/70">
                   {hasRealPlan ? t("plannedTrips") : t("vacationDays")}
                 </p>
               </div>
-              <div className="rounded-3xl bg-rose-100/90 px-4 py-4">
+              <div className="rounded-3xl bg-[#FFE0EC] px-4 py-4">
                 <Wallet size={18} aria-hidden="true" className="text-rose-500" />
                 <p className="mt-2 text-2xl font-extrabold leading-none text-deep sm:text-3xl">{formatEur(language, totalCost)}</p>
-                <p className="mt-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink/50">{t("estimatedCosts")}</p>
+                <p className="mt-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink/70">{t("estimatedCosts")}</p>
               </div>
             </div>
 
@@ -325,11 +325,11 @@ export default function HomePage() {
                     />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[15px] font-extrabold text-deep">{row.title}</span>
-                      <span className="mt-0.5 block text-[13px] font-semibold text-ink/55">
+                      <span className="mt-0.5 block text-[13px] font-semibold text-ink/75">
                         {row.subtitle} · {row.days} {t("daysWord")}
                       </span>
                       {row.meta && (
-                        <span className="mt-0.5 block truncate text-[13px] text-ink/45">{row.meta}</span>
+                        <span className="mt-0.5 block truncate text-[13px] text-ink/70">{row.meta}</span>
                       )}
                     </span>
                     <span className="shrink-0 text-right">
@@ -367,7 +367,7 @@ export default function HomePage() {
           <h2 className="text-3xl font-extrabold leading-[1.08] text-deep sm:text-4xl lg:text-[2.8rem]">
             {t("interestsTitle")}
           </h2>
-          <p className="max-w-md text-base leading-7 text-ink/60">{t("interestsSub")}</p>
+          <p className="max-w-md text-base leading-7 text-ink/80">{t("interestsSub")}</p>
         </div>
 
         <div className="mt-9 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -379,7 +379,7 @@ export default function HomePage() {
                 src={cat.image.src} alt={cat.image.alt}
                 className="aspect-[4/5] w-full sm:aspect-[3/4] lg:aspect-[4/5] [&_img]:transition-transform [&_img]:duration-700 [&_img]:ease-out group-hover:[&_img]:scale-[1.07]"
               />
-              <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-abyss/85 via-abyss/10 to-transparent" />
+              <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-abyss/70 via-abyss/5 to-transparent" />
               <span aria-hidden="true"
                 className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full bg-white/90 text-deep opacity-0 shadow-soft transition duration-300 group-hover:opacity-100">
                 <ArrowUpRight size={18} />
@@ -404,7 +404,7 @@ export default function HomePage() {
               showCredit
               className="absolute inset-0 h-full w-full"
             />
-            <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-abyss/70 via-transparent to-transparent" />
+            <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-abyss/55 via-transparent to-transparent" />
             <p className="absolute bottom-6 left-6 right-6 font-hand text-2xl leading-snug text-white drop-shadow-[0_2px_10px_rgba(4,38,63,0.65)]">
               {t("heroMoreTime")}
               <Heart size={17} aria-hidden="true" className="ml-2 inline fill-coral text-coral" />
@@ -435,7 +435,7 @@ export default function HomePage() {
 
             <div className="mt-10 rounded-3xl border border-ink/5 bg-white/70 p-5">
               <p className="text-sm font-extrabold text-deep">{t("badgeLegend")}</p>
-              <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2.5 text-sm text-ink/60">
+              <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2.5 text-sm text-ink/80">
                 <li className="flex items-center gap-2">
                   <Badge kind="verified">{t("verified")}</Badge> {t("verifiedSub")}
                 </li>
@@ -459,7 +459,7 @@ export default function HomePage() {
             src={IMAGES.train.src} alt={IMAGES.train.alt}
             className="absolute inset-y-0 right-0 hidden h-full w-[46%] md:block"
           />
-          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-deep via-deep/92 to-deep/10 md:via-deep/85" />
+          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-deep via-deep/85 to-deep/25 md:via-deep/75" />
           <div className="relative max-w-2xl px-6 py-12 sm:px-10 sm:py-16 lg:px-14">
             <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-sun">{t("pricingTitle")}</p>
             <h2 className="mt-4 text-3xl font-extrabold leading-[1.1] sm:text-4xl">

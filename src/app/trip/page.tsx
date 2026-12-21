@@ -191,7 +191,7 @@ export default function TripPage() {
 
           <SectionCard className="!p-0 overflow-hidden">
             <div className="p-5 pb-0 sm:p-7 sm:pb-0"><SectionTitle icon={<MapIcon size={17} />}>Map &amp; route</SectionTitle>
-              <p className="mt-1 text-xs text-ink/50">OpenStreetMap tiles; driving route preview via OSRM where available, dashed straight-line fallback otherwise.</p></div>
+              <p className="mt-1 text-xs text-ink/70">OpenStreetMap tiles; driving route preview via OSRM where available, dashed straight-line fallback otherwise.</p></div>
             <div className="p-3 sm:p-4"><TripRouteMap stops={trip.stops} /></div>
           </SectionCard>
 
@@ -233,7 +233,7 @@ export default function TripPage() {
               <ul className="mt-3 space-y-2">
                 {geoResults.map((r) => (
                   <li key={r.label} className="flex items-center justify-between gap-3 rounded-xl bg-sand px-3 py-2 text-sm">
-                    <span>{r.label} <span className="text-ink/45">({r.latitude.toFixed(3)}, {r.longitude.toFixed(3)})</span></span>
+                    <span>{r.label} <span className="text-ink/70">({r.latitude.toFixed(3)}, {r.longitude.toFixed(3)})</span></span>
                     <button className="min-h-10 shrink-0 rounded-full bg-ocean px-4 text-xs font-bold text-white"
                       onClick={() => patch((x) => ({ ...x, stops: [...x.stops, { id: newId("stop"), name: r.label.split(",")[0], countryCode: "", latitude: r.latitude, longitude: r.longitude, arrivalDate: x.endDate, departureDate: x.endDate }] }))}>
                       + Stop
@@ -278,7 +278,7 @@ export default function TripPage() {
                   <span className="z-10 grid h-11 w-11 shrink-0 place-items-center self-start rounded-full bg-ocean text-sm font-extrabold text-white shadow-sm ring-4 ring-white">{i + 1}</span>
                   <div className="min-w-0 flex-1">
                     <div className="text-sm font-extrabold tracking-tight">{formatDate(language, day.date)}{stopName ? <> · <span className="text-ocean">{stopName}</span></> : null}</div>
-                    <div className="mt-1 text-xs leading-5 text-ink/60">{trip.activities.filter((a) => day.activityIds.includes(a.id)).map((a) => a.title).join(" · ") || "Free day"}</div>
+                    <div className="mt-1 text-xs leading-5 text-ink/80">{trip.activities.filter((a) => day.activityIds.includes(a.id)).map((a) => a.title).join(" · ") || "Free day"}</div>
                     <input className={`${inputCls} mt-2.5 !bg-white`} placeholder="Day notes…" value={trip.days.find((d) => d.date === day.date)?.notes ?? ""}
                       onChange={(e) => patch((x) => {
                         const existing = x.days.find((d) => d.date === day.date);
@@ -331,28 +331,28 @@ export default function TripPage() {
           <SectionCard>
             <SectionTitle icon={<Wallet size={17} />}>{t("budget")} ({t("estimate").toLowerCase()})</SectionTitle>
             <dl className="mt-5 space-y-3 text-sm">
-              <div className="flex items-center justify-between gap-2"><dt className="flex items-center gap-2 text-ink/60"><span className="grid h-8 w-8 place-items-center rounded-xl bg-sky/80 text-ocean"><Car size={15} /></span>{t("transport")}</dt><dd className="font-extrabold">{formatEur(language, transportCost)}</dd></div>
-              <div className="flex items-center justify-between gap-2"><dt className="flex items-center gap-2 text-ink/60"><span className="grid h-8 w-8 place-items-center rounded-xl bg-[#FDECE4] text-[#9A3412]"><BedDouble size={15} /></span>{t("accommodation")}</dt><dd className="font-extrabold">{formatEur(language, stayCost)}</dd></div>
-              <div className="flex items-center justify-between gap-2"><dt className="flex items-center gap-2 text-ink/60"><span className="grid h-8 w-8 place-items-center rounded-xl bg-[#FBF3E4] text-[#B45309]"><Ticket size={15} /></span>Activities</dt><dd className="font-extrabold">{formatEur(language, activityCost)}</dd></div>
+              <div className="flex items-center justify-between gap-2"><dt className="flex items-center gap-2 text-ink/80"><span className="grid h-8 w-8 place-items-center rounded-xl bg-sky/80 text-ocean"><Car size={15} /></span>{t("transport")}</dt><dd className="font-extrabold">{formatEur(language, transportCost)}</dd></div>
+              <div className="flex items-center justify-between gap-2"><dt className="flex items-center gap-2 text-ink/80"><span className="grid h-8 w-8 place-items-center rounded-xl bg-[#FFE0D1] text-ember"><BedDouble size={15} /></span>{t("accommodation")}</dt><dd className="font-extrabold">{formatEur(language, stayCost)}</dd></div>
+              <div className="flex items-center justify-between gap-2"><dt className="flex items-center gap-2 text-ink/80"><span className="grid h-8 w-8 place-items-center rounded-xl bg-[#FFEFC4] text-[#8A5A00]"><Ticket size={15} /></span>Activities</dt><dd className="font-extrabold">{formatEur(language, activityCost)}</dd></div>
               <div className="flex items-end justify-between gap-2 border-t border-ink/10 pt-3.5"><dt className="font-bold">Total</dt><dd className="text-2xl font-extrabold tracking-tight">{formatEur(language, transportCost + stayCost + activityCost)}</dd></div>
             </dl>
-            <div className="mt-4 flex items-center gap-3 rounded-[1.4rem] bg-[#E7F2EA] px-4 py-3.5">
+            <div className="mt-4 flex items-center gap-3 rounded-[1.4rem] bg-moss px-4 py-3.5">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-leaf/20 text-leaf"><Leaf size={18} /></span>
               <span><strong className="block text-lg font-extrabold leading-tight">{Math.round(emissions.totalKgCo2e)} kg CO₂e</strong>
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-ink/55">{t("sustainability")}</span></span>
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-ink/75">{t("sustainability")}</span></span>
             </div>
             <label className={`${labelCls} mt-4`}>{t("budget")} (€)
               <input type="number" min={0} step={50} className={inputCls} value={trip.budgetEur} onChange={(e) => patch((x) => ({ ...x, budgetEur: Math.max(0, Number(e.target.value)) }))} /></label>
-            <p className="mt-2 text-xs text-ink/50">{t("indicativeEstimate")}</p>
+            <p className="mt-2 text-xs text-ink/70">{t("indicativeEstimate")}</p>
           </SectionCard>
-          <SectionCard className="!bg-[#E7F2EA]">
+          <SectionCard className="!bg-moss">
             <h2 className="flex items-center gap-2 font-extrabold"><Leaf className="text-leaf" size={18} />{t("sustainability")}</h2>
-            <p className="mt-3 text-3xl font-extrabold">{Math.round(emissions.totalKgCo2e)} <span className="text-sm font-semibold text-ink/55">{t("co2PerTrip")}</span></p>
-            <p className="mt-1 text-sm text-ink/60">{Math.round(emissions.perTravellerKgCo2e)} {t("co2PerPerson")}</p>
-            <ul className="mt-3 space-y-1 text-xs leading-5 text-ink/60">
+            <p className="mt-3 text-3xl font-extrabold">{Math.round(emissions.totalKgCo2e)} <span className="text-sm font-semibold text-ink/75">{t("co2PerTrip")}</span></p>
+            <p className="mt-1 text-sm text-ink/80">{Math.round(emissions.perTravellerKgCo2e)} {t("co2PerPerson")}</p>
+            <ul className="mt-3 space-y-1 text-xs leading-5 text-ink/80">
               {emissions.legs.map((leg) => <li key={leg.legId}>{leg.mode}: {Math.round(leg.kgCo2e)} kg{leg.note ? ` — ${leg.note}` : ""}</li>)}
             </ul>
-            <p className="mt-3 text-[11px] leading-4 text-ink/50">{emissions.methodology} Methodology {EMISSIONS_METHODOLOGY.version}, uncertainty ±{EMISSIONS_METHODOLOGY.uncertaintyPercent}%.</p>
+            <p className="mt-3 text-[11px] leading-4 text-ink/70">{emissions.methodology} Methodology {EMISSIONS_METHODOLOGY.version}, uncertainty ±{EMISSIONS_METHODOLOGY.uncertaintyPercent}%.</p>
             <h3 className="mt-4 text-xs font-extrabold">Same distance, other modes (per person)</h3>
             <ul className="mt-2 space-y-1 text-xs text-ink/65">
               {compareTransportModes(trip.transportLegs.reduce((sum, l) => sum + l.distanceKm, 0), trip.travellers.length).map((c) => (
@@ -363,7 +363,7 @@ export default function TripPage() {
           </SectionCard>
           <SectionCard className="print:hidden">
             <SectionTitle icon={<Search size={17} />}>{t("research")}</SectionTitle>
-            <p className="mt-1 text-xs leading-5 text-ink/50">External searches only — prices and availability are checked on the provider site, never invented here.</p>
+            <p className="mt-1 text-xs leading-5 text-ink/70">External searches only — prices and availability are checked on the provider site, never invented here.</p>
             <div className="mt-4 flex flex-wrap gap-2">
               {links.map((link) => (
                 <span key={link.category} className="inline-flex overflow-hidden rounded-full bg-sand text-[11px] font-bold">
@@ -374,13 +374,13 @@ export default function TripPage() {
               ))}
             </div>
             <button className="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-full bg-ink px-4 text-sm font-bold text-white transition hover:bg-ocean" onClick={research}>Live provider research (if configured)</button>
-            {researchNote && <p className="mt-3 text-[11px] leading-4 text-ink/55">{researchNote}</p>}
+            {researchNote && <p className="mt-3 text-[11px] leading-4 text-ink/75">{researchNote}</p>}
             {researchItems.length > 0 && (
               <ul className="mt-3 space-y-2 text-sm">
                 {researchItems.slice(0, 8).map((item, i) => (
                   <li key={i} className="rounded-xl bg-sand px-3 py-2">
                     {item.url ? <a href={item.url} target="_blank" rel="noreferrer" className="font-semibold text-ocean hover:underline">{item.title ?? item.label}</a> : <strong>{item.title ?? item.label}</strong>}
-                    {item.price && <span className="block text-xs text-ink/55">{item.price.amount} {item.price.currency} · {item.provider}</span>}
+                    {item.price && <span className="block text-xs text-ink/75">{item.price.amount} {item.price.currency} · {item.provider}</span>}
                   </li>
                 ))}
               </ul>

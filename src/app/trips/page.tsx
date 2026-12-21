@@ -38,21 +38,21 @@ export default function TripsPage() {
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 <Badge kind="verified">Visited / in trips</Badge>
                 {countries.length
-                  ? countries.map((c) => <span key={c} className="rounded-full bg-[#E7F2EA] px-3 py-1.5 text-xs font-extrabold text-leaf">{c}</span>)
-                  : <span className="text-sm text-ink/55">{t("empty")}</span>}
+                  ? countries.map((c) => <span key={c} className="rounded-full bg-moss px-3 py-1.5 text-xs font-extrabold text-leaf">{c}</span>)
+                  : <span className="text-sm text-ink/75">{t("empty")}</span>}
               </div>
               {plannedCountries.length > 0 && (
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <Badge kind="estimate">Planned</Badge>
-                  {plannedCountries.map((c) => <span key={c} className="rounded-full bg-[#FBF3E4] px-3 py-1.5 text-xs font-extrabold text-[#B45309]">{c}</span>)}
+                  {plannedCountries.map((c) => <span key={c} className="rounded-full bg-[#FFEFC4] px-3 py-1.5 text-xs font-extrabold text-[#8A5A00]">{c}</span>)}
                 </div>
               )}
-              <p className="mt-4 text-xs leading-5 text-ink/50">Country coverage is derived from your trip stops. Open a trip to see the interactive route map.</p>
+              <p className="mt-4 text-xs leading-5 text-ink/70">Country coverage is derived from your trip stops. Open a trip to see the interactive route map.</p>
             </SectionCard>
           </div>
           <section className="relative isolate overflow-hidden rounded-[1.75rem] bg-ink text-white shadow-soft">
             <div aria-hidden className="absolute inset-0 -z-10"><DestinationPhoto name="Beach" src={IMAGES.beach.src} alt={IMAGES.beach.alt} className="h-full w-full" /></div>
-            <div aria-hidden className="absolute inset-0 -z-[5] bg-gradient-to-t from-ink/90 via-ink/55 to-ink/20" />
+            <div aria-hidden className="absolute inset-0 -z-[5] bg-gradient-to-t from-abyss/75 via-abyss/35 to-transparent" />
             <div className="flex h-full flex-col justify-end p-6 sm:p-7">
               <h2 className="text-lg font-extrabold tracking-tight">{t("pricingTitle")}</h2>
               <p className="mt-2 text-sm leading-6 text-white/90">{t("firstTripFree")}. {t("additionalTrip")}.</p>
@@ -69,7 +69,7 @@ export default function TripsPage() {
             <Link href="/year" className={btnPrimary}>{t("heroCta")}</Link>
             <Link href="/discovery" className="inline-flex min-h-11 items-center rounded-full bg-white/15 px-5 text-sm font-bold text-white backdrop-blur-md transition hover:bg-white/25">{t("heroSecondary")}</Link>
           </PhotoEmptyState>
-          <p className="mt-4 text-center text-sm text-ink/55">{t("pricingFree")} {t("pricingPaid")}</p>
+          <p className="mt-4 text-center text-sm text-ink/75">{t("pricingFree")} {t("pricingPaid")}</p>
         </div>
       ) : (
         <section className="mt-6 grid gap-5 md:grid-cols-2">
@@ -87,10 +87,10 @@ export default function TripsPage() {
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <h2 className="text-xl font-extrabold tracking-tight">{trip.title}</h2>
-                      <p className="mt-1 text-xs text-ink/55"><MapPin className="mr-1 inline" size={13} />{trip.stops.map((s) => s.name).join(" → ") || "—"}</p>
+                      <p className="mt-1 text-xs text-ink/75"><MapPin className="mr-1 inline" size={13} />{trip.stops.map((s) => s.name).join(" → ") || "—"}</p>
                       <p className="mt-1 text-xs font-semibold text-ocean"><CalendarDays className="mr-1 inline" size={13} />{formatDate(language, trip.startDate)} – {formatDate(language, trip.endDate)} · {days(trip.startDate, trip.endDate)} {t("daysAway").toLowerCase()}</p>
                     </div>
-                    <span className="shrink-0 text-right"><strong className="block text-xl font-extrabold tracking-tight">{formatEur(language, trip.budgetEur)}</strong><span className="text-[11px] font-semibold uppercase tracking-wide text-ink/45">{t("estimatedCost")}</span></span>
+                    <span className="shrink-0 text-right"><strong className="block text-xl font-extrabold tracking-tight">{formatEur(language, trip.budgetEur)}</strong><span className="text-[11px] font-semibold uppercase tracking-wide text-ink/70">{t("estimatedCost")}</span></span>
                   </div>
                   <div className="mt-4 grid gap-3 sm:grid-cols-3">
                     <label className={labelCls}>{t("bookingStatus")}
@@ -102,7 +102,7 @@ export default function TripsPage() {
                       <input type="number" min={0} className={inputCls} value={meta.actualBudgetEur} onChange={(e) => setMeta(trip.id, { actualBudgetEur: Math.max(0, Number(e.target.value)) })} /></label>
                   </div>
                   {deadlines.length > 0 && (
-                    <ul className="mt-4 space-y-1 text-xs text-ink/60">
+                    <ul className="mt-4 space-y-1 text-xs text-ink/80">
                       {deadlines.map((b) => <li key={b.id}>⏰ {t("cancellationDeadline")}: <strong>{b.label}</strong> — {formatDate(language, b.cancellationDeadline!)}</li>)}
                     </ul>
                   )}

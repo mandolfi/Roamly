@@ -46,12 +46,12 @@ export default function InvitePage() {
       <div className="grid overflow-hidden rounded-[2rem] bg-white shadow-soft lg:grid-cols-2">
         <div className="relative min-h-48 lg:min-h-full">
           <div aria-hidden className="absolute inset-0"><DestinationPhoto name="Family" src={IMAGES.family.src} alt={IMAGES.family.alt} className="h-full w-full" /></div>
-          <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-ink/70 via-transparent to-transparent" />
+          <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-abyss/55 via-transparent to-transparent" />
           <p className="absolute bottom-5 left-6 right-6 text-xl font-extrabold tracking-tight text-white drop-shadow">{t("tagline")}</p>
         </div>
         <div className="p-7 sm:p-10">
         <h1 className="text-3xl font-extrabold tracking-tight">Join your household.</h1>
-        <p className="mt-3 text-sm leading-6 text-ink/55">
+        <p className="mt-3 text-sm leading-6 text-ink/75">
           {token ? "Invitation ready to accept." : "Invitation link is missing its token."} Sign in with the email address the invitation was sent to.
         </p>
         <button disabled={!token || busy || !hasSupabaseEnv()} onClick={accept}
@@ -59,7 +59,7 @@ export default function InvitePage() {
           {busy ? <Loader2 size={16} className="animate-spin" /> : "Accept invitation"}
         </button>
         {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
-        {!hasSupabaseEnv() && <p className="mt-4 text-xs text-ink/45">{t("notConfigured")}</p>}
+        {!hasSupabaseEnv() && <p className="mt-4 text-xs text-ink/70">{t("notConfigured")}</p>}
         <Link href="/login" className="mt-6 block text-center text-sm font-bold text-ocean hover:underline">{t("signIn")}</Link>
         </div>
       </div>
