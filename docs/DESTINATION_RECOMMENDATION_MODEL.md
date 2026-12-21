@@ -1,5 +1,12 @@
 # Annual destination recommendation model
 
+**Status (2026-12-21):** deterministic seed-catalogue ranking; the extended
+travel profile (migration 0010: interests, avoid lists, driving limits,
+climate, with/without children, per-trip budget) is the input contract for
+the next iteration. No live price/weather/crowding data feeds the ranking
+yet, and the rough opportunity cost must never be used to claim one
+destination is cheaper than another (ADR-007).
+
 ## Purpose
 Rank destination ideas against a selected annual-planner opportunity and the household travel profile. Recommendations are advisory; they never select or book a destination.
 

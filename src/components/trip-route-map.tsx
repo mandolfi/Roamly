@@ -95,6 +95,7 @@ export function TripRouteMap({ stops }: { stops: TripStop[] }) {
       })
       .catch(() => { if (!cancelled) setRouteStatus("unavailable"); });
     return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- stopKey encodes every mapped stop coordinate/name
   }, [stopKey]);
 
   useEffect(() => {
@@ -139,6 +140,7 @@ export function TripRouteMap({ stops }: { stops: TripStop[] }) {
       cancelled = true;
       activeMap?.remove();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- stopKey encodes every mapped stop coordinate/name
   }, [stopKey, roadRoute]);
 
   const formatDuration = (minutes: number) => {

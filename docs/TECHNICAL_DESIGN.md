@@ -1,7 +1,11 @@
 # Roamly — Technical Design
 
-**Version:** 0.1  
-**Status:** Initial architecture proposal
+**Version:** 0.2
+**Status:** Implemented baseline (2026-12-21) — schema migrations 0001–0012,
+atomic RPCs and the database entitlement gate exist in the repo; external
+services are not live yet. See `docs/PROJECT_STATUS.md` for implemented vs
+live, `docs/PRD.md` §8 for architecture requirements and
+`docs/DECISIONS.md` for recorded choices (Supabase instead of Prisma).
 
 ## 1. Architecture principles
 

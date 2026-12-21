@@ -1,85 +1,112 @@
 "use client";
+import Link from "next/link";
+import { ArrowRight, CalendarDays, Compass, Leaf, MapPin, Sparkles, Users } from "lucide-react";
+import { Badge, Card, DestinationPhoto, useApp } from "@/components/app-shell";
+import { formatDate, formatEur } from "@/i18n/messages";
 
-import { useMemo, useState } from "react";
-import { ArrowRight, CalendarDays, Check, ChevronDown, Compass, Leaf, MapPin, Plane, Plus, Sparkles, Sun, TrainFront, Users, SlidersHorizontal, WandSparkles } from "lucide-react";
-
-type Mode = "balanced" | "time" | "budget";
-type Opportunity = { id:string; title:string; start:string; end:string; days:number; leave:number; holiday:string; cost:number; note:string };
-
-const holidays = [
-  { date:"2027-01-01", name:"New Year's Day" }, { date:"2027-01-06", name:"Epiphany" },
-  { date:"2027-03-26", name:"Good Friday" }, { date:"2027-03-29", name:"Easter Monday" },
-  { date:"2027-05-06", name:"Ascension Day" }, { date:"2027-05-17", name:"Whit Monday" },
-  { date:"2027-05-27", name:"Corpus Christi" }, { date:"2027-11-01", name:"All Saints' Day" },
-];
-
-function dateUTC(value:string) { return new Date(value + "T12:00:00Z"); }
-function iso(d:Date) { return d.toISOString().slice(0,10); }
-function plusDays(value:string,n:number) { const d=dateUTC(value); d.setUTCDate(d.getUTCDate()+n); return iso(d); }
-function weekdays(start:string,end:string) {
-  let count=0; for(let d=dateUTC(start); iso(d)<=end; d.setUTCDate(d.getUTCDate()+1)) if(d.getUTCDay()!==0 && d.getUTCDay()!==6) count++;
-  return count;
-}
-function makeOpportunities():Opportunity[] {
-  const ranges = [
-    {start:"2027-03-26",end:"2027-03-29",holiday:"Easter",title:"A little Easter escape",note:"Four days away without using annual leave."},
-    {start:"2027-05-06",end:"2027-05-09",holiday:"Ascension Day",title:"The first long weekend",note:"Take Friday off and turn one leave day into four away."},
-    {start:"2027-05-15",end:"2027-05-17",holiday:"Whit Monday",title:"A spring pause",note:"A three-day break around the public holiday."},
-    {start:"2027-05-27",end:"2027-05-30",holiday:"Corpus Christi",title:"A long weekend in late May",note:"One Friday of leave creates four days away."},
-    {start:"2027-10-30",end:"2027-11-01",holiday:"All Saints' Day",title:"A November reset",note:"Three days away, with the Monday public holiday."},
+export default function HomePage() {
+  const { t, state, language } = useApp();
+  const planned = state.trips.filter((trip) => (state.tripMeta[trip.id]?.status ?? "planned") !== "completed");
+  const completed = state.trips.filter((trip) => state.tripMeta[trip.id]?.status === "completed");
+  const travelDays = state.trips.reduce((sum, trip) => sum + Math.max(0, (Date.parse(trip.endDate) - Date.parse(trip.startDate)) / 86400000 + 1), 0);
+  const countries = new Set(state.trips.flatMap((trip) => trip.stops.map((s) => s.countryCode).filter(Boolean)));
+  const categories = [
+    { title: t("beachResorts"), sub: t("beachSub"), seed: "Beach resort family" },
+    { title: t("natureMountains"), sub: t("natureSub"), seed: "Alpine lake mountains" },
+    { title: t("cityBreaks"), sub: t("citySub"), seed: "Old town city break" },
+    { title: t("roadTrips"), sub: t("roadSub"), seed: "Coastal road trip" },
   ];
-  return ranges.map((r,i)=> {
-    const days=Math.round((dateUTC(r.end).getTime()-dateUTC(r.start).getTime())/86400000)+1;
-    const holidayDates=holidays.map(h=>h.date);
-    let leave=0; for(let d=dateUTC(r.start);iso(d)<=r.end;d.setUTCDate(d.getUTCDate()+1)) if(d.getUTCDay()!==0&&d.getUTCDay()!==6&&!holidayDates.includes(iso(d))) leave++;
-    return {id:String(i),...r,days,leave,cost:Math.round((days*185)/100)*100};
-  });
-}
-function pretty(value:string) { return dateUTC(value).toLocaleDateString("en-GB",{day:"numeric",month:"short",timeZone:"UTC"}); }
+  return (
+    <div className="mx-auto max-w-7xl px-4 pb-20 sm:px-6">
+      <section className="relative mt-6 overflow-hidden rounded-[2rem] text-white shadow-soft">
+        <DestinationPhoto name="Cinque Terre coast" className="absolute inset-0 h-full" />
+        <div className="relative bg-gradient-to-r from-[#0d2f45]/85 via-[#0d2f45]/55 to-transparent px-6 py-14 sm:px-12 sm:py-20">
+          <Badge kind="ai">{t("aiSuggestion")}</Badge>
+          <h1 className="mt-5 max-w-2xl text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-6xl">{t("heroTitle")}</h1>
+          <p className="mt-5 max-w-xl text-base leading-7 text-white/85">{t("heroSub")}</p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link href="/year" className="inline-flex items-center gap-2 rounded-full bg-coral px-6 py-3.5 text-sm font-bold text-white shadow-lg">{t("heroCta")} <ArrowRight size={16} /></Link>
+            <Link href="/discovery" className="inline-flex items-center gap-2 rounded-full bg-white/95 px-6 py-3.5 text-sm font-bold text-ink">{t("heroSecondary")}</Link>
+          </div>
+          <p className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs font-semibold text-white/80">
+            <span><CalendarDays className="mr-1 inline" size={14} />{state.year} · {state.household.city}, {state.household.country}</span>
+            <span><Users className="mr-1 inline" size={14} />{state.household.adults.length} {t("adults").toLowerCase()} · {state.household.children.length} {t("children").toLowerCase()}</span>
+            <span><Leaf className="mr-1 inline" size={14} />CO₂e {t("estimate").toLowerCase()}</span>
+          </p>
+        </div>
+      </section>
 
-function Brand(){return <div className="flex items-center gap-2.5"><div className="grid h-9 w-9 place-items-center rounded-xl bg-ink text-white"><Compass size={20}/></div><span className="text-xl font-bold tracking-tight text-ink">roamly<span className="text-coral">.</span></span></div>}
+      <section className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label={t("myTrips")}>
+        {[
+          { label: t("travelDays"), value: String(Math.round(travelDays)) },
+          { label: t("countriesVisited"), value: String(countries.size) },
+          { label: t("plannedTrips"), value: String(planned.length) },
+          { label: t("previousTrips"), value: String(completed.length) },
+        ].map((stat) => (
+          <Card key={stat.label} className="!p-5">
+            <div className="text-3xl font-extrabold">{stat.value}</div>
+            <div className="mt-1 text-xs font-semibold text-ink/50">{stat.label}</div>
+          </Card>
+        ))}
+      </section>
+      {state.isDemo && <p className="mt-4 rounded-2xl bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-900">{t("demoNote")}</p>}
 
-export default function Home() {
-  const [year,setYear]=useState(2027);
-  const [adults,setAdults]=useState([{name:"You",days:30},{name:"Partner",days:28}]);
-  const [children,setChildren]=useState(2);
-  const [budget,setBudget]=useState(7000);
-  const [mode,setMode]=useState<Mode>("balanced");
-  const [generated,setGenerated]=useState(false);
-  const [selected,setSelected]=useState<string[]>(["0","1","3"]);
-  const [saved,setSaved]=useState(false);
-  const opportunities=useMemo(()=>makeOpportunities(),[]);
-  const leaveUsed=opportunities.filter(o=>selected.includes(o.id)).reduce((n,o)=>n+o.leave,0);
-  const tripDays=opportunities.filter(o=>selected.includes(o.id)).reduce((n,o)=>n+o.days,0);
-  const totalLeave=adults.reduce((n,a)=>n+a.days,0);
-  const estimated=opportunities.filter(o=>selected.includes(o.id)).reduce((n,o)=>n+o.cost,0);
-  const sorted=[...opportunities].sort((a,b)=>mode==="time"?b.days-a.days:mode==="budget"?a.cost/a.days-b.cost/b.days:(b.days/(b.leave+1)-a.days/(a.leave+1)));
-  function toggle(id:string){setSelected(s=>s.includes(id)?s.filter(x=>x!==id):[...s,id]);setSaved(false)}
-  function updateAdult(i:number,field:"name"|"days",value:string){setAdults(a=>a.map((x,j)=>j===i?{...x,[field]:field==="days"?Math.max(0,Number(value)):value}:x));setSaved(false)}
-  function addAdult(){if(adults.length<4)setAdults(a=>[...a,{name:"Adult "+(a.length+1),days:25}])}
-  function savePlan(){localStorage.setItem("roamly-annual-plan",JSON.stringify({year,adults,children,budget,mode,selected}));setSaved(true)}
-  function loadPlan(){const raw=localStorage.getItem("roamly-annual-plan");if(!raw)return;try{const p=JSON.parse(raw);setYear(p.year);setAdults(p.adults);setChildren(p.children);setBudget(p.budget);setMode(p.mode);setSelected(p.selected);setSaved(true)}catch{}}
-  const months=["January","February","March","April","May","June","July","August","September","October","November","December"];
-  const calendarMonths=months.map((name,m)=>({name,days:new Date(Date.UTC(year,m+1,0)).getUTCDate(),offset:new Date(Date.UTC(year,m,1)).getUTCDay()}));
-  return <main className="min-h-screen bg-sand">
-    <header className="mx-auto flex max-w-[1440px] items-center justify-between px-6 py-5 lg:px-12"><Brand/><nav className="hidden items-center gap-8 text-sm font-medium text-ink/60 md:flex"><a className="text-ink" href="/year">Annual planner</a><a href="/trip">Trip planner</a><a href="#opportunities">Preview</a><a href="#household">Household</a></nav><div className="flex items-center gap-2"><a href="/login" className="rounded-full border border-ink/10 bg-white/70 px-4 py-2.5 text-sm font-semibold text-ink">Sign in</a><button onClick={loadPlan} className="rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-white">Load saved plan <ArrowRight className="ml-2 inline" size={15}/></button></div></header>
-    <section className="mx-auto grid max-w-[1440px] gap-8 px-6 pb-10 pt-8 lg:grid-cols-[1.05fr_.95fr] lg:px-12 lg:pt-12">
-      <div className="flex flex-col justify-center"><div className="mb-5 inline-flex w-fit items-center gap-2 rounded-full border border-[#D8E4DF] bg-white/70 px-3.5 py-2 text-xs font-semibold tracking-wide text-leaf"><Sparkles size={14}/> YOUR YEAR, WITH ROOM TO ROAM</div><h1 className="max-w-[680px] text-5xl font-semibold leading-[1.04] tracking-[-.045em] text-ink sm:text-6xl">Make room for <span className="font-serif font-normal italic text-ocean">more</span> of what matters.</h1><p className="mt-6 max-w-xl text-lg leading-8 text-ink/65">Build a year that gives everyone a little more time away. Roamly finds the windows; you decide what to do with them.</p><div className="mt-8 flex flex-wrap gap-3"><a href="/year" className="rounded-full bg-coral px-6 py-3.5 text-sm font-bold text-white shadow-soft">Open annual planner <ArrowRight className="ml-2 inline" size={16}/></a><a href="/trip" className="rounded-full border border-ink/15 bg-white/60 px-6 py-3.5 text-sm font-semibold text-ink">Open trip planner</a><a href="#opportunities" className="rounded-full border border-ink/15 bg-white/60 px-6 py-3.5 text-sm font-semibold text-ink">Explore opportunities</a></div><div className="mt-10 flex items-center gap-5 text-sm text-ink/55"><div className="flex -space-x-2"><span className="grid h-9 w-9 place-items-center rounded-full border-2 border-sand bg-[#F4D6C6] text-xs">A</span><span className="grid h-9 w-9 place-items-center rounded-full border-2 border-sand bg-[#D9E8D8] text-xs">A</span><span className="grid h-9 w-9 place-items-center rounded-full border-2 border-sand bg-[#DCE7F1] text-xs">+{children}</span></div><span>{adults.length} adults · {children} children · one shared plan</span></div></div>
-      <div className="relative min-h-[420px] overflow-hidden rounded-[2rem] bg-[#C6D9D5] shadow-soft"><img src="https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=1400&q=85" alt="Alpine lake surrounded by mountains" className="absolute inset-0 h-full w-full object-cover"/><div className="absolute inset-0 bg-gradient-to-t from-[#142b3b]/65 via-transparent to-white/10"/><div className="absolute left-7 top-7 rounded-2xl border border-white/60 bg-white/85 p-4 shadow-soft backdrop-blur"><div className="flex items-center gap-2 text-xs font-semibold text-leaf"><Sun size={14}/> YOUR NEXT CHAPTER</div><div className="mt-1 text-xl font-semibold text-ink">Somewhere beautiful.</div><div className="mt-1 text-xs text-ink/55">The dates are closer than you think.</div></div><div className="absolute bottom-7 right-7 rounded-2xl bg-white/90 p-4 shadow-soft backdrop-blur"><div className="flex items-center gap-2 text-xs font-semibold text-ink/55"><MapPin size={14}/> IDEA TO EXPLORE</div><div className="mt-1 font-semibold text-ink">Lake days & mountain air</div><div className="mt-1 text-xs text-ink/55">The Alps · 4–8 days</div></div></div>
-    </section>
-    <section id="household" className="mx-auto max-w-[1440px] px-6 py-7 lg:px-12"><div className="mb-5 flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-bold tracking-[.18em] text-ocean">FIRST, YOUR HOUSEHOLD</p><h2 className="mt-2 text-3xl font-semibold tracking-tight text-ink">A plan that works for everyone.</h2><p className="mt-2 text-sm text-ink/55">Change the example values to match your household. Your settings stay in this browser.</p></div><span className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-leaf"><Users size={14} className="mr-1 inline"/> Shared household planner</span></div>
-      <div className="grid gap-4 lg:grid-cols-[1.15fr_.85fr]"><div className="rounded-[1.6rem] border border-ink/5 bg-white p-5 shadow-soft md:p-7"><div className="mb-4 flex items-center justify-between"><h3 className="font-semibold text-ink">Adults & annual leave</h3><button onClick={addAdult} className="text-xs font-bold text-ocean disabled:opacity-30" disabled={adults.length>=4}><Plus size={14} className="mr-1 inline"/> Add adult</button></div><div className="space-y-3">{adults.map((a,i)=><div key={i} className="grid grid-cols-[1fr_110px] items-center gap-3 rounded-xl bg-sand/70 p-3"><label className="text-xs font-semibold text-ink/55">Adult {i+1}<input value={a.name} onChange={e=>updateAdult(i,"name",e.target.value)} className="mt-1 w-full bg-transparent text-sm font-semibold text-ink outline-none"/></label><label className="text-xs font-semibold text-ink/55">Leave days<input type="number" min="0" max="60" value={a.days} onChange={e=>updateAdult(i,"days",e.target.value)} className="mt-1 w-full rounded-lg border border-ink/10 bg-white px-2 py-1.5 text-sm font-semibold text-ink outline-none"/></label></div>)}</div><div className="mt-4 flex items-center justify-between border-t border-ink/5 pt-4"><span className="text-sm text-ink/55">Combined allowance</span><strong className="text-xl text-ink">{totalLeave} days</strong></div></div>
-      <div className="rounded-[1.6rem] border border-ink/5 bg-white p-5 shadow-soft md:p-7"><h3 className="font-semibold text-ink">Family & budget</h3><div className="mt-4 grid grid-cols-2 gap-3"><label className="text-xs font-semibold text-ink/55">Children<input type="number" min="0" max="8" value={children} onChange={e=>setChildren(Math.max(0,Number(e.target.value)))} className="mt-2 w-full rounded-xl border border-ink/10 bg-sand/60 px-3 py-3 text-lg font-semibold text-ink outline-none"/></label><label className="text-xs font-semibold text-ink/55">Annual travel budget (€)<input type="number" min="0" step="500" value={budget} onChange={e=>setBudget(Math.max(0,Number(e.target.value)))} className="mt-2 w-full rounded-xl border border-ink/10 bg-sand/60 px-3 py-3 text-lg font-semibold text-ink outline-none"/></label></div><div className="mt-5 rounded-xl bg-[#EAF2ED] p-4 text-xs leading-5 text-leaf"><Leaf size={15} className="mr-1 inline"/> Budget and leave allowances are planning constraints. Roamly will not book or commit to anything on your behalf.</div></div></div>
-    </section>
-    <section id="year" className="mx-auto max-w-[1440px] px-6 py-8 lg:px-12"><div className="mb-5 flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-bold tracking-[.18em] text-ocean">YOUR YEAR AT A GLANCE</p><h2 className="mt-2 text-3xl font-semibold tracking-tight text-ink">{year}, looking promising.</h2><p className="mt-2 text-sm text-ink/55">Public holidays for Bavaria · add school closures and company days as the next step.</p></div><div className="flex items-center gap-2 rounded-full border border-ink/10 bg-white p-1"><button onClick={()=>setYear(y=>y-1)} className="rounded-full px-3 py-2 text-sm">−</button><span className="min-w-12 text-center text-sm font-bold">{year}</span><button onClick={()=>setYear(y=>y+1)} className="rounded-full px-3 py-2 text-sm">+</button></div></div>
-      <div className="grid gap-4 rounded-[1.75rem] border border-ink/5 bg-white p-5 shadow-soft md:grid-cols-4 md:p-7"><div><div className="text-sm text-ink/55">Household leave</div><div className="mt-2 text-4xl font-semibold tracking-tight text-ink">{totalLeave}<span className="text-base font-medium text-ink/45"> days</span></div><div className="mt-1 text-xs text-ink/45">Combined allowance</div><div className="mt-5 flex items-center gap-2 text-xs text-leaf"><Users size={14}/>{adults.length} adults · {children} children</div></div><div className="grid grid-cols-2 gap-3 md:col-span-3 md:grid-cols-4">{calendarMonths.slice(0,8).map((m,mi)=><div key={m.name} className="rounded-2xl bg-sand/80 p-3"><div className="mb-3 text-[10px] font-bold tracking-[.2em] text-ink/40">{m.name.slice(0,3).toUpperCase()}</div><div className="grid grid-cols-7 gap-1">{Array.from({length:m.offset},(_,i)=><span key={"e"+i}/>)}{Array.from({length:m.days},(_,i)=>{const d=String(i+1).padStart(2,"0");const key=year+"-"+String(mi+1).padStart(2,"0")+"-"+d;const holiday=year===2027&&holidays.some(h=>h.date===key);return <div key={d} title={holiday?holidays.find(h=>h.date===key)?.name:undefined} className={`grid aspect-square place-items-center rounded-md text-[9px] ${holiday?"bg-coral/20 font-bold text-[#B85D3C]":"text-ink/55"}`}>{i+1}</div>})}</div></div>)}</div><div className="flex flex-wrap gap-4 border-t border-ink/5 pt-4 text-xs text-ink/50 md:col-span-4"><span><i className="mr-2 inline-block h-2.5 w-2.5 rounded-full bg-coral"/>Bavaria public holiday</span><span><i className="mr-2 inline-block h-2.5 w-2.5 rounded-full bg-leaf"/>School holiday (manual setup coming next)</span><span className="ml-auto">Calendar year view · 2027 holiday markers only</span></div></div>
-    </section>
-    <section id="opportunities" className="mx-auto max-w-[1440px] px-6 py-10 lg:px-12"><div className="mb-6 flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-bold tracking-[.18em] text-ocean">A SMARTER WAY TO TAKE TIME OFF</p><h2 className="mt-2 text-3xl font-semibold tracking-tight text-ink">Your next opportunities.</h2><p className="mt-2 text-sm text-ink/55">Select the breaks you like. Roamly calculates days away and leave required.</p></div><button onClick={()=>{setGenerated(true);setSelected(sorted.slice(0,3).map(o=>o.id));setSaved(false)}} className="rounded-full bg-ink px-5 py-3 text-sm font-semibold text-white"><WandSparkles size={15} className="mr-2 inline"/> Generate my plan</button></div>
-      <div className="mb-5 flex flex-wrap items-center gap-2"><span className="mr-2 text-xs font-semibold text-ink/45"><SlidersHorizontal size={14} className="mr-1 inline"/> OPTIMIZE FOR</span>{([{id:"balanced",label:"Balanced"},{id:"time",label:"Maximum time off"},{id:"budget",label:"Budget conscious"}] as {id:Mode;label:string}[]).map(x=><button key={x.id} onClick={()=>setMode(x.id)} className={`rounded-full px-4 py-2 text-xs font-semibold ${mode===x.id?"bg-ocean text-white":"border border-ink/10 bg-white text-ink/65"}`}>{x.label}</button>)}</div>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{sorted.map((o,i)=><article key={o.id} className={`rounded-[1.5rem] border bg-white p-5 shadow-soft transition ${selected.includes(o.id)?"border-ocean/35 ring-1 ring-ocean/15":"border-ink/5"}`}><div className="flex items-center justify-between"><span className="text-xs font-bold tracking-wide text-ink/45">{pretty(o.start)} – {pretty(o.end)}</span><span className="rounded-full bg-[#E3F0EA] px-3 py-1 text-[10px] font-bold text-[#477B62]">{o.holiday}</span></div><h3 className="mt-5 text-xl font-semibold text-ink">{o.title}</h3><p className="mt-2 min-h-10 text-sm leading-5 text-ink/55">{o.note}</p><div className="mt-5 grid grid-cols-3 gap-2 rounded-xl bg-sand/70 p-3"><div><div className="text-[10px] text-ink/45">Away</div><div className="mt-1 text-lg font-bold text-ink">{o.days}<span className="text-xs font-medium"> days</span></div></div><div><div className="text-[10px] text-ink/45">Leave</div><div className="mt-1 text-lg font-bold text-ink">{o.leave}<span className="text-xs font-medium"> days</span></div></div><div><div className="text-[10px] text-ink/45">Est. budget</div><div className="mt-1 text-lg font-bold text-ink">€{o.cost.toLocaleString("en-GB")}</div></div></div><button onClick={()=>toggle(o.id)} className={`mt-4 flex w-full items-center justify-center gap-2 rounded-full py-3 text-sm font-bold ${selected.includes(o.id)?"bg-ocean text-white":"bg-sand text-ink"}`}>{selected.includes(o.id)?<><Check size={15}/> Added to my year</>:"Add to my year"}</button></article>)}</div>
-      <div className="mt-6 grid gap-4 rounded-[1.6rem] bg-ink p-6 text-white md:grid-cols-4 md:items-center"><div className="md:col-span-1"><div className="text-xs font-bold tracking-[.15em] text-[#A9D3D0]">YOUR DRAFT PLAN</div><div className="mt-1 text-2xl font-semibold">{selected.length} breaks selected</div></div><div><div className="text-xs text-white/55">Days away</div><div className="mt-1 text-2xl font-semibold">{tripDays}</div></div><div><div className="text-xs text-white/55">Leave used (one adult)</div><div className="mt-1 text-2xl font-semibold">{leaveUsed} / {adults[0]?.days??0}</div></div><div><div className="text-xs text-white/55">Estimated spend</div><div className="mt-1 text-2xl font-semibold">€{estimated.toLocaleString("en-GB")}</div></div><div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-4 md:col-span-4"><p className="text-xs text-white/55">{estimated>budget?"This draft is above your annual budget.":"Your draft is within the annual budget."} Estimates are illustrative, not live travel prices.</p><button onClick={savePlan} className="rounded-full bg-white px-5 py-3 text-sm font-bold text-ink">{saved?"Plan saved in this browser":"Save my annual plan"} <Check size={15} className="ml-1 inline"/></button></div></div>
-    </section>
-    <section className="mx-auto max-w-[1440px] px-6 pb-16 lg:px-12"><div className="overflow-hidden rounded-[2rem] bg-[#E4ECE7] p-8 md:flex md:items-center md:justify-between md:p-10"><div><div className="flex items-center gap-2 text-xs font-bold tracking-[.18em] text-leaf"><Sparkles size={14}/> NEXT, WHEN YOU'RE READY</div><h2 className="mt-3 max-w-xl text-3xl font-semibold tracking-tight text-ink">From a free weekend to a trip worth remembering.</h2><p className="mt-3 max-w-xl text-sm leading-6 text-ink/60">Once your annual plan is in place, turn any opportunity into a visual itinerary with places, routes, stays and activities.</p></div><div className="mt-7 flex gap-3 md:mt-0"><div className="rounded-2xl bg-white p-4 text-ink"><Plane size={22}/><div className="mt-3 text-xs text-ink/55">Flights</div></div><div className="rounded-2xl bg-white p-4 text-ink"><TrainFront size={22}/><div className="mt-3 text-xs text-ink/55">Trains</div></div><div className="rounded-2xl bg-white p-4 text-ink"><Leaf size={22}/><div className="mt-3 text-xs text-ink/55">CO₂ impact</div></div></div></div></section>
-    <footer className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-6 pb-8 text-xs text-ink/40 lg:px-12"><Brand/><span>Make room for more. © 2026 Roamly</span><span>Working MVP · Local browser storage · Holiday coverage in progress</span></footer>
-  </main>;
+      <section className="mt-12">
+        <h2 className="text-2xl font-extrabold tracking-tight">{t("interests")}</h2>
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {categories.map((cat) => (
+            <Link key={cat.title} href="/travel-profile" className="group overflow-hidden rounded-3xl bg-white shadow-soft">
+              <DestinationPhoto name={cat.seed} className="h-44 transition duration-300 group-hover:scale-[1.02]" />
+              <div className="p-5"><h3 className="font-bold">{cat.title}</h3><p className="mt-1 text-sm text-ink/55">{cat.sub}</p></div>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-12 grid gap-4 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <h2 className="flex items-center gap-2 text-xl font-extrabold"><Compass size={20} className="text-ocean" />{t("howItWorks")}</h2>
+          <ol className="mt-5 space-y-4">
+            {[t("step1"), t("step2"), t("step3")].map((step, i) => (
+              <li key={step} className="flex gap-4">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ocean text-sm font-bold text-white">{i + 1}</span>
+                <p className="pt-1 text-sm leading-6 text-ink/70">{step}</p>
+              </li>
+            ))}
+          </ol>
+          <div className="mt-6 flex flex-wrap gap-2">
+            <Badge kind="verified">{t("verified")}</Badge><Badge kind="estimate">{t("estimate")}</Badge><Badge kind="ai">{t("aiSuggestion")}</Badge>
+          </div>
+        </Card>
+        <Card className="!bg-ink text-white">
+          <h2 className="flex items-center gap-2 text-xl font-extrabold"><Sparkles size={20} className="text-coral" />{t("pricingTitle")}</h2>
+          <p className="mt-4 text-sm leading-6 text-white/80">{t("pricingFree")}</p>
+          <p className="mt-2 text-sm leading-6 text-white/80">{t("pricingPaid")}</p>
+          <p className="mt-5 text-3xl font-extrabold">{formatEur(language, 10)}<span className="text-sm font-semibold text-white/60"> / trip</span></p>
+          <Link href="/year" className="mt-6 inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-bold text-ink">{t("heroCta")} <ArrowRight size={15} /></Link>
+        </Card>
+      </section>
+
+      {planned.length > 0 && (
+        <section className="mt-12">
+          <div className="flex items-end justify-between gap-3">
+            <h2 className="text-2xl font-extrabold tracking-tight">{t("plannedTrips")}</h2>
+            <Link href="/trips" className="text-sm font-bold text-ocean">{t("myTrips")} →</Link>
+          </div>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {planned.slice(0, 3).map((trip) => (
+              <Link key={trip.id} href="/trip" className="overflow-hidden rounded-3xl bg-white shadow-soft">
+                <DestinationPhoto name={trip.stops[0]?.name ?? trip.title} className="h-36" />
+                <div className="p-5">
+                  <h3 className="font-bold">{trip.title}</h3>
+                  <p className="mt-1 text-xs text-ink/55"><MapPin className="mr-1 inline" size={13} />{trip.stops.map((s) => s.name).join(" → ")}</p>
+                  <p className="mt-2 text-xs font-semibold text-ocean">{formatDate(language, trip.startDate)} – {formatDate(language, trip.endDate)} · {formatEur(language, trip.budgetEur)}</p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
 }

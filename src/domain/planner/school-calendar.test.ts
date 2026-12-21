@@ -19,7 +19,12 @@ describe("official Bavarian school calendar",()=>{
     };
     const opportunities=generateOpportunities(calendar,{maxDays:10,minimumDays:3});
     expect(opportunities.some(x=>x.startDate==="2027-08-02"&&x.endDate==="2027-08-11")).toBe(true);
-    expect(opportunities.every(x=>x.includedChildIds.includes("child"))).toBe(true);
+    // Audit rule: a child is included only when school is closed on every
+    // weekday of the window; weekend anchors outside school breaks must
+    // therefore exclude the child instead of silently including them.
+    expect(opportunities.filter(x=>x.includedChildIds.includes("child"))
+      .every(x=>x.childSchoolDays?.child.open===0)).toBe(true);
+    expect(opportunities.some(x=>!x.includedChildIds.includes("child"))).toBe(true);
   });
 });
 

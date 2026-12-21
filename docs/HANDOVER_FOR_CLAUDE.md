@@ -1,5 +1,21 @@
 # Roamly — Complete Project Handover
 
+> **Status update (2026-12-21) — read this first.** Marco supplied the
+> complete PRD v1.0 (tagline "Plan smarter. Travel happier.") and ordered the
+> full scope implemented (not only the MVP slice), with external services
+> activated later via credentials and no deployment until the end. Current
+> truth: `docs/PROJECT_STATUS.md` (implemented vs live), `docs/PRD.md`
+> (17-section requirement baseline), `docs/DECISIONS.md` (incl. Supabase
+> instead of Prisma, ADR-002; reference images are inspiration only, layout
+> chosen for usability/accessibility, ADR-011), `docs/SETUP_CHECKLIST.md`
+> (credentials Marco still needs to provision). Schema is now migrations
+> 0001–0012 (entitlements/€10 gate, AI conversations, consents, audit log,
+> GDPR RPCs, atomic saves); CI runs lint/typecheck/test/build on Node 20/22
+> with `npm ci`. Nothing external is live yet: no Supabase project, Google
+> OAuth deployment, AI provider, travel price API or Stripe is connected.
+> The historical handover below is preserved unchanged for context; where it
+> conflicts with the documents above, they win.
+
 **Purpose:** single handover document for continuing Roamly development with another coding agent (Claude).  
 **Prepared:** 20 December 2026  
 **Repository:** https://github.com/mandolfi/Roamly  

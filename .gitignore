@@ -11,3 +11,5 @@ coverage
 .DS_Store
 *.log
 npm-debug.log*
+next-env.d.ts
+*.tsbuildinfo

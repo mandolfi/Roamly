@@ -1,136 +1,376 @@
 "use client";
-
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Plus, Save, Trash2, TrainFront, Car, Plane, Leaf, MapPin, CalendarDays } from "lucide-react";
-import type { Accommodation, ActivityCategory, TripActivity, TripPlan, TripStop, TransportLeg, TripTransportMode } from "@/domain/trips/types";
-import { estimateTripEmissions } from "@/domain/trips/emissions";
-import { buildDestinationResearchLinks } from "@/domain/research/links";
-import { buildDailyItinerary, formatItineraryDate } from "@/domain/trips/itinerary";
-import { hasSupabaseEnv } from "@/lib/supabase/env";
-import { listHouseholdTrips, loadHouseholdTrip, saveHouseholdTrip } from "./actions";
+import { ArrowDown, ArrowUp, Download, Leaf, MapPin, Plus, Printer, Search, Share2, Trash2 } from "lucide-react";
+import { Card, DestinationPhoto, inputCls, labelCls, useApp } from "@/components/app-shell";
 import { TripRouteMap } from "@/components/trip-route-map";
+import { formatDate, formatEur, formatKm } from "@/i18n/messages";
+import type { ActivityCategory, TripPlan, TripTransportMode } from "@/domain/trips/types";
+import { compareTransportModes, estimateTripEmissions, EMISSIONS_METHODOLOGY } from "@/domain/trips/emissions";
+import { buildDailyItinerary } from "@/domain/trips/itinerary";
+import { buildResearchLinks, RESEARCH_LINK_CATEGORIES } from "@/domain/research/links";
+import { hasSupabaseEnv } from "@/lib/supabase/env";
+import { newId } from "@/lib/local-state";
+import { listHouseholdTrips, loadHouseholdTrip, saveHouseholdTrip } from "./actions";
 
-const initialTrip: TripPlan = {
-  id:"roamly-trip-2027", title:"Summer family road trip", startDate:"2027-08-14", endDate:"2027-08-27",
-  travellers:[{id:"adult-1",displayName:"Adult 1",ageBand:"adult"},{id:"adult-2",displayName:"Adult 2",ageBand:"adult"},{id:"child-1",displayName:"Child 1",ageBand:"child"},{id:"child-2",displayName:"Child 2",ageBand:"child"}],
-  stops:[
-    {id:"s1",name:"Stockholm",countryCode:"SE",latitude:59.3293,longitude:18.0686,arrivalDate:"2027-08-14",departureDate:"2027-08-17"},
-    {id:"s2",name:"Linköping",countryCode:"SE",latitude:58.4108,longitude:15.6214,arrivalDate:"2027-08-17",departureDate:"2027-08-20"},
-    {id:"s3",name:"Malmö",countryCode:"SE",latitude:55.605,longitude:13.0038,arrivalDate:"2027-08-20",departureDate:"2027-08-23"},
-    {id:"s4",name:"Gothenburg",countryCode:"SE",latitude:57.7089,longitude:11.9746,arrivalDate:"2027-08-23",departureDate:"2027-08-27"},
-  ],
-  transportLegs:[
-    {id:"l1",fromStopId:"s1",toStopId:"s2",mode:"car",distanceKm:200,travellers:4,vehicleOccupancy:4,fuelType:"petrol"},
-    {id:"l2",fromStopId:"s2",toStopId:"s3",mode:"car",distanceKm:350,travellers:4,vehicleOccupancy:4,fuelType:"petrol"},
-    {id:"l3",fromStopId:"s3",toStopId:"s4",mode:"car",distanceKm:270,travellers:4,vehicleOccupancy:4,fuelType:"petrol"},
-  ],
-  accommodations:[], activities:[], days:[], budgetEur:4500, currency:"EUR",
-};
+const MODES: TripTransportMode[] = ["car", "rail", "flight", "bus", "ferry", "walk", "mixed"];
+const CATEGORIES: ActivityCategory[] = ["sightseeing", "food", "nature", "museum", "family", "event", "other"];
+function demoTrip(): TripPlan {
+  return {
+    id: newId("trip"), title: "Italian Riviera road trip (demo)", startDate: "2027-07-18", endDate: "2027-07-26",
+    travellers: [
+      { id: "adult-1", displayName: "Anna", ageBand: "adult" }, { id: "adult-2", displayName: "Ben", ageBand: "adult" },
+      { id: "child-1", displayName: "Mia", ageBand: "child" }, { id: "child-2", displayName: "Leo", ageBand: "child" },
+    ],
+    stops: [
+      { id: "s1", name: "Verona", countryCode: "IT", latitude: 45.4384, longitude: 10.9916, arrivalDate: "2027-07-18", departureDate: "2027-07-19" },
+      { id: "s2", name: "Cinque Terre", countryCode: "IT", latitude: 44.1461, longitude: 9.6439, arrivalDate: "2027-07-19", departureDate: "2027-07-23" },
+      { id: "s3", name: "Genoa", countryCode: "IT", latitude: 44.4056, longitude: 8.9333, arrivalDate: "2027-07-23", departureDate: "2027-07-24" },
+      { id: "s4", name: "Nice", countryCode: "FR", latitude: 43.7102, longitude: 7.262, arrivalDate: "2027-07-24", departureDate: "2027-07-26" },
+    ],
+    transportLegs: [
+      { id: "l1", fromStopId: "s1", toStopId: "s2", mode: "car", distanceKm: 230, estimatedCostEur: 90, travellers: 4, vehicleOccupancy: 4, fuelType: "petrol" },
+      { id: "l2", fromStopId: "s2", toStopId: "s3", mode: "rail", distanceKm: 90, estimatedCostEur: 60, travellers: 4 },
+      { id: "l3", fromStopId: "s3", toStopId: "s4", mode: "car", distanceKm: 190, estimatedCostEur: 80, travellers: 4, vehicleOccupancy: 4, fuelType: "petrol" },
+    ],
+    accommodations: [{ id: "a1", stopId: "s2", name: "Family apartment (idea)", checkIn: "2027-07-19", checkOut: "2027-07-23", estimatedTotalEur: 720, bookingStatus: "idea" }],
+    activities: [{ id: "ac1", stopId: "s2", date: "2027-07-20", title: "Coastal hike and swim", category: "nature", estimatedCostEur: 0 }],
+    days: [], budgetEur: 2450, currency: "EUR",
+  };
+}
+export default function TripPage() {
+  const { t, state, update, language } = useApp();
+  const [selectedId, setSelectedId] = useState<string>("");
+  const [notice, setNotice] = useState("");
+  const [geoQuery, setGeoQuery] = useState("");
+  const [geoResults, setGeoResults] = useState<Array<{ label: string; latitude: number; longitude: number }>>([]);
+  const [researchItems, setResearchItems] = useState<Array<{ title?: string; label?: string; url?: string; provider?: string; price?: { amount: number; currency: string } }>>([]);
+  const [researchNote, setResearchNote] = useState("");
+  const trip = state.trips.find((x) => x.id === selectedId) ?? state.trips[state.trips.length - 1] ?? null;
+  const emissions = useMemo(() => estimateTripEmissions(trip?.transportLegs ?? []), [trip]);
+  const itinerary = useMemo(() => (trip ? buildDailyItinerary(trip) : []), [trip]);
 
-const modeLabels: Record<TripTransportMode,string> = {car:"Car",rail:"Train",flight:"Flight",bus:"Bus",ferry:"Ferry",walk:"Walk",mixed:"Mixed"};
-const modeIcons: Record<TripTransportMode,typeof Car> = {car:Car,rail:TrainFront,flight:Plane,bus:Car,ferry:Car,walk:Car,mixed:Car};
-const categories: ActivityCategory[] = ["sightseeing","food","nature","museum","family","event","other"];
-
-export default function TripPlannerPage() {
-  const [trip,setTrip] = useState<TripPlan>(initialTrip);
-  const [saved,setSaved] = useState(false);
-  const [newStop,setNewStop] = useState("");
-  const [newCountry,setNewCountry] = useState("SE");
-  const [placeQueries,setPlaceQueries] = useState<Record<string,string>>({});
-  const [placeResults,setPlaceResults] = useState<Record<string,{label:string;latitude:number;longitude:number}[]>>({});
-  const [placeMessages,setPlaceMessages] = useState<Record<string,string>>({});
-  const [searchingPlace,setSearchingPlace] = useState<string | null>(null);
-  const [newActivity,setNewActivity] = useState("");
-  const [activityStop,setActivityStop] = useState("s1");
-  const [activityDate,setActivityDate] = useState("2027-08-15");
-  const [budget,setBudget] = useState(4500);
-  const [originCity,setOriginCity] = useState("Munich");
-  const [households,setHouseholds] = useState<{id:string;name:string}[]>([]);
-  const [selectedHousehold,setSelectedHousehold] = useState("");
-  const [cloudTrips,setCloudTrips] = useState<{id:string;title:string}[]>([]);
-  const [selectedCloudTrip,setSelectedCloudTrip] = useState("");
-  const [cloudMessage,setCloudMessage] = useState("");
-  const cloudEnabled = hasSupabaseEnv();
-  useEffect(()=>{if(!cloudEnabled)return;listHouseholdTrips().then(result=>{if(result.error){setCloudMessage(result.error);return;}setHouseholds(result.households);setCloudTrips(result.trips.map(t=>({id:t.id,title:t.title})));if(result.households[0])setSelectedHousehold(result.households[0].id);}).catch(()=>setCloudMessage("Unable to load household trips."));},[cloudEnabled]);
-  const emissions = useMemo(()=>estimateTripEmissions(trip.transportLegs),[trip.transportLegs]);
-  const dailyItinerary = useMemo(()=>buildDailyItinerary(trip),[trip.startDate,trip.endDate,trip.stops,trip.activities,trip.days]);
-  const transportCost = trip.transportLegs.reduce((sum,leg)=>sum+(leg.estimatedCostEur ?? 0),0);
-  const accommodationCost = trip.accommodations.reduce((sum,item)=>sum+item.estimatedTotalEur,0);
-  const activityCost = trip.activities.reduce((sum,item)=>sum+item.estimatedCostEur,0);
-  const totalCost = transportCost+accommodationCost+activityCost;
-  function updateStop(id:string,patch:Partial<TripStop>){setTrip(t=>({...t,stops:t.stops.map(s=>s.id===id?{...s,...patch}:s)}));setSaved(false);}
-  async function searchPlace(stop:TripStop){
-    const query=(placeQueries[stop.id]??stop.name).trim();
-    if(!query)return;
-    setSearchingPlace(stop.id);setPlaceMessages(m=>({...m,[stop.id]:"Searching places…"}));
-    try{
-      const response=await fetch(`/api/geocode?q=${encodeURIComponent(query)}&country=${encodeURIComponent(stop.countryCode)}`);
-      const data=await response.json() as {results?:{label:string;latitude:number;longitude:number}[];error?:string};
-      if(!response.ok)throw new Error(data.error??"Place search failed.");
-      setPlaceResults(r=>({...r,[stop.id]:data.results??[]}));
-      setPlaceMessages(m=>({...m,[stop.id]:(data.results?.length??0)?"Choose the correct match.":"No places found. Try adding a region or country."}));
-    }catch(error){setPlaceMessages(m=>({...m,[stop.id]:error instanceof Error?error.message:"Place search failed."}));}
-    finally{setSearchingPlace(null);}
+  function patch(fn: (trip: TripPlan) => TripPlan) {
+    if (!trip) return;
+    update((s) => ({ ...s, trips: s.trips.map((x) => x.id === trip.id ? fn(x) : x) }));
   }
-  function selectPlace(stopId:string,result:{label:string;latitude:number;longitude:number}){
-    updateStop(stopId,{latitude:result.latitude,longitude:result.longitude});
-    setPlaceQueries(q=>({...q,[stopId]:result.label}));
-    setPlaceResults(r=>({...r,[stopId]:[]}));
-    setPlaceMessages(m=>({...m,[stopId]:"Coordinates added to this stop."}));
+  function moveStop(index: number, dir: -1 | 1) {
+    patch((x) => {
+      const stops = [...x.stops];
+      const j = index + dir;
+      if (j < 0 || j >= stops.length) return x;
+      [stops[index], stops[j]] = [stops[j], stops[index]];
+      return { ...x, stops };
+    });
   }
-  function addStop(){if(!newStop.trim())return;const id="s"+(Date.now());setTrip(t=>({...t,stops:[...t.stops,{id,name:newStop.trim(),countryCode:newCountry,arrivalDate:t.endDate,departureDate:t.endDate}]}));setNewStop("");setSaved(false);}
-  function removeStop(id:string){setTrip(t=>({...t,stops:t.stops.filter(s=>s.id!==id),transportLegs:t.transportLegs.filter(l=>l.fromStopId!==id&&l.toStopId!==id),accommodations:t.accommodations.filter(a=>a.stopId!==id),activities:t.activities.filter(a=>a.stopId!==id)}));setSaved(false);}
-  function moveStop(id:string,direction:-1|1){setTrip(t=>{const old=t.stops;const from=old.findIndex(s=>s.id===id);const to=from+direction;if(from<0||to<0||to>=old.length)return t;const reordered=[...old];[reordered[from],reordered[to]]=[reordered[to],reordered[from]];const existing=new Map(t.transportLegs.map(l=>[l.fromStopId+"→"+l.toStopId,l]));const legs=reordered.slice(0,-1).map((stop,i)=>{const next=reordered[i+1];return existing.get(stop.id+"→"+next.id)??{id:"l"+stop.id+next.id,fromStopId:stop.id,toStopId:next.id,mode:"car" as const,distanceKm:0,estimatedCostEur:0,travellers:t.travellers.length,vehicleOccupancy:t.travellers.length,fuelType:"petrol" as const};});return {...t,stops:reordered,transportLegs:legs};});setSaved(false);}
-  function updateDay(date:string,patch:{stopId?:string;notes?:string}){setTrip(t=>{const current=buildDailyItinerary(t);const days=current.map(day=>day.date===date?{...day,...patch}:day);return {...t,days};});setSaved(false);}
-  function planActivityOnDay(date:string,stopId:string){setActivityDate(date);setActivityStop(stopId);setNewActivity("");}
-  function updateActivity(id:string,patch:Partial<TripActivity>){setTrip(t=>({...t,activities:t.activities.map(a=>a.id===id?{...a,...patch}:a)}));setSaved(false);}
-  function removeActivity(id:string){setTrip(t=>({...t,activities:t.activities.filter(a=>a.id!==id)}));setSaved(false);}
-  function addActivity(){if(!newActivity.trim()||!trip.stops.some(s=>s.id===activityStop))return;const activity:TripActivity={id:"a"+Date.now(),stopId:activityStop,date:activityDate,title:newActivity.trim(),category:"family",estimatedCostEur:0};setTrip(t=>({...t,activities:[...t.activities,activity]}));setNewActivity("");setSaved(false);}
-  function updateLeg(id:string,patch:Partial<TransportLeg>){setTrip(t=>({...t,transportLegs:t.transportLegs.map(l=>l.id===id?{...l,...patch}:l)}));setSaved(false);}
-  function addAccommodation(stopId:string){const stop=trip.stops.find(s=>s.id===stopId);if(!stop)return;const item:Accommodation={id:"h"+Date.now(),stopId,name:"New accommodation",checkIn:stop.arrivalDate,checkOut:stop.departureDate,estimatedTotalEur:0,bookingStatus:"idea"};setTrip(t=>({...t,accommodations:[...t.accommodations,item]}));setSaved(false);}
-  async function save(){
-    const draft={...trip,budgetEur:budget,days:dailyItinerary};
-    if(cloudEnabled && selectedHousehold){
-      setCloudMessage("Saving shared trip…");
-      const result=await saveHouseholdTrip(selectedHousehold,draft);
-      if(result.error){setCloudMessage(result.error);return;}
-      setTrip(t=>({...t,id:result.tripId!}));
-      setCloudMessage("Saved to your household.");
-      setSaved(true);
-      const refreshed=await listHouseholdTrips();
-      if(!refreshed.error)setCloudTrips(refreshed.trips.map(t=>({id:t.id,title:t.title})));
-      return;
-    }
-    localStorage.setItem("roamly-trip-draft",JSON.stringify(draft));setSaved(true);
+  async function geocode() {
+    setNotice("");
+    try {
+      const res = await fetch(`/api/geocode?q=${encodeURIComponent(geoQuery)}&limit=5&language=${language}`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error ?? t("notConfigured"));
+      setGeoResults(data.results ?? []);
+    } catch (e) { setNotice(e instanceof Error ? e.message : t("error")); }
   }
-  async function loadCloudTrip(){
-    if(!selectedCloudTrip)return;
-    const result=await loadHouseholdTrip(selectedCloudTrip);
-    if(result.error||!result.trip){setCloudMessage(result.error??"Unable to load trip.");return;}
-    setTrip(result.trip);setBudget(result.trip.budgetEur);setSaved(true);setCloudMessage("Loaded shared trip.");
+  async function routeLeg(legId: string) {
+    if (!trip) return;
+    const leg = trip.transportLegs.find((l) => l.id === legId);
+    const from = trip.stops.find((s) => s.id === leg?.fromStopId);
+    const to = trip.stops.find((s) => s.id === leg?.toStopId);
+    if (!leg || from?.latitude == null || to?.latitude == null) { setNotice("Add coordinates to both stops first (geocode search)."); return; }
+    const mode = leg.mode === "walk" ? "walking" : "driving";
+    try {
+      const res = await fetch(`/api/routing?mode=${mode}&coords=${from.longitude},${from.latitude};${to.longitude},${to.latitude}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error ?? "Routing unavailable");
+      const km = Math.round((data.distanceMeters ?? 0) / 100) / 10;
+      patch((x) => ({ ...x, transportLegs: x.transportLegs.map((l) => l.id === legId ? { ...l, distanceKm: km } : l) }));
+      setNotice(`Route ${data.source}: ${formatKm(language, km)}, ~${Math.round((data.durationSeconds ?? 0) / 60)} min. ${data.warning ?? ""}`);
+    } catch (e) { setNotice(e instanceof Error ? e.message : t("error")); }
   }
-  function load(){try{const raw=localStorage.getItem("roamly-trip-draft");if(raw){const parsed=JSON.parse(raw) as TripPlan;setTrip(parsed);setBudget(parsed.budgetEur??4500);setSaved(true);}}catch{setSaved(false);}}
-  return <main className="min-h-screen bg-sand text-ink">
-    <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5"><Link href="/" className="flex items-center gap-2 text-sm font-semibold text-ink/60"><ArrowLeft size={16}/> Roamly home</Link><div className="text-xl font-bold">roamly<span className="text-coral">.</span></div><div className="flex flex-wrap items-center gap-2">{cloudEnabled&&households.length>0?<><select aria-label="Household" value={selectedHousehold} onChange={e=>setSelectedHousehold(e.target.value)} className="max-w-36 rounded-full border border-ink/10 bg-white px-3 py-2 text-xs">{households.map(h=><option key={h.id} value={h.id}>{h.name}</option>)}</select><select aria-label="Saved shared trip" value={selectedCloudTrip} onChange={e=>setSelectedCloudTrip(e.target.value)} className="max-w-36 rounded-full border border-ink/10 bg-white px-3 py-2 text-xs"><option value="">Choose trip…</option>{cloudTrips.map(t=><option key={t.id} value={t.id}>{t.title}</option>)}</select><button onClick={loadCloudTrip} disabled={!selectedCloudTrip} className="rounded-full border border-ink/10 bg-white px-3 py-2 text-xs font-semibold disabled:opacity-40">Load shared</button></>:null}<button onClick={load} className="rounded-full border border-ink/10 bg-white px-3 py-2 text-xs font-semibold">Load</button><button onClick={save} className="flex items-center gap-2 rounded-full bg-ink px-4 py-2 text-xs font-semibold text-white"><Save size={14}/>{saved?"Saved":"Save trip"}</button></div></header>{cloudMessage?<div className="mx-auto max-w-6xl px-5 text-xs text-ocean">{cloudMessage}</div>:null}
-    <div className="mx-auto max-w-6xl px-5 pb-16">
-      <section className="overflow-hidden rounded-[2rem] bg-ink text-white"><div className="grid md:grid-cols-[1.1fr_.9fr]"><div className="p-7 md:p-10"><div className="text-xs font-bold tracking-[.18em] text-[#A9D3D0]">TRIP PLANNER · EDITABLE DRAFT</div><input value={trip.title} onChange={e=>setTrip(t=>({...t,title:e.target.value}))} className="mt-4 w-full bg-transparent text-4xl font-semibold tracking-tight outline-none md:text-5xl"/><p className="mt-4 max-w-xl text-sm leading-6 text-white/65">Build a route day by day. Add destinations, move between transport modes, track stays and activities, and keep an eye on the household budget.</p><div className="mt-6 flex flex-wrap gap-3 text-xs text-white/65"><span className="rounded-full bg-white/10 px-3 py-2"><CalendarDays className="mr-1 inline" size={14}/>{trip.startDate} – {trip.endDate}</span><span className="rounded-full bg-white/10 px-3 py-2">{trip.travellers.length} travellers</span><span className="rounded-full bg-white/10 px-3 py-2">{trip.stops.length} destinations</span></div></div><div className="relative min-h-56 bg-[#D9E7E2] p-6 text-ink"><div className="absolute inset-0 opacity-30" style={{backgroundImage:"radial-gradient(#477B7A 1px, transparent 1px)",backgroundSize:"18px 18px"}}/><div className="relative flex h-full flex-col justify-between"><div className="flex items-center gap-2 text-xs font-bold tracking-widest"><MapPin size={15}/> YOUR ROUTE</div><div className="flex flex-wrap items-center gap-2">{trip.stops.map((stop,i)=><div key={stop.id} className="flex items-center gap-2"><div className="grid h-9 w-9 place-items-center rounded-full bg-white text-xs font-bold shadow">{i+1}</div><span className="text-xs font-semibold">{stop.name}</span>{i<trip.stops.length-1?<span className="text-ink/40">→</span>:null}</div>)}</div><p className="text-[11px] text-ink/55">Schematic route preview · geographic map and live routing integration pending</p></div></div></div></section>
-      <section className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5"><div className="rounded-2xl bg-white p-4"><div className="text-xs text-ink/45">Starting point</div><input value={originCity} onChange={e=>setOriginCity(e.target.value)} placeholder="Home city" className="mt-2 w-full bg-transparent text-lg font-semibold outline-none"/></div><div className="rounded-2xl bg-white p-4"><div className="text-xs text-ink/45">Trip budget</div><input type="number" value={budget} min="0" step="100" onChange={e=>{setBudget(Math.max(0,Number(e.target.value)));setSaved(false)}} className="mt-2 w-full bg-transparent text-2xl font-semibold outline-none"/></div><div className="rounded-2xl bg-white p-4"><div className="text-xs text-ink/45">Tracked costs</div><div className="mt-2 text-2xl font-semibold">€{totalCost.toLocaleString("en-GB")}</div></div><div className="rounded-2xl bg-white p-4"><div className="text-xs text-ink/45">Budget remaining</div><div className="mt-2 text-2xl font-semibold">€{(budget-totalCost).toLocaleString("en-GB")}</div></div><div className="rounded-2xl bg-[#E8EFEA] p-4"><div className="flex items-center gap-2 text-xs text-ink/55"><Leaf size={14}/> Transport CO₂e</div><div className="mt-2 text-2xl font-semibold">{emissions.totalKgCo2e} kg</div><div className="text-[11px] text-ink/50">{emissions.perTravellerKgCo2e} kg / traveller</div></div></section>
-      <section className="mt-7 rounded-3xl bg-white p-5 shadow-soft md:p-7"><div className="flex flex-wrap items-end justify-between gap-3"><div><div className="text-xs font-bold tracking-[.16em] text-ocean">DAY-BY-DAY PLAN</div><h2 className="mt-1 text-2xl font-semibold">Your daily itinerary</h2><p className="mt-1 text-xs text-ink/50">One card per calendar day. Choose where you stay, add notes and plan activities.</p></div><div className="flex gap-2"><label className="text-[10px] text-ink/45">Trip starts<input type="date" value={trip.startDate} onChange={e=>{setTrip(t=>({...t,startDate:e.target.value}));setSaved(false)}} className="mt-1 block rounded-lg bg-sand px-2 py-2 text-xs text-ink"/></label><label className="text-[10px] text-ink/45">Trip ends<input type="date" value={trip.endDate} onChange={e=>{setTrip(t=>({...t,endDate:e.target.value}));setSaved(false)}} className="mt-1 block rounded-lg bg-sand px-2 py-2 text-xs text-ink"/></label></div></div>{dailyItinerary.length===0?<p className="mt-5 rounded-xl bg-sand p-4 text-sm text-ink/60">Check the trip start and end dates to create the daily plan.</p>:<div className="mt-5 grid gap-3 md:grid-cols-2">{dailyItinerary.map((day,index)=>{const stop=trip.stops.find(s=>s.id===day.stopId);const activities=trip.activities.filter(a=>a.date===day.date);return <article key={day.date} className="rounded-2xl border border-ink/8 bg-[#FCFBF8] p-4"><div className="flex items-start justify-between gap-2"><div><div className="text-[10px] font-bold tracking-widest text-ocean">DAY {index+1}</div><h3 className="mt-1 text-base font-semibold">{formatItineraryDate(day.date)}</h3></div><button onClick={()=>planActivityOnDay(day.date,day.stopId)} disabled={!day.stopId} className="rounded-full bg-coral px-3 py-2 text-[10px] font-bold text-white disabled:opacity-40">+ Activity</button></div><label className="mt-3 block text-[10px] text-ink/45">Where are you staying?</label><select value={day.stopId} onChange={e=>{updateDay(day.date,{stopId:e.target.value});setTrip(t=>({...t,activities:t.activities.map(a=>a.date===day.date?{...a,stopId:e.target.value}:a)}));}} className="mt-1 w-full rounded-xl bg-sand px-3 py-2 text-xs"><option value="">Travel / no overnight stop</option>{trip.stops.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select><div className="mt-2 text-[10px] text-ink/45">{stop?.countryCode??"Transit day or destination not assigned"}</div><label className="mt-3 block text-[10px] text-ink/45">Daily notes<textarea value={day.notes??""} onChange={e=>updateDay(day.date,{notes:e.target.value})} placeholder="Ideas, timings, reservations, things to remember…" rows={2} className="mt-1 w-full resize-y rounded-xl bg-sand px-3 py-2 text-xs text-ink"/></label><div className="mt-3 border-t border-ink/5 pt-3">{activities.length?<div className="space-y-2">{activities.map(activity=><div key={activity.id} className="flex items-center justify-between gap-2 text-xs"><span className="font-medium">{activity.title}</span><span className="shrink-0 text-ink/45">€{activity.estimatedCostEur}</span></div>)}</div>:<p className="text-[10px] text-ink/40">No activities planned yet.</p>}</div></article>})}</div>}</section>
-      <section className="mt-7 rounded-3xl bg-white p-5 shadow-soft md:p-7"><div className="flex flex-wrap items-end justify-between gap-3"><div><div className="text-xs font-bold tracking-[.16em] text-ocean">ROUTE MAP</div><h2 className="mt-1 text-2xl font-semibold">Your journey, on the map</h2><p className="mt-1 text-xs text-ink/50">Interactive OpenStreetMap · numbered stops · route line</p></div><span className="rounded-full bg-[#E8EFEA] px-3 py-2 text-[10px] font-semibold text-ocean">Open data · © OpenStreetMap contributors</span></div><div className="mt-4"><TripRouteMap stops={trip.stops}/></div><p className="mt-3 text-[10px] leading-4 text-ink/45">Map pins use the coordinates saved on each stop. Add or adjust coordinates in the destination details below; the line connects stops in itinerary order and is illustrative, not turn-by-turn routing.</p></section>
-      <section className="mt-7 grid gap-6 lg:grid-cols-[1.2fr_.8fr]"><div className="space-y-4"><div className="flex items-end justify-between"><div><div className="text-xs font-bold tracking-[.16em] text-ocean">ITINERARY</div><h2 className="mt-1 text-2xl font-semibold">Your stops</h2></div><span className="text-xs text-ink/45">{trip.stops.length} stops</span></div>
-        {trip.stops.map((stop,index)=><article key={stop.id} className="rounded-3xl bg-white p-5 shadow-soft"><div className="flex items-start gap-3"><div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-ocean text-sm font-bold text-white">{index+1}</div><div className="min-w-0 flex-1"><div className="flex items-start justify-between gap-2"><input value={stop.name} onChange={e=>updateStop(stop.id,{name:e.target.value})} className="w-full bg-transparent text-xl font-semibold outline-none"/><div className="flex shrink-0 gap-1"><button onClick={()=>moveStop(stop.id,-1)} disabled={index===0} aria-label="Move stop up" className="rounded-full px-2 py-1 text-xs text-ink/50 disabled:opacity-20">↑</button><button onClick={()=>moveStop(stop.id,1)} disabled={index===trip.stops.length-1} aria-label="Move stop down" className="rounded-full px-2 py-1 text-xs text-ink/50 disabled:opacity-20">↓</button><button onClick={()=>removeStop(stop.id)} aria-label="Remove stop" className="rounded-full p-2 text-ink/35 hover:bg-sand"><Trash2 size={15}/></button></div></div><div className="mt-2 grid grid-cols-2 gap-2"><label className="text-[10px] text-ink/45">Arrival<input type="date" value={stop.arrivalDate} onChange={e=>updateStop(stop.id,{arrivalDate:e.target.value})} className="mt-1 block w-full rounded-lg bg-sand px-2 py-2 text-xs text-ink"/></label><label className="text-[10px] text-ink/45">Departure<input type="date" value={stop.departureDate} onChange={e=>updateStop(stop.id,{departureDate:e.target.value})} className="mt-1 block w-full rounded-lg bg-sand px-2 py-2 text-xs text-ink"/></label></div><div className="mt-2 grid grid-cols-2 gap-2"><label className="text-[10px] text-ink/45">Latitude<input type="number" step="any" value={stop.latitude??""} onChange={e=>updateStop(stop.id,{latitude:e.target.value===""?undefined:Number(e.target.value)})} placeholder="e.g. 59.3293" className="mt-1 block w-full rounded-lg bg-sand px-2 py-2 text-xs"/></label><label className="text-[10px] text-ink/45">Longitude<input type="number" step="any" value={stop.longitude??""} onChange={e=>updateStop(stop.id,{longitude:e.target.value===""?undefined:Number(e.target.value)})} placeholder="e.g. 18.0686" className="mt-1 block w-full rounded-lg bg-sand px-2 py-2 text-xs"/></label></div><div className="mt-2 rounded-xl border border-ink/5 bg-white/70 p-3"><div className="flex gap-2"><input aria-label={`Search coordinates for ${stop.name}`} value={placeQueries[stop.id]??""} onChange={e=>setPlaceQueries(q=>({...q,[stop.id]:e.target.value}))} placeholder={`Find ${stop.name} on map`} className="min-w-0 flex-1 rounded-lg bg-sand px-3 py-2 text-xs"/><button onClick={()=>searchPlace(stop)} disabled={searchingPlace===stop.id} className="rounded-lg bg-ocean px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{searchingPlace===stop.id?"…":"Find"}</button></div>{placeMessages[stop.id]?<p className="mt-2 text-[10px] text-ink/55">{placeMessages[stop.id]}</p>:null}{(placeResults[stop.id]??[]).map((result,index)=><button key={`${result.latitude}-${result.longitude}-${index}`} onClick={()=>selectPlace(stop.id,result)} className="mt-2 block w-full rounded-lg bg-sand px-3 py-2 text-left text-xs hover:bg-[#E8EFEA]">{result.label}</button>)}<p className="mt-2 text-[9px] text-ink/40">Search is user-triggered. Coordinates are added only after you select a result.</p></div><div className="mt-2 text-[10px] font-semibold text-ink/45">{stop.countryCode} · {stop.departureDate>=stop.arrivalDate?"Dates set":"Check date order"}</div><div className="mt-3 flex flex-wrap gap-2 text-[11px]"><a target="_blank" rel="noreferrer" href={buildDestinationResearchLinks({originCity,destination:stop.name,startDate:stop.arrivalDate,endDate:stop.departureDate,adults:trip.travellers.filter(t=>t.ageBand==="adult").length,children:trip.travellers.filter(t=>t.ageBand==="child").length,preferredTransportModes:trip.transportLegs.map(l=>l.mode)}).transport} className="rounded-full bg-[#E8EFEA] px-3 py-2 font-semibold text-ocean">Compare transport ↗</a><a target="_blank" rel="noreferrer" href={buildDestinationResearchLinks({originCity,destination:stop.name,startDate:stop.arrivalDate,endDate:stop.departureDate,adults:trip.travellers.filter(t=>t.ageBand==="adult").length,children:trip.travellers.filter(t=>t.ageBand==="child").length}).stays} className="rounded-full bg-[#E8EFEA] px-3 py-2 font-semibold text-ocean">Find stays ↗</a><a target="_blank" rel="noreferrer" href={buildDestinationResearchLinks({originCity,destination:stop.name,startDate:stop.arrivalDate,endDate:stop.departureDate,adults:trip.travellers.filter(t=>t.ageBand==="adult").length,children:trip.travellers.filter(t=>t.ageBand==="child").length}).activities} className="rounded-full bg-[#E8EFEA] px-3 py-2 font-semibold text-ocean">Explore activities ↗</a></div></div></div>
-          <div className="mt-4 border-t border-ink/5 pt-4"><div className="flex items-center justify-between"><h3 className="text-xs font-bold text-ink/60">STAY</h3><button onClick={()=>addAccommodation(stop.id)} className="text-xs font-semibold text-ocean">+ Add accommodation</button></div>{trip.accommodations.filter(a=>a.stopId===stop.id).map(a=><div key={a.id} className="mt-2 rounded-xl bg-sand p-3"><div className="flex gap-2"><input aria-label="Accommodation name" value={a.name} onChange={e=>{setTrip(t=>({...t,accommodations:t.accommodations.map(x=>x.id===a.id?{...x,name:e.target.value}:x)}));setSaved(false)}} className="min-w-0 flex-1 rounded-lg bg-white px-3 py-2 text-xs"/><input aria-label="Accommodation total cost" type="number" min="0" value={a.estimatedTotalEur} onChange={e=>{setTrip(t=>({...t,accommodations:t.accommodations.map(x=>x.id===a.id?{...x,estimatedTotalEur:Math.max(0,Number(e.target.value))}:x)}));setSaved(false)}} className="w-24 rounded-lg bg-white px-2 py-2 text-xs"/><button onClick={()=>{setTrip(t=>({...t,accommodations:t.accommodations.filter(x=>x.id!==a.id)}));setSaved(false)}} aria-label="Remove accommodation" className="px-2 text-ink/40"><Trash2 size={14}/></button></div><div className="mt-2 grid grid-cols-2 gap-2"><label className="text-[10px] text-ink/45">Check-in<input type="date" value={a.checkIn} onChange={e=>{setTrip(t=>({...t,accommodations:t.accommodations.map(x=>x.id===a.id?{...x,checkIn:e.target.value}:x)}));setSaved(false)}} className="mt-1 w-full rounded-lg bg-white px-2 py-2 text-xs"/></label><label className="text-[10px] text-ink/45">Check-out<input type="date" value={a.checkOut} onChange={e=>{setTrip(t=>({...t,accommodations:t.accommodations.map(x=>x.id===a.id?{...x,checkOut:e.target.value}:x)}));setSaved(false)}} className="mt-1 w-full rounded-lg bg-white px-2 py-2 text-xs"/></label></div></div>)}</div>
-          <div className="mt-4 border-t border-ink/5 pt-4"><h3 className="text-xs font-bold text-ink/60">ACTIVITIES</h3>{trip.activities.filter(a=>a.stopId===stop.id).map(a=><div key={a.id} className="mt-2 grid grid-cols-[1fr_82px_30px] items-center gap-2 rounded-xl bg-sand px-3 py-2"><div className="min-w-0"><input value={a.title} onChange={e=>updateActivity(a.id,{title:e.target.value})} className="w-full bg-transparent text-xs font-medium outline-none"/><div className="mt-2 flex flex-wrap items-center gap-2"><input aria-label="Activity date" type="date" value={a.date} onChange={e=>updateActivity(a.id,{date:e.target.value})} className="rounded-lg bg-white px-2 py-1 text-[10px]"/><select aria-label="Activity category" value={a.category} onChange={e=>updateActivity(a.id,{category:e.target.value as ActivityCategory})} className="rounded-lg bg-white px-2 py-1 text-[10px]">{categories.map(category=><option key={category} value={category}>{category}</option>)}</select></div></div><input aria-label="Activity cost in euros" type="number" min="0" value={a.estimatedCostEur} onChange={e=>updateActivity(a.id,{estimatedCostEur:Math.max(0,Number(e.target.value))})} className="w-full rounded-lg bg-white px-2 py-2 text-xs"/><button onClick={()=>removeActivity(a.id)} aria-label="Remove activity" className="text-ink/35"><Trash2 size={14}/></button></div>)}</div></article>)}
-        <div className="rounded-3xl border-2 border-dashed border-ink/15 bg-white/50 p-5"><h3 className="font-semibold">Add a destination</h3><div className="mt-3 flex flex-wrap gap-2"><input value={newStop} onChange={e=>setNewStop(e.target.value)} placeholder="City or place" className="min-w-0 flex-1 rounded-xl bg-white px-3 py-3 text-sm"/><select value={newCountry} onChange={e=>setNewCountry(e.target.value)} className="rounded-xl bg-white px-3 py-3 text-sm"><option value="SE">Sweden</option><option value="DE">Germany</option><option value="IT">Italy</option><option value="AT">Austria</option><option value="CH">Switzerland</option><option value="NL">Netherlands</option><option value="DK">Denmark</option><option value="NO">Norway</option></select><button onClick={addStop} className="grid h-11 w-11 place-items-center rounded-xl bg-coral text-white"><Plus size={18}/></button></div></div>
-      </div>
-      <aside className="space-y-5"><div className="rounded-3xl bg-white p-5 shadow-soft"><div className="text-xs font-bold tracking-[.16em] text-ocean">GETTING AROUND</div><h2 className="mt-1 text-xl font-semibold">Transport legs</h2>{trip.transportLegs.map((leg,i)=>{const Icon=modeIcons[leg.mode];return <div key={leg.id} className="mt-4 rounded-2xl bg-sand p-3"><div className="flex items-center gap-2 text-sm font-semibold"><Icon size={16}/>{trip.stops.find(s=>s.id===leg.fromStopId)?.name??"Start"} → {trip.stops.find(s=>s.id===leg.toStopId)?.name??"End"}</div><div className="mt-2 grid grid-cols-2 gap-2"><label className="text-[10px] text-ink/45">Mode<select value={leg.mode} onChange={e=>updateLeg(leg.id,{mode:e.target.value as TripTransportMode})} className="mt-1 block w-full rounded-lg bg-white p-2 text-xs">{Object.entries(modeLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><label className="text-[10px] text-ink/45">Distance km<input type="number" min="0" value={leg.distanceKm} onChange={e=>updateLeg(leg.id,{distanceKm:Number(e.target.value)})} className="mt-1 block w-full rounded-lg bg-white p-2 text-xs"/></label><label className="text-[10px] text-ink/45">Cost €<input type="number" min="0" value={leg.estimatedCostEur??0} onChange={e=>updateLeg(leg.id,{estimatedCostEur:Math.max(0,Number(e.target.value))})} className="mt-1 block w-full rounded-lg bg-white p-2 text-xs"/></label></div>{leg.mode==="car"?<label className="mt-2 block text-[10px] text-ink/45">Fuel type<select value={leg.fuelType??"petrol"} onChange={e=>updateLeg(leg.id,{fuelType:e.target.value as TransportLeg["fuelType"]})} className="mt-1 block w-full rounded-lg bg-white p-2 text-xs"><option value="petrol">Petrol</option><option value="diesel">Diesel</option><option value="hybrid">Hybrid</option><option value="electric">Electric</option></select></label>:null}</div>})}
-          <button onClick={()=>{if(trip.stops.length<2)return;const from=trip.stops[trip.stops.length-2],to=trip.stops[trip.stops.length-1];setTrip(t=>({...t,transportLegs:[...t.transportLegs,{id:"l"+Date.now(),fromStopId:from.id,toStopId:to.id,mode:"car",distanceKm:0,travellers:t.travellers.length,vehicleOccupancy:t.travellers.length,fuelType:"petrol"}]}));setSaved(false)}} className="mt-4 w-full rounded-full border border-ink/10 px-4 py-3 text-xs font-semibold">+ Add leg to last stop</button>
+  async function research() {
+    if (!trip) return;
+    setResearchNote(t("loading"));
+    try {
+      const res = await fetch("/api/research", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ destination: trip.stops[0]?.name ?? trip.title, originCity: state.household.city, startDate: trip.startDate, endDate: trip.endDate, adults: trip.travellers.filter((x) => x.ageBand === "adult").length, children: trip.travellers.filter((x) => x.ageBand === "child").length }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error ?? t("error"));
+      setResearchItems(data.items ?? []);
+      setResearchNote(`${data.source} · ${data.providerStatus} · ${data.disclaimer ?? ""} ${data.warning ?? ""}`);
+    } catch (e) { setResearchNote(e instanceof Error ? e.message : t("error")); }
+  }
+  async function cloudSave() {
+    if (!trip) return;
+    if (!hasSupabaseEnv()) { setNotice(t("notConfigured") + " Trip is saved in this browser."); return; }
+    const list = await listHouseholdTrips();
+    const householdId = list.households[0]?.id;
+    if (!householdId) { setNotice(list.error ?? "Create a household in Account first."); return; }
+    const result = await saveHouseholdTrip(householdId, trip);
+    setNotice(result.error ?? "Saved to your household (shared with members).");
+  }
+  async function cloudLoad() {
+    if (!hasSupabaseEnv()) { setNotice(t("notConfigured")); return; }
+    const list = await listHouseholdTrips();
+    const first = list.trips[0];
+    if (!first) { setNotice(list.error ?? t("empty")); return; }
+    const loaded = await loadHouseholdTrip(first.id);
+    if (!loaded.trip) { setNotice(loaded.error ?? t("error")); return; }
+    update((s) => ({ ...s, trips: [...s.trips.filter((x) => x.id !== loaded.trip!.id), loaded.trip!] }));
+    setSelectedId(loaded.trip.id);
+    setNotice("Loaded shared household trip.");
+  }
+  if (!trip) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 pb-20 pt-12 text-center">
+        <h1 className="text-3xl font-extrabold">{t("tripPlanner")}</h1>
+        <p className="mt-3 text-sm text-ink/60">{t("empty")}</p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <Link href="/year" className="rounded-full bg-coral px-6 py-3 text-sm font-bold text-white">{t("heroCta")}</Link>
+          <button className="rounded-full border border-ink/15 px-6 py-3 text-sm font-bold"
+            onClick={() => { const d = demoTrip(); update((s) => ({ ...s, trips: [...s.trips, d] })); setSelectedId(d.id); }}>
+            Load demo road trip
+          </button>
         </div>
-        <div className="rounded-3xl bg-white p-5 shadow-soft"><div className="text-xs font-bold tracking-[.16em] text-ocean">ACTIVITIES</div><h2 className="mt-1 text-xl font-semibold">Add to your days</h2><input value={newActivity} onChange={e=>setNewActivity(e.target.value)} placeholder="e.g. Vasa Museum" className="mt-4 w-full rounded-xl bg-sand px-3 py-3 text-sm"/><select value={activityStop} onChange={e=>setActivityStop(e.target.value)} className="mt-2 w-full rounded-xl bg-sand px-3 py-3 text-xs">{trip.stops.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select><input type="date" value={activityDate} onChange={e=>setActivityDate(e.target.value)} className="mt-2 w-full rounded-xl bg-sand px-3 py-3 text-xs"/><button onClick={addActivity} className="mt-3 w-full rounded-full bg-coral px-4 py-3 text-xs font-bold text-white">Add activity</button><p className="mt-3 text-[10px] leading-4 text-ink/45">Activity costs are editable in the itinerary. Live ticket availability and external booking links are not connected yet.</p></div>
-        <div className="rounded-3xl bg-[#E8EFEA] p-5"><div className="flex items-center gap-2 font-semibold"><Leaf size={17}/> Emissions estimate</div><div className="mt-3 text-3xl font-semibold">{emissions.totalKgCo2e} kg CO₂e</div><div className="mt-1 text-xs text-ink/55">{emissions.perTravellerKgCo2e} kg per traveller</div><p className="mt-3 text-[10px] leading-4 text-ink/55">{emissions.methodology}</p><p className="mt-2 text-[10px] text-ink/45">Indicative factors only. Accommodation, food and activities excluded.</p></div>
-      </aside></section>
-      <p className="mt-7 text-xs leading-5 text-ink/45">This is an editable trip draft. Save to your household to sync it across family members when Supabase is configured; otherwise it stays in this browser. The interactive map uses OpenStreetMap tiles and saved stop coordinates. For driving trips with at least two mapped stops, it requests an indicative road route and distance/duration estimate from the public OSRM demo service; this is not live traffic or turn-by-turn navigation. Other transport modes are not routed. Live travel prices and booking links still require provider integrations. Emissions are indicative and depend on the entered distance, mode, passenger count and vehicle assumptions.</p>
+      </div>
+    );
+  }
+  const transportCost = trip.transportLegs.reduce((sum, l) => sum + (l.estimatedCostEur ?? 0), 0);
+  const stayCost = trip.accommodations.reduce((sum, a) => sum + a.estimatedTotalEur, 0);
+  const activityCost = trip.activities.reduce((sum, a) => sum + a.estimatedCostEur, 0);
+  const links = buildResearchLinks({
+    destination: trip.stops[0]?.name ?? trip.title, originCity: state.household.city,
+    startDate: trip.startDate, endDate: trip.endDate,
+    adults: trip.travellers.filter((x) => x.ageBand === "adult").length,
+    children: trip.travellers.filter((x) => x.ageBand === "child").length,
+    categories: [...RESEARCH_LINK_CATEGORIES],
+  });
+  return (
+    <div className="mx-auto max-w-7xl px-4 pb-20 pt-8 sm:px-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight">{t("tripPlanner")}</h1>
+          <p className="mt-1 text-sm text-ink/55">{formatDate(language, trip.startDate)} – {formatDate(language, trip.endDate)} · {trip.travellers.map((x) => x.displayName).join(", ")}</p>
+        </div>
+        <div className="flex flex-wrap gap-2 print:hidden">
+          <select aria-label={t("myTrips")} className={inputCls + " !w-auto"} value={trip.id} onChange={(e) => setSelectedId(e.target.value)}>
+            {state.trips.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
+          </select>
+          <button className="rounded-full bg-ocean px-4 py-2.5 text-xs font-bold text-white" onClick={cloudSave}>Save to household</button>
+          <button className="rounded-full border border-ink/15 px-4 py-2.5 text-xs font-bold" onClick={cloudLoad}>Load shared</button>
+          <button className="inline-flex items-center gap-1 rounded-full border border-ink/15 px-4 py-2.5 text-xs font-bold" onClick={() => window.print()}><Printer size={14} />{t("exportPdf")}</button>
+          <button className="inline-flex items-center gap-1 rounded-full border border-ink/15 px-4 py-2.5 text-xs font-bold"
+            onClick={() => {
+              const url = URL.createObjectURL(new Blob([JSON.stringify(trip, null, 2)], { type: "application/json" }));
+              const a = document.createElement("a"); a.href = url; a.download = "roamly-trip.json"; a.click(); URL.revokeObjectURL(url);
+            }}><Download size={14} />JSON</button>
+          <button className="inline-flex items-center gap-1 rounded-full border border-ink/15 px-4 py-2.5 text-xs font-bold"
+            onClick={async () => { await navigator.clipboard.writeText(window.location.href).catch(() => {}); setNotice("Link copied. Household members see the shared trip after cloud save."); }}>
+            <Share2 size={14} />{t("share")}
+          </button>
+        </div>
+      </div>
+      {notice && <p className="mt-4 rounded-2xl bg-sky/60 px-4 py-3 text-sm font-semibold" role="status">{notice}</p>}
+
+      <section className="mt-6 grid gap-5 lg:grid-cols-[1fr_360px]">
+        <div className="space-y-5">
+          <Card className="!p-0 overflow-hidden">
+            <DestinationPhoto name={trip.stops[1]?.name ?? trip.title} className="h-48" />
+            <div className="grid gap-3 p-6 sm:grid-cols-3">
+              <label className={labelCls}>Title<input className={inputCls} value={trip.title} onChange={(e) => patch((x) => ({ ...x, title: e.target.value }))} /></label>
+              <label className={labelCls}>Start<input type="date" className={inputCls} value={trip.startDate} onChange={(e) => patch((x) => ({ ...x, startDate: e.target.value }))} /></label>
+              <label className={labelCls}>End<input type="date" className={inputCls} value={trip.endDate} onChange={(e) => patch((x) => ({ ...x, endDate: e.target.value }))} /></label>
+            </div>
+          </Card>
+
+          <Card>
+            <div className="flex items-center justify-between">
+              <h2 className="font-extrabold">Stops</h2>
+              <button className="inline-flex items-center gap-1 rounded-full bg-ocean px-4 py-2 text-xs font-bold text-white print:hidden"
+                onClick={() => patch((x) => ({ ...x, stops: [...x.stops, { id: newId("stop"), name: "New stop", countryCode: "", arrivalDate: x.endDate, departureDate: x.endDate }] }))}>
+                <Plus size={14} />{t("add")}
+              </button>
+            </div>
+            <div className="mt-4 space-y-3">
+              {trip.stops.map((stop, i) => (
+                <fieldset key={stop.id} className="grid gap-2 rounded-2xl border border-ink/10 p-4 sm:grid-cols-[1fr_90px_150px_150px_auto]">
+                  <label className={labelCls}><MapPin className="mr-1 inline" size={13} />Stop
+                    <input className={inputCls} value={stop.name} onChange={(e) => patch((x) => ({ ...x, stops: x.stops.map((s) => s.id === stop.id ? { ...s, name: e.target.value } : s) }))} /></label>
+                  <label className={labelCls}>Country<input className={inputCls} maxLength={2} value={stop.countryCode} onChange={(e) => patch((x) => ({ ...x, stops: x.stops.map((s) => s.id === stop.id ? { ...s, countryCode: e.target.value.toUpperCase() } : s) }))} /></label>
+                  <label className={labelCls}>Arrival<input type="date" className={inputCls} value={stop.arrivalDate} onChange={(e) => patch((x) => ({ ...x, stops: x.stops.map((s) => s.id === stop.id ? { ...s, arrivalDate: e.target.value } : s) }))} /></label>
+                  <label className={labelCls}>Departure<input type="date" className={inputCls} value={stop.departureDate} onChange={(e) => patch((x) => ({ ...x, stops: x.stops.map((s) => s.id === stop.id ? { ...s, departureDate: e.target.value } : s) }))} /></label>
+                  <div className="flex items-end gap-1 print:hidden">
+                    <button aria-label="Move up" className="rounded-xl bg-sand p-2.5" onClick={() => moveStop(i, -1)}><ArrowUp size={15} /></button>
+                    <button aria-label="Move down" className="rounded-xl bg-sand p-2.5" onClick={() => moveStop(i, 1)}><ArrowDown size={15} /></button>
+                    <button aria-label={t("remove")} className="rounded-xl bg-red-50 p-2.5 text-red-700" onClick={() => patch((x) => ({ ...x, stops: x.stops.filter((s) => s.id !== stop.id) }))}><Trash2 size={15} /></button>
+                  </div>
+                  <label className={`${labelCls} sm:col-span-5`}>Notes
+                    <input className={inputCls} value={stop.notes ?? ""} onChange={(e) => patch((x) => ({ ...x, stops: x.stops.map((s) => s.id === stop.id ? { ...s, notes: e.target.value } : s) }))} /></label>
+                </fieldset>
+              ))}
+            </div>
+            <div className="mt-4 flex gap-2 print:hidden">
+              <input className={inputCls} placeholder="Search a place to add coordinates (Mapbox, login required)" value={geoQuery} onChange={(e) => setGeoQuery(e.target.value)} />
+              <button className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-ink px-4 text-xs font-bold text-white" onClick={geocode}><Search size={14} />Geocode</button>
+            </div>
+            {geoResults.length > 0 && (
+              <ul className="mt-3 space-y-2">
+                {geoResults.map((r) => (
+                  <li key={r.label} className="flex items-center justify-between gap-3 rounded-xl bg-sand px-3 py-2 text-sm">
+                    <span>{r.label} <span className="text-ink/45">({r.latitude.toFixed(3)}, {r.longitude.toFixed(3)})</span></span>
+                    <button className="shrink-0 rounded-full bg-ocean px-3 py-1.5 text-[11px] font-bold text-white"
+                      onClick={() => patch((x) => ({ ...x, stops: [...x.stops, { id: newId("stop"), name: r.label.split(",")[0], countryCode: "", latitude: r.latitude, longitude: r.longitude, arrivalDate: x.endDate, departureDate: x.endDate }] }))}>
+                      + Stop
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+
+          <Card className="!p-0 overflow-hidden">
+            <div className="p-6 pb-0"><h2 className="font-extrabold">Map & route</h2>
+              <p className="mt-1 text-xs text-ink/50">OpenStreetMap tiles; driving route preview via OSRM where available, dashed straight-line fallback otherwise.</p></div>
+            <div className="p-4"><TripRouteMap stops={trip.stops} /></div>
+          </Card>
+
+          <Card>
+            <div className="flex items-center justify-between"><h2 className="font-extrabold">{t("transport")}</h2>
+              <button className="inline-flex items-center gap-1 rounded-full bg-ocean px-4 py-2 text-xs font-bold text-white print:hidden"
+                onClick={() => trip.stops.length >= 2 && patch((x) => ({ ...x, transportLegs: [...x.transportLegs, { id: newId("leg"), fromStopId: x.stops[x.stops.length - 2].id, toStopId: x.stops[x.stops.length - 1].id, mode: "car", distanceKm: 100, estimatedCostEur: 50, travellers: x.travellers.length, vehicleOccupancy: x.travellers.length }] }))}>
+                <Plus size={14} />{t("add")}
+              </button></div>
+            <div className="mt-4 space-y-3">
+              {trip.transportLegs.map((leg) => (
+                <fieldset key={leg.id} className="grid gap-2 rounded-2xl border border-ink/10 p-4 sm:grid-cols-3 lg:grid-cols-6">
+                  <label className={labelCls}>From<select className={inputCls} value={leg.fromStopId} onChange={(e) => patch((x) => ({ ...x, transportLegs: x.transportLegs.map((l) => l.id === leg.id ? { ...l, fromStopId: e.target.value } : l) }))}>{trip.stops.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+                  <label className={labelCls}>To<select className={inputCls} value={leg.toStopId} onChange={(e) => patch((x) => ({ ...x, transportLegs: x.transportLegs.map((l) => l.id === leg.id ? { ...l, toStopId: e.target.value } : l) }))}>{trip.stops.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+                  <label className={labelCls}>Mode<select className={inputCls} value={leg.mode} onChange={(e) => patch((x) => ({ ...x, transportLegs: x.transportLegs.map((l) => l.id === leg.id ? { ...l, mode: e.target.value as TripTransportMode } : l) }))}>{MODES.map((m) => <option key={m}>{m}</option>)}</select></label>
+                  <label className={labelCls}>Distance (km)<input type="number" min={0} className={inputCls} value={leg.distanceKm} onChange={(e) => patch((x) => ({ ...x, transportLegs: x.transportLegs.map((l) => l.id === leg.id ? { ...l, distanceKm: Math.max(0, Number(e.target.value)) } : l) }))} /></label>
+                  <label className={labelCls}>Est. cost (€)<input type="number" min={0} className={inputCls} value={leg.estimatedCostEur ?? 0} onChange={(e) => patch((x) => ({ ...x, transportLegs: x.transportLegs.map((l) => l.id === leg.id ? { ...l, estimatedCostEur: Math.max(0, Number(e.target.value)) } : l) }))} /></label>
+                  <div className="flex items-end gap-1 print:hidden">
+                    <button className="rounded-xl bg-sand px-3 py-2.5 text-[11px] font-bold" onClick={() => routeLeg(leg.id)}>Route</button>
+                    <button aria-label={t("remove")} className="rounded-xl bg-red-50 p-2.5 text-red-700" onClick={() => patch((x) => ({ ...x, transportLegs: x.transportLegs.filter((l) => l.id !== leg.id) }))}><Trash2 size={15} /></button>
+                  </div>
+                </fieldset>
+              ))}
+            </div>
+          </Card>
+
+          <Card>
+            <h2 className="font-extrabold">Day by day</h2>
+            <ol className="mt-4 space-y-3">
+              {itinerary.map((day, i) => (
+                <li key={day.date + i} className="flex gap-4 rounded-2xl bg-sand/70 p-4">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ocean text-xs font-extrabold text-white">{i + 1}</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-extrabold">{formatDate(language, day.date)} · {trip.stops.find((s) => s.id === day.stopId)?.name ?? ""}</div>
+                    <div className="mt-1 text-xs leading-5 text-ink/60">{trip.activities.filter((a) => day.activityIds.includes(a.id)).map((a) => a.title).join(" · ") || "Free day"}</div>
+                    <input className={`${inputCls} mt-2 !bg-white`} placeholder="Day notes…" value={trip.days.find((d) => d.date === day.date)?.notes ?? ""}
+                      onChange={(e) => patch((x) => {
+                        const existing = x.days.find((d) => d.date === day.date);
+                        const days = existing
+                          ? x.days.map((d) => d.date === day.date ? { ...d, notes: e.target.value } : d)
+                          : [...x.days, { date: day.date, stopId: day.stopId ?? x.stops[0]?.id ?? "", activityIds: [], notes: e.target.value }];
+                        return { ...x, days };
+                      })} />
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </Card>
+
+          <Card>
+            <div className="flex items-center justify-between"><h2 className="font-extrabold">{t("accommodation")} & activities</h2>
+              <div className="flex gap-2 print:hidden">
+                <button className="rounded-full bg-ocean px-4 py-2 text-xs font-bold text-white"
+                  onClick={() => patch((x) => ({ ...x, accommodations: [...x.accommodations, { id: newId("stay"), stopId: x.stops[0]?.id ?? "", name: "New stay", checkIn: x.startDate, checkOut: x.endDate, estimatedTotalEur: 300, bookingStatus: "idea" }] }))}>+ Stay</button>
+                <button className="rounded-full bg-ocean px-4 py-2 text-xs font-bold text-white"
+                  onClick={() => patch((x) => ({ ...x, activities: [...x.activities, { id: newId("act"), stopId: x.stops[0]?.id ?? "", date: x.startDate, title: "New activity", category: "sightseeing", estimatedCostEur: 0 }] }))}>+ Activity</button>
+              </div></div>
+            <div className="mt-4 space-y-3">
+              {trip.accommodations.map((stay) => (
+                <fieldset key={stay.id} className="grid gap-2 rounded-2xl border border-ink/10 p-4 sm:grid-cols-4">
+                  <label className={labelCls}>Stay<input className={inputCls} value={stay.name} onChange={(e) => patch((x) => ({ ...x, accommodations: x.accommodations.map((a) => a.id === stay.id ? { ...a, name: e.target.value } : a) }))} /></label>
+                  <label className={labelCls}>Check-in<input type="date" className={inputCls} value={stay.checkIn} onChange={(e) => patch((x) => ({ ...x, accommodations: x.accommodations.map((a) => a.id === stay.id ? { ...a, checkIn: e.target.value } : a) }))} /></label>
+                  <label className={labelCls}>Check-out<input type="date" className={inputCls} value={stay.checkOut} onChange={(e) => patch((x) => ({ ...x, accommodations: x.accommodations.map((a) => a.id === stay.id ? { ...a, checkOut: e.target.value } : a) }))} /></label>
+                  <label className={labelCls}>Est. total (€)
+                    <span className="flex gap-1"><input type="number" min={0} className={inputCls} value={stay.estimatedTotalEur} onChange={(e) => patch((x) => ({ ...x, accommodations: x.accommodations.map((a) => a.id === stay.id ? { ...a, estimatedTotalEur: Math.max(0, Number(e.target.value)) } : a) }))} />
+                    <button aria-label={t("remove")} className="rounded-xl bg-red-50 px-3 text-red-700 print:hidden" onClick={() => patch((x) => ({ ...x, accommodations: x.accommodations.filter((a) => a.id !== stay.id) }))}><Trash2 size={15} /></button></span></label>
+                </fieldset>
+              ))}
+              {trip.activities.map((act) => (
+                <fieldset key={act.id} className="grid gap-2 rounded-2xl border border-ink/10 p-4 sm:grid-cols-4">
+                  <label className={labelCls}>Activity<input className={inputCls} value={act.title} onChange={(e) => patch((x) => ({ ...x, activities: x.activities.map((a) => a.id === act.id ? { ...a, title: e.target.value } : a) }))} /></label>
+                  <label className={labelCls}>Date<input type="date" className={inputCls} value={act.date} onChange={(e) => patch((x) => ({ ...x, activities: x.activities.map((a) => a.id === act.id ? { ...a, date: e.target.value } : a) }))} /></label>
+                  <label className={labelCls}>Category<select className={inputCls} value={act.category} onChange={(e) => patch((x) => ({ ...x, activities: x.activities.map((a) => a.id === act.id ? { ...a, category: e.target.value as ActivityCategory } : a) }))}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></label>
+                  <label className={labelCls}>Est. cost (€)
+                    <span className="flex gap-1"><input type="number" min={0} className={inputCls} value={act.estimatedCostEur} onChange={(e) => patch((x) => ({ ...x, activities: x.activities.map((a) => a.id === act.id ? { ...a, estimatedCostEur: Math.max(0, Number(e.target.value)) } : a) }))} />
+                    <button aria-label={t("remove")} className="rounded-xl bg-red-50 px-3 text-red-700 print:hidden" onClick={() => patch((x) => ({ ...x, activities: x.activities.filter((a) => a.id !== act.id) }))}><Trash2 size={15} /></button></span></label>
+                </fieldset>
+              ))}
+            </div>
+          </Card>
+        </div>
+
+        <aside className="space-y-5">
+          <Card>
+            <h2 className="font-extrabold">{t("budget")} ({t("estimate").toLowerCase()})</h2>
+            <dl className="mt-4 space-y-2 text-sm">
+              <div className="flex justify-between"><dt className="text-ink/55">{t("transport")}</dt><dd className="font-bold">{formatEur(language, transportCost)}</dd></div>
+              <div className="flex justify-between"><dt className="text-ink/55">{t("accommodation")}</dt><dd className="font-bold">{formatEur(language, stayCost)}</dd></div>
+              <div className="flex justify-between"><dt className="text-ink/55">Activities</dt><dd className="font-bold">{formatEur(language, activityCost)}</dd></div>
+              <div className="flex justify-between border-t border-ink/10 pt-2"><dt className="font-bold">Total</dt><dd className="font-extrabold">{formatEur(language, transportCost + stayCost + activityCost)}</dd></div>
+            </dl>
+            <label className={`${labelCls} mt-4`}>{t("budget")} (€)
+              <input type="number" min={0} step={50} className={inputCls} value={trip.budgetEur} onChange={(e) => patch((x) => ({ ...x, budgetEur: Math.max(0, Number(e.target.value)) }))} /></label>
+            <p className="mt-2 text-xs text-ink/50">{t("indicativeEstimate")}</p>
+          </Card>
+          <Card className="!bg-emerald-50">
+            <h2 className="flex items-center gap-2 font-extrabold"><Leaf className="text-leaf" size={18} />{t("sustainability")}</h2>
+            <p className="mt-3 text-3xl font-extrabold">{Math.round(emissions.totalKgCo2e)} <span className="text-sm font-semibold text-ink/55">{t("co2PerTrip")}</span></p>
+            <p className="mt-1 text-sm text-ink/60">{Math.round(emissions.perTravellerKgCo2e)} {t("co2PerPerson")}</p>
+            <ul className="mt-3 space-y-1 text-xs leading-5 text-ink/60">
+              {emissions.legs.map((leg) => <li key={leg.legId}>{leg.mode}: {Math.round(leg.kgCo2e)} kg{leg.note ? ` — ${leg.note}` : ""}</li>)}
+            </ul>
+            <p className="mt-3 text-[11px] leading-4 text-ink/50">{emissions.methodology} Methodology {EMISSIONS_METHODOLOGY.version}, uncertainty ±{EMISSIONS_METHODOLOGY.uncertaintyPercent}%.</p>
+            <h3 className="mt-4 text-xs font-extrabold">Same distance, other modes (per person)</h3>
+            <ul className="mt-2 space-y-1 text-xs text-ink/65">
+              {compareTransportModes(trip.transportLegs.reduce((sum, l) => sum + l.distanceKm, 0), trip.travellers.length).map((c) => (
+                <li key={c.mode} className="flex justify-between gap-2"><span className="capitalize">{c.mode}</span><span><strong>{Math.round(c.kgCo2ePerPerson)} kg</strong>{c.savingVsFlightPercent > 0 ? ` · −${c.savingVsFlightPercent}% vs flight` : ""}</span></li>
+              ))}
+            </ul>
+            <Link href="/advisor" className="mt-4 inline-block rounded-full bg-leaf px-4 py-2 text-xs font-bold text-white print:hidden">{t("navAdvisor")} →</Link>
+          </Card>
+          <Card className="print:hidden">
+            <h2 className="font-extrabold">{t("research")}</h2>
+            <p className="mt-1 text-xs leading-5 text-ink/50">External searches only — prices and availability are checked on the provider site, never invented here.</p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {links.map((link) => (
+                <span key={link.category} className="inline-flex overflow-hidden rounded-full bg-sand text-[11px] font-bold">
+                  <a href={link.url} target="_blank" rel="noreferrer" className="px-3 py-2 text-ocean hover:underline">{link.label}</a>
+                  <button aria-label={`Shortlist ${link.label}`} className="bg-ink/5 px-2"
+                    onClick={() => update((s) => ({ ...s, shortlist: [...s.shortlist, { id: newId("short"), category: link.category, label: `${link.label} — ${trip.stops[0]?.name ?? trip.title}`, url: link.url, status: "shortlisted" }] }))}>+</button>
+                </span>
+              ))}
+            </div>
+            <button className="mt-4 w-full rounded-full bg-ink px-4 py-2.5 text-xs font-bold text-white" onClick={research}>Live provider research (if configured)</button>
+            {researchNote && <p className="mt-3 text-[11px] leading-4 text-ink/55">{researchNote}</p>}
+            {researchItems.length > 0 && (
+              <ul className="mt-3 space-y-2 text-sm">
+                {researchItems.slice(0, 8).map((item, i) => (
+                  <li key={i} className="rounded-xl bg-sand px-3 py-2">
+                    {item.url ? <a href={item.url} target="_blank" rel="noreferrer" className="font-semibold text-ocean hover:underline">{item.title ?? item.label}</a> : <strong>{item.title ?? item.label}</strong>}
+                    {item.price && <span className="block text-xs text-ink/55">{item.price.amount} {item.price.currency} · {item.provider}</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </aside>
+      </section>
     </div>
-  </main>;
+  );
 }

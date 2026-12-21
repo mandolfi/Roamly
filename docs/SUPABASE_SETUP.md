@@ -1,45 +1,141 @@
 # Supabase setup (Roamly)
 
-This repository contains the first persistence schema, but it is **not connected to a live Supabase project yet**. No project URL, anon key, service-role key, or Google OAuth secret is committed.
+The repository contains the full persistence schema (migrations 0001–0012)
+but is **not connected to a live Supabase project yet**. No project URL,
+anon key, service-role key or Google OAuth secret is committed. Until Marco
+provisions a project (see `docs/SETUP_CHECKLIST.md`), the app runs in
+local/demo mode and every statement below about live behaviour is
+**to be verified on a dev project**, especially RLS with two unrelated
+households.
 
-## 1. Create a Supabase project
+## 1. Create the project(s)
 
-Create separate development and production projects. Choose an EU region after checking the available regions and your data-residency requirements.
+Create separate **development** and **production** projects. Choose an EU
+region after checking available regions and data-residency requirements.
+Note the project ref, URL, anon/publishable key and service-role key from
+Project Settings → API.
 
-## 2. Apply the migration
+## 2. Apply migrations in order
 
-Run migrations `0001_households_and_trips.sql`, `0002_household_invitations.sql`, and `0003_atomic_trip_save.sql`, `0004_family_profiles_and_leave.sql`, `0005_lock_down_membership_updates.sql`, and `0006_household_travel_profile.sql` in numerical order using the Supabase CLI or the SQL Editor. Review the SQL and test policies with two different test users before storing real family data.
+Apply every file in `supabase/migrations/` in numerical order, either with
+the Supabase CLI (`supabase link` + `supabase db push`) or by pasting each
+file into the SQL Editor in order:
 
-## 3. Configure authentication
+| # | File | Contents |
+|---|------|----------|
+| 0001 | `0001_households_and_trips.sql` | Households, members, children, trips/stops/legs/stays/activities, RLS, `create_household` |
+| 0002 | `0002_household_invitations.sql` | Expiring invitations, hash-only tokens |
+| 0003 | `0003_atomic_trip_save.sql` | First atomic trip save RPC |
+| 0004 | `0004_family_profiles_and_leave.sql` | Home region/budget, child school fields, `adult_leave_settings` |
+| 0005 | `0005_lock_down_membership_updates.sql` | Membership updates owner-only |
+| 0006 | `0006_household_travel_profile.sql` | Household travel profile |
+| 0007 | `0007_trip_daily_itinerary.sql` | `trips.itinerary_days` |
+| 0008 | `0008_trip_stop_coordinates.sql` | Stop latitude/longitude |
+| 0009 | `0009_security_fixes_and_helpers.sql` | Audit fixes: per-command RLS, leave-settings write = owner/self, membership insert only via RPC, last-owner guard, hash-format checks, core `sha256()` (no `pgcrypto`/`extensions` schema dependency), helpers with fixed `search_path`, `trips.travellers`/`is_detailed` |
+| 0010 | `0010_core_product_entities.sql` | Extended travel profile, `annual_plans`, `plan_opportunities`, `company_closures`, `manual_constraints`, `trip_travellers`, `research_shortlists`, `booking_references`, `trip_budget_items`, `carbon_estimates`, `trip_shares` |
+| 0011 | `0011_payments_ai_privacy.sql` | `payments`, `trip_entitlements` + database entitlement gate trigger, `ai_conversations`, `ai_messages`, `consents`, `audit_log` |
+| 0012 | `0012_atomic_rpcs_and_gdpr.sql` | `save_trip_atomic`, `save_annual_plan`, `accept_opportunity_as_trip`, trip-share RPCs, `record_stripe_payment`/`grant_trip_credit` (service-role only), `export_household_data`, `delete_account_data` |
 
-In Supabase Authentication:
-- Enable Google as an OAuth provider.
-- Configure the Google OAuth client ID and secret in Supabase's provider settings.
-- Add the local and deployed callback URLs to the Google OAuth client and Supabase redirect allow-list.
-- Keep OAuth client secrets and the Supabase service-role key server-side only.
+Migrations 0009–0012 are written idempotently (`if not exists`,
+`drop policy if exists`, `create or replace`) and can be re-run. 0001–0008
+are not fully idempotent: apply them once, in order, on a fresh database.
+There is no down-migration/rollback set; take a backup/snapshot before
+applying to a project that holds real data.
+
+## 3. Configure Google OAuth
+
+1. In Google Cloud Console, create an OAuth 2.0 Web client. Authorised
+   redirect URI: `https://<project-ref>.supabase.co/auth/v1/callback`
+   (exactly as shown in Supabase → Authentication → Providers → Google).
+2. In Supabase → Authentication → Providers, enable **Google** and paste the
+   client ID/secret there (they live in Supabase, not in this repo's env).
+3. In Supabase → Authentication → URL Configuration:
+   - Site URL: the deployed app URL (e.g. `https://<app-domain>`), or
+     `http://localhost:3000` for local development.
+   - Redirect URLs allow-list: `http://localhost:3000/auth/callback` and
+     `https://<app-domain>/auth/callback` (add preview-deployment patterns
+     only deliberately; never a bare wildcard in production).
+4. Keep the OAuth client secret and the Supabase service-role key
+   server-side only.
 
 ## 4. Environment variables
 
-Set these locally in `.env.local` and in Vercel project settings for each environment:
+Set in `.env.local` locally and in Vercel per environment (full commented
+list in `.env.example`):
 
-- `NEXT_PUBLIC_SUPABASE_URL`: project URL
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY`: publishable/anon key (safe for browser use only because RLS is enabled)
+- `NEXT_PUBLIC_SUPABASE_URL` — project URL.
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY` — publishable/anon key (browser-safe only
+  because RLS is enabled on every table).
+- `SUPABASE_SERVICE_ROLE_KEY` — server only; used by the Stripe webhook,
+  admin/credit grants and finishing account deletion. Bypasses RLS: never
+  expose, never log, never prefix with `NEXT_PUBLIC_`.
+- `NEXT_PUBLIC_APP_URL` — must match the Site URL/redirect configuration.
 
-Never expose a service-role key with a `NEXT_PUBLIC_` prefix. The app now uses these variables for Google OAuth, household creation, adult invitations, and atomic shared trip persistence. Shared trip saves replace the trip and its child records in one database transaction. When the variables are absent, trip drafts continue to use local browser storage.
+When the Supabase variables are absent, the app falls back to local browser
+storage/demo data and must say so in the UI.
 
-## 5. Security validation before launch
+## 5. Security model in the schema
 
-- Test that an authenticated user can only read their own household.
-- Test that a user cannot attach another household's stop, leg, accommodation, or activity to their trip.
-- Test owner-only household administration.
-- Invitation links use a seven-day expiry, store only a SHA-256 token hash, and can be accepted only by the invited email address. Links are currently copied and shared manually; outbound email delivery is not configured.
-- Add audit logging, export and deletion workflows before production use.
+- RLS enabled on **every** table; separate policy per command
+  (select/insert/update/delete) — no `FOR ALL` policies, so `WITH CHECK`
+  gaps on DELETE cannot recur.
+- Helpers `is_household_member`, `is_household_owner`, `current_member_id`,
+  `trip_household_id`, `has_trip_share` are `SECURITY DEFINER` with fixed
+  `search_path = public, pg_temp`; EXECUTE revoked from `public`/`anon`.
+- Membership rows are created **only** by `create_household()` (bootstrap
+  owner) and `accept_household_invitation()` (role forced to `adult`).
+  There is no direct INSERT policy on `households`/`household_members`, so
+  nobody can insert arbitrary members as owner bypassing invitations.
+- Last-owner guard trigger: the final owner cannot be demoted or removed.
+- Invitation/share tokens: only SHA-256 hex is stored (CHECK-enforced),
+  7-day (invite) / configurable (share) expiry, single use, email-bound.
+  Hashing uses core PostgreSQL `sha256()` — no dependency on `pgcrypto`
+  living in `public` vs `extensions` (the 0002 `digest()` risk).
+- Leave settings writable only by the household owner or the member they
+  belong to; children/profile owner-writable; trips member-collaborative,
+  deletable by owner/creator; shared trips viewer/editor via `trip_shares`.
+- Payments/entitlements: clients read-only. `record_stripe_payment` and
+  `grant_trip_credit` are service-role only. The detailed-trip entitlement
+  gate is a trigger, so direct inserts cannot bypass the €10 rule.
+- AI messages: clients may append only their own `user` messages;
+  assistant messages are written server-side. Audit log is append-only for
+  clients; consents cannot be deleted by clients.
 
-Children's exact dates of birth are optional in the schema. Prefer collecting only the minimum detail required for school-age calculations.
+## 6. Verification checklist on a dev project (before real family data)
 
+- [ ] Migrations 0001–0012 apply cleanly in order on a fresh project;
+      re-running 0009–0012 is a no-op.
+- [ ] Google sign-in works locally and on the deployed URL; `next` redirect
+      cannot leave the origin (try `/\evil.example`, `//evil.example`).
+- [ ] Two unrelated households (two Google accounts): neither can select,
+      insert, update or delete the other's rows in any table, including via
+      RPCs with tampered IDs (`save_trip_atomic`, `save_annual_plan`,
+      `accept_opportunity_as_trip`, `export_household_data`).
+- [ ] Invitation flow: create → link contains token only in `#fragment` →
+      wrong-email account is rejected → right email joins as `adult` →
+      token reuse and expired/revoked tokens fail; database contains only
+      the 64-char hash.
+- [ ] Owner cannot insert a member directly (PostgREST insert fails); last
+      owner cannot be demoted/deleted; non-owner member cannot delete
+      another adult's leave settings or children.
+- [ ] Entitlement gate: first detailed trip saves; second detailed trip
+      fails with `PAYMENT_REQUIRED` and rolls back fully; after
+      `record_stripe_payment` (test webhook) exactly one more succeeds;
+      deleting a detailed trip does not restore the free trip.
+- [ ] `export_household_data` returns the household's data and no token
+      hashes/Stripe IDs; `delete_account_data('DELETE')` removes sole-member
+      households, leaves shared ones, and blocks when the caller is the only
+      owner of a shared household.
+- [ ] Trip share: viewer can read, editor can update the trip row, revoked/
+      expired shares lose access immediately.
 
-## Family profile and leave settings
+## 7. Data notes
 
-The authenticated `/profile` page stores household home region and annual travel budget, each adult's annual leave allowance and working weekdays by calendar year, and each child's date of birth, school system, school country and region. The annual planner reads the authenticated household settings from `/api/family/calendar-settings`.
-
-The shared `/travel-profile` page stores trip-style, transport and accommodation preferences, travel pace, comfort level, visited destinations, wishlist destinations and annual intentions. It is shared at household level and owner-editable.\n\nThe current public-holiday baseline is only curated for Bavaria (DE-BY). For any other region, the planner deliberately does not reuse Bavaria's holidays. School holiday calendars are not yet imported: the profile stores the jurisdiction needed for a future official-calendar adapter, but the planner must not treat school closures as verified until that adapter is connected.
+- Children's exact dates of birth are optional; collect the minimum needed
+  for school-age calculations.
+- Calendar coverage is partial and disclosed in the UI: curated public
+  holidays (Bavaria baseline) and German school holidays (16 Länder, KMK
+  provenance). Unsupported regions must never silently reuse another
+  region's calendar. School calendars for IT/AT/CH/NL are not imported yet.
+- `booking_references.external_reference` (confirmation codes) is sensitive:
+  never log it or send it to AI providers.

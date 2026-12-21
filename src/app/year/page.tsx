@@ -1,134 +1,310 @@
 "use client";
-
-import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, CalendarDays, Check, Compass, Save, Sparkles, Users } from "lucide-react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { bavaria2027 } from "@/domain/planner/calendars/bavaria-2027";
+import { useRouter } from "next/navigation";
+import { CalendarDays, Check, Leaf, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { Badge, Card, DestinationPhoto, inputCls, labelCls, useApp } from "@/components/app-shell";
+import { formatDate, formatEur } from "@/i18n/messages";
+import { buildHouseholdCalendar, listRegions, SUPPORTED_MARKETS } from "@/domain/planner/calendars";
 import { generateOpportunities } from "@/domain/planner/opportunities";
 import { optimizeAnnualPlan } from "@/domain/planner/optimizer";
-import type { OptimizationMode } from "@/domain/planner/types";
-import { recommendDestinations, type TravelProfileSignals } from "@/domain/planner/recommendations";
-import { buildDestinationResearchLinks } from "@/domain/research/links";
+import type { OptimizationMode, Opportunity } from "@/domain/planner/types";
+import { recommendDestinations } from "@/domain/discovery/catalog";
+import { profileSignals } from "@/lib/profile-signals";
+import { canCreateDetailedTrip, newId } from "@/lib/local-state";
+import type { TripPlan } from "@/domain/trips/types";
 
-const fmt = (date: string) => new Date(date + "T12:00:00Z").toLocaleDateString("en-GB", { day:"numeric", month:"short" });
-const modeLabels: Record<OptimizationMode,string> = {
-  balanced:"Balanced",
-  "maximum-time-off":"Maximum time off",
-  "budget-conscious":"Budget conscious",
-};
+const MODES: OptimizationMode[] = ["maximum-time-off", "budget-conscious", "balanced"];
+export default function YearPage() {
+  const { t, state, update, language } = useApp();
+  const router = useRouter();
+  const [notice, setNotice] = useState("");
+  const [customStart, setCustomStart] = useState("");
+  const [customEnd, setCustomEnd] = useState("");
+  const [closureName, setClosureName] = useState("");
+  const [closureStart, setClosureStart] = useState("");
+  const [closureEnd, setClosureEnd] = useState("");
+  const h = state.household;
+  const modeLabel = (m: OptimizationMode) => m === "maximum-time-off" ? t("maximumTimeOff") : m === "budget-conscious" ? t("budgetConscious") : t("balanced");
 
-export default function AnnualPlannerPage() {
-  const [adults,setAdults] = useState(bavaria2027.adults.map(a=>({...a})));
-  const [budget,setBudget] = useState(7000);
-  const [mode,setMode] = useState<OptimizationMode>("balanced");
-  const [selectedIds,setSelectedIds] = useState<string[]>([]);
-  const [hasGenerated,setHasGenerated] = useState(false);
-  const [saved,setSaved] = useState(false);
-  const [homeRegionCode,setHomeRegionCode] = useState("DE-BY");
-  const [homeCountry,setHomeCountry] = useState("DE");
-  const [originCity,setOriginCity] = useState("Munich");
-  const [familyLoaded,setFamilyLoaded] = useState(false);
-  const [travelProfile,setTravelProfile] = useState<TravelProfileSignals|null>(null);
-  const [schoolCalendars,setSchoolCalendars] = useState<{childId:string;childName:string;closedDates:string[];sourceName:string;sourceUrl?:string;verifiedAt?:string}[]>([]);
-  const [schoolEvents,setSchoolEvents] = useState<typeof bavaria2027.events>([]);
-  useEffect(()=>{fetch("/api/family/calendar-settings?year=2027").then(async r=>{if(!r.ok)return null;return r.json();}).then(data=>{if(!data)return;if(Array.isArray(data.adults)&&data.adults.length)setAdults(data.adults);if(data.household){setBudget(Number(data.household.annual_budget_eur)||7000);setHomeCountry(data.household.home_country??"DE");setHomeRegionCode(data.household.home_region_code??"");if(data.household.home_city)setOriginCity(data.household.home_city);}if(Array.isArray(data.schoolCalendars))setSchoolCalendars(data.schoolCalendars);if(Array.isArray(data.schoolEvents))setSchoolEvents(data.schoolEvents);if(data.travelProfile)setTravelProfile(data.travelProfile);setFamilyLoaded(true);}).catch(()=>{});},[]);
-  const calendar = useMemo(()=>({...bavaria2027,countryCode:homeCountry,regionCode:homeRegionCode,events:[...(homeCountry==="DE"&&homeRegionCode==="DE-BY"?bavaria2027.events:[]),...schoolEvents],schoolCalendars,adults}),[adults,homeCountry,homeRegionCode,schoolCalendars,schoolEvents]);
-  const opportunities = useMemo(()=>generateOpportunities(calendar,{maxDays:10,maxExtensionDays:3,minimumDays:3}),[calendar]);
-  const selected = opportunities.filter(o=>selectedIds.includes(o.id));
-  const plan = optimizeAnnualPlan(calendar,selected,{mode,annualBudgetEur:budget});
-  const generatedPlan = optimizeAnnualPlan(calendar,opportunities,{mode,annualBudgetEur:budget});
-  const visiblePlan = hasGenerated ? generatedPlan : plan;
+  const built = useMemo(() => buildHouseholdCalendar({
+    year: state.year, countryCode: h.country, regionCode: h.region,
+    adults: h.adults.map((a) => ({ id: a.id, name: a.name, annualLeaveDays: a.annualLeaveDays, workingWeekdays: a.workingWeekdays, unavailableDates: a.unavailableDates })),
+    children: state.profile.withChildren ? h.children.map((c) => ({ id: c.id, name: c.name })) : [],
+    extraEvents: state.closures.map((c) => ({
+      id: c.id, name: c.name, startDate: c.startDate, endDate: c.endDate, kind: c.kind,
+      jurisdiction: h.region, sourceName: "Entered by household", confidence: "high" as const,
+    })),
+  }), [state.year, h, state.closures, state.profile.withChildren]);
 
-  function setAllowance(id:string,value:number) {
-    setAdults(current=>current.map(a=>a.id===id?{...a,annualLeaveDays:Math.max(0,Math.min(60,value||0))}:a));
-    setSaved(false);
-  }
-  function toggle(id:string) {
-    const next = selectedIds.includes(id) ? selectedIds.filter(x=>x!==id) : [...selectedIds,id];
-    const valid = optimizeAnnualPlan(calendar,opportunities.filter(o=>next.includes(o.id)),{mode,annualBudgetEur:budget});
-    setSelectedIds(valid.selected.map(o=>o.id));
-    setHasGenerated(false);
-    setSaved(false);
-  }
-  function generate() {
-    setSelectedIds(generatedPlan.selected.map(o=>o.id));
-    setHasGenerated(true);
-    setSaved(false);
-  }
-  function save() {
-    localStorage.setItem("roamly-annual-plan-2027",JSON.stringify({adults,budget,mode,selectedIds:visiblePlan.selected.map(o=>o.id)}));
-    setSaved(true);
-  }
-  function load() {
-    try {
-      const raw=localStorage.getItem("roamly-annual-plan-2027");
-      if(!raw) return;
-      const data=JSON.parse(raw);
-      if(Array.isArray(data.adults)) setAdults(data.adults);
-      if(Number.isFinite(data.budget)) setBudget(data.budget);
-      if(data.mode in modeLabels) setMode(data.mode);
-      if(Array.isArray(data.selectedIds)) setSelectedIds(data.selectedIds);
-      setHasGenerated(false);
-      setSaved(true);
-    } catch { setSaved(false); }
-  }
+  const opportunities = useMemo(() => generateOpportunities(built.calendar, { maxDays: 14, maxExtensionDays: 4, minimumDays: 3 }), [built]);
+  const signals = useMemo(() => profileSignals(state), [state]);
+  const plans = useMemo(() => Object.fromEntries(MODES.map((mode) => [
+    mode, optimizeAnnualPlan(built.calendar, opportunities, { mode, annualBudgetEur: h.budgetEur, maxTrips: 8 }),
+  ])) as Record<OptimizationMode, ReturnType<typeof optimizeAnnualPlan>>, [built, opportunities, h.budgetEur]);
+  const plan = plans[state.mode];
+  const accepted = opportunities.filter((o) => state.decisions[o.id] === "accepted");
+  const visible = opportunities.filter((o) => state.decisions[o.id] !== "rejected");
 
-  return <main className="min-h-screen bg-sand text-ink">
-    <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
-      <Link href="/" className="flex items-center gap-2 text-sm font-semibold text-ink/60"><ArrowLeft size={16}/> Roamly home</Link>
-      <div className="flex items-center gap-2 text-xl font-bold"><span className="grid h-8 w-8 place-items-center rounded-xl bg-ink text-white"><Compass size={18}/></span> roamly<span className="-ml-2 text-coral">.</span></div>
-      <button onClick={load} className="rounded-full border border-ink/10 bg-white px-4 py-2 text-xs font-semibold">Load saved plan</button>
-    </header>
-    <div className="mx-auto max-w-6xl px-5 pb-16">
-      <div className="mb-8 rounded-[2rem] bg-ink p-7 text-white md:p-10">
-        <div className="flex items-center gap-2 text-xs font-bold tracking-[.18em] text-[#A9D3D0]"><Sparkles size={14}/> ANNUAL PLANNER · 2027</div>
-        <h1 className="mt-4 max-w-3xl text-4xl font-semibold tracking-tight md:text-5xl">Make your days off go further.</h1>
-        <p className="mt-4 max-w-2xl text-sm leading-6 text-white/65">A deterministic planner that finds date windows and selects a compatible set within each adult’s leave allowance and your household budget. School calendars and verified regional holidays are being connected separately; unsupported regions are not silently treated as Bavaria.</p>
-        <div className="mt-7 flex flex-wrap gap-3 text-xs text-white/65"><span className="rounded-full bg-white/10 px-3 py-2"><CalendarDays className="mr-1 inline" size={14}/> {homeRegionCode || homeCountry} · {homeCountry}</span><span className="rounded-full bg-white/10 px-3 py-2"><Users className="mr-1 inline" size={14}/> Per-adult leave limits</span><span className="rounded-full bg-white/10 px-3 py-2">No bookings, no commitments</span>{familyLoaded?<span className="rounded-full bg-white/10 px-3 py-2">Family profile connected</span>:null}</div>
+  function setDecision(opp: Opportunity, decision: "accepted" | "rejected" | "saved") {
+    update((s) => ({ ...s, decisions: { ...s.decisions, [opp.id]: decision } }));
+  }
+  function applyPlan(mode: OptimizationMode) {
+    const ids = new Set(plans[mode].selected.map((o) => o.id));
+    update((s) => ({
+      ...s, mode,
+      decisions: Object.fromEntries(opportunities.map((o) => [o.id, ids.has(o.id) ? "accepted" : s.decisions[o.id] === "rejected" ? "rejected" : "saved"])),
+      selectedOpportunityIds: [...ids],
+    }));
+    setNotice(`${modeLabel(mode)}: ${plans[mode].selected.length} ${t("tripsSelected").toLowerCase()}, ${plans[mode].totalCalendarDays} ${t("daysAway").toLowerCase()}, ${formatEur(language, plans[mode].totalEstimatedCostEur)} (${t("estimate").toLowerCase()}).`);
+  }
+  async function createTrip(opp: Opportunity) {
+    const gate = canCreateDetailedTrip(state);
+    if (!gate.allowed) {
+      setNotice(t("additionalTrip") + " — opening secure checkout…");
+      try {
+        const res = await fetch("/api/stripe/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ successPath: "/year", cancelPath: "/year" }) });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.url) { window.location.assign(data.url); return; }
+        setNotice(`${t("additionalTrip")}. ${data?.error ?? t("notConfigured")} Your plan stays saved locally.`);
+      } catch { setNotice(`${t("additionalTrip")}. ${t("notConfigured")}`); }
+      return;
+    }
+    const suggestions = recommendDestinations(opp, signals, 3);
+    const destination = suggestions[0]?.name ?? "Destination to choose";
+    const trip: TripPlan = {
+      id: newId("trip"), title: `${destination} — ${opp.title}`, startDate: opp.startDate, endDate: opp.endDate,
+      travellers: [
+        ...h.adults.filter((a) => opp.includedAdultIds.includes(a.id)).map((a) => ({ id: a.id, displayName: a.name, ageBand: "adult" as const })),
+        ...h.children.filter((c) => opp.includedChildIds.includes(c.id)).map((c) => ({ id: c.id, displayName: c.name, ageBand: "child" as const })),
+      ],
+      stops: [{ id: newId("stop"), name: destination, countryCode: suggestions[0]?.countryCode ?? "", arrivalDate: opp.startDate, departureDate: opp.endDate }],
+      transportLegs: [], accommodations: [], activities: [], days: [], budgetEur: opp.estimatedCostEur, currency: "EUR",
+    };
+    update((s) => ({ ...s, trips: [...s.trips, trip], tripMeta: { ...s.tripMeta, [trip.id]: { status: "planned", actualBudgetEur: 0, bookings: [], sharedWith: [] } } }));
+    router.push("/trip");
+  }
+  function addCustom() {
+    if (!customStart || !customEnd || customEnd < customStart) { setNotice("Choose valid start/end dates."); return; }
+    update((s) => ({ ...s, closures: [...s.closures, { id: newId("personal"), name: "Personal window", startDate: customStart, endDate: customEnd, kind: "personal" }] }));
+    setNotice("Personal window added; opportunities regenerated.");
+  }
+  const months = Array.from({ length: 12 }, (_, m) => {
+    const events = built.calendar.events.filter((e) => Number(e.startDate.slice(5, 7)) === m + 1);
+    const trips = accepted.filter((o) => Number(o.startDate.slice(5, 7)) === m + 1);
+    return { month: new Date(Date.UTC(state.year, m, 1)).toLocaleDateString(language === "en" ? "en-GB" : language === "it" ? "it-IT" : "de-DE", { month: "short" }), events, trips };
+  });
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 pb-20 pt-8 sm:px-6">
+      <div className="overflow-hidden rounded-[2rem] bg-ink text-white shadow-soft">
+        <div className="grid lg:grid-cols-[1.2fr_.8fr]">
+          <div className="p-7 sm:p-10">
+            <div className="flex items-center gap-2 text-xs font-bold tracking-[.18em] text-[#A9D3D0]"><Sparkles size={14} /> {t("annualPlanner").toUpperCase()} · {state.year}</div>
+            <h1 className="mt-4 text-4xl font-extrabold tracking-tight sm:text-5xl">{t("heroTitle")}</h1>
+            <p className="mt-4 max-w-xl text-sm leading-6 text-white/70">
+              Deterministic calendar and leave calculations per adult, school constraints for children, three optimization modes with explained trade-offs.
+              You accept or reject every suggestion — Roamly never commits for you.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-2 text-xs font-semibold">
+              <span className="rounded-full bg-white/10 px-3 py-2"><CalendarDays className="mr-1 inline" size={14} />{h.city} · {h.region}</span>
+              <Badge kind="verified">{t("verified")}: {built.publicHolidays.sourceName}</Badge>
+              {built.schoolHolidays.supported
+                ? <Badge kind="verified">{t("schoolClosed")}: {built.schoolHolidays.sourceName}</Badge>
+                : <Badge kind="estimate">{t("unsupportedCalendar")}</Badge>}
+            </div>
+          </div>
+          <DestinationPhoto name="Italian Riviera coast" className="min-h-56 lg:min-h-full" />
+        </div>
       </div>
 
-      <section className="grid gap-5 lg:grid-cols-[.8fr_1.2fr]">
+      {built.warnings.length > 0 && (
+        <div className="mt-5 rounded-3xl bg-amber-50 p-5 text-sm leading-6 text-amber-900" role="note">
+          {built.warnings.map((w) => <p key={w}>⚠️ {w}</p>)}
+        </div>
+      )}
+      {notice && <p className="mt-5 rounded-3xl bg-emerald-50 p-5 text-sm font-semibold text-emerald-900" role="status">{notice}</p>}
+
+      <section className="mt-6 grid gap-5 lg:grid-cols-[360px_1fr]">
         <div className="space-y-5">
-          <div className="rounded-3xl bg-white p-6 shadow-soft">
-            <h2 className="text-lg font-semibold">Household availability</h2>
-            <p className="mt-1 text-xs leading-5 text-ink/50">Each adult has an independent annual leave allowance.</p>
-            <div className="mt-5 space-y-4">{adults.map(adult=><label key={adult.id} className="block"><span className="text-xs font-semibold text-ink/55">{adult.name}</span><div className="mt-1 flex items-center gap-3"><input type="range" min="0" max="40" value={adult.annualLeaveDays} onChange={e=>setAllowance(adult.id,Number(e.target.value))} className="w-full accent-[#327C88]"/><strong className="w-14 text-right text-lg">{adult.annualLeaveDays} d</strong></div></label>)}</div>
-            <div className="mt-6 border-t border-ink/5 pt-5"><label className="text-xs font-semibold text-ink/55">Annual household travel budget</label><div className="mt-2 flex items-center gap-2"><span className="text-2xl font-semibold">€</span><input type="number" min="0" step="100" value={budget} onChange={e=>{setBudget(Math.max(0,Number(e.target.value)));setSaved(false)}} className="w-full rounded-xl bg-sand px-3 py-3 text-xl font-semibold outline-none"/></div></div>
-          </div>
-          <div className="rounded-3xl bg-white p-6 shadow-soft">
-            <h2 className="text-lg font-semibold">What matters most?</h2>
-            <div className="mt-4 space-y-2">{(Object.keys(modeLabels) as OptimizationMode[]).map(key=><button key={key} onClick={()=>{setMode(key);setHasGenerated(false);setSaved(false)}} className={`w-full rounded-xl px-4 py-3 text-left text-sm font-semibold ${mode===key?"bg-ocean text-white":"bg-sand text-ink/70"}`}>{modeLabels[key]}</button>)}</div>
-            <button onClick={generate} className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-coral px-5 py-3.5 text-sm font-bold text-white"><Sparkles size={16}/> Optimize my year</button>
-            <button onClick={save} className="mt-2 flex w-full items-center justify-center gap-2 rounded-full border border-ink/10 px-5 py-3 text-sm font-semibold"><Save size={15}/>{saved?"Saved in this browser":"Save this plan"}</button>
-          </div>
+          <Card>
+            <h2 className="font-extrabold">{t("family")} & {t("calendar")}</h2>
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              <label className={labelCls}>{t("year")}
+                <select className={inputCls} value={state.year} onChange={(e) => update((s) => ({ ...s, year: Number(e.target.value) }))}>
+                  {[2026, 2027, 2028].map((y) => <option key={y}>{y}</option>)}
+                </select></label>
+              <label className={labelCls}>{t("country")}
+                <select className={inputCls} value={h.country} onChange={(e) => {
+                  const country = e.target.value;
+                  const region = listRegions(country)[0]?.code ?? "";
+                  update((s) => ({ ...s, household: { ...s.household, country, region } }));
+                }}>{SUPPORTED_MARKETS.map((m) => <option key={m.countryCode} value={m.countryCode}>{m.countryName}</option>)}</select></label>
+              <label className={`${labelCls} col-span-2`}>{t("region")}
+                <select className={inputCls} value={h.region} onChange={(e) => update((s) => ({ ...s, household: { ...s.household, region: e.target.value } }))}>
+                  {listRegions(h.country).map((r) => <option key={r.code} value={r.code}>{r.name} ({r.code})</option>)}
+                </select></label>
+              <label className={`${labelCls} col-span-2`}>{t("homeCity")}
+                <input className={inputCls} value={h.city} onChange={(e) => update((s) => ({ ...s, household: { ...s.household, city: e.target.value } }))} /></label>
+              <label className={`${labelCls} col-span-2`}>{t("householdBudget")} (€)
+                <input type="number" min={0} step={100} className={inputCls} value={h.budgetEur}
+                  onChange={(e) => update((s) => ({ ...s, household: { ...s.household, budgetEur: Math.max(0, Number(e.target.value)) } }))} /></label>
+            </div>
+            <div className="mt-5 space-y-4 border-t border-ink/5 pt-5">
+              {h.adults.map((adult) => (
+                <label key={adult.id} className="block">
+                  <span className="flex justify-between text-xs font-semibold text-ink/60"><span>{adult.name} · {t("leaveAllowance")}</span><strong>{adult.annualLeaveDays}d</strong></span>
+                  <input type="range" min={0} max={50} value={adult.annualLeaveDays} className="mt-1 w-full accent-[#176B87]"
+                    onChange={(e) => update((s) => ({ ...s, household: { ...s.household, adults: s.household.adults.map((a) => a.id === adult.id ? { ...a, annualLeaveDays: Number(e.target.value) } : a) } }))} />
+                  <span className="text-[11px] text-ink/45">{t("leaveUsed")}: {plan.leaveUsedByAdult[adult.id] ?? 0} / {adult.annualLeaveDays}</span>
+                </label>
+              ))}
+            </div>
+            <p className="mt-4 text-xs leading-5 text-ink/50">
+              {t("source")}: {built.publicHolidays.sourceName} ({built.publicHolidays.confidence}).
+              {built.schoolHolidays.supported ? ` School: ${built.schoolHolidays.sourceName}${built.schoolHolidays.verifiedAt ? `, verified ${built.schoolHolidays.verifiedAt}` : ""}.` : ` ${built.schoolHolidays.note}`}
+            </p>
+          </Card>
+
+          <Card>
+            <h2 className="font-extrabold">{t("closures")}</h2>
+            <ul className="mt-3 space-y-2 text-sm">
+              {state.closures.map((c) => (
+                <li key={c.id} className="flex items-center justify-between gap-2 rounded-xl bg-sand px-3 py-2">
+                  <span><strong>{c.name}</strong><span className="block text-xs text-ink/50">{formatDate(language, c.startDate)} – {formatDate(language, c.endDate)}</span></span>
+                  <button aria-label={t("remove")} className="text-red-700" onClick={() => update((s) => ({ ...s, closures: s.closures.filter((x) => x.id !== c.id) }))}><Trash2 size={15} /></button>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-4 grid gap-2">
+              <input className={inputCls} placeholder="Company closure / constraint" value={closureName} onChange={(e) => setClosureName(e.target.value)} />
+              <div className="grid grid-cols-2 gap-2">
+                <input type="date" aria-label="Start" className={inputCls} value={closureStart} onChange={(e) => setClosureStart(e.target.value)} />
+                <input type="date" aria-label="End" className={inputCls} value={closureEnd} onChange={(e) => setClosureEnd(e.target.value)} />
+              </div>
+              <button className="rounded-full bg-ocean px-4 py-2.5 text-xs font-bold text-white"
+                onClick={() => { if (closureName && closureStart && closureEnd && closureEnd >= closureStart) update((s) => ({ ...s, closures: [...s.closures, { id: newId("closure"), name: closureName, startDate: closureStart, endDate: closureEnd, kind: "company-closure" }] })); }}>
+                <Plus className="mr-1 inline" size={14} />{t("add")}
+              </button>
+            </div>
+            <div className="mt-5 border-t border-ink/5 pt-4">
+              <h3 className="text-sm font-extrabold">{t("modifyDates")}</h3>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <input type="date" aria-label="Custom start" className={inputCls} value={customStart} onChange={(e) => setCustomStart(e.target.value)} />
+                <input type="date" aria-label="Custom end" className={inputCls} value={customEnd} onChange={(e) => setCustomEnd(e.target.value)} />
+              </div>
+              <button className="mt-2 w-full rounded-full border border-ink/15 px-4 py-2.5 text-xs font-bold" onClick={addCustom}>Add personal window</button>
+            </div>
+          </Card>
+
+          <Card>
+            <h2 className="font-extrabold">{t("whoIsFree")}</h2>
+            <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+              {months.map((m) => (
+                <div key={m.month} className={`rounded-2xl px-2 py-3 ${m.trips.length ? "bg-ocean text-white" : "bg-sand"}`}>
+                  <div className="text-xs font-extrabold">{m.month}</div>
+                  <div className={`mt-1 text-[10px] leading-4 ${m.trips.length ? "text-white/80" : "text-ink/50"}`}>
+                    {m.events.length} holidays{m.trips.length ? ` · ${m.trips.length} trip${m.trips.length > 1 ? "s" : ""}` : ""}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <details className="mt-4">
+              <summary className="cursor-pointer text-xs font-bold text-ocean">{t("calendar")} {state.year} ({built.calendar.events.length})</summary>
+              <ul className="mt-3 max-h-64 space-y-1.5 overflow-y-auto text-xs leading-5 text-ink/65">
+                {built.calendar.events.map((e) => (
+                  <li key={e.id}><strong>{formatDate(language, e.startDate)}{e.endDate !== e.startDate ? ` – ${formatDate(language, e.endDate)}` : ""}</strong> · {e.name} <span className="text-ink/40">({e.kind}, {e.sourceName})</span></li>
+                ))}
+              </ul>
+            </details>
+          </Card>
         </div>
 
         <div className="space-y-5">
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <div className="rounded-2xl bg-white p-4"><div className="text-xs text-ink/45">Breaks selected</div><div className="mt-2 text-3xl font-semibold">{visiblePlan.selected.length}</div></div>
-            <div className="rounded-2xl bg-white p-4"><div className="text-xs text-ink/45">Days away</div><div className="mt-2 text-3xl font-semibold">{visiblePlan.totalCalendarDays}</div></div>
-            <div className="rounded-2xl bg-white p-4"><div className="text-xs text-ink/45">Estimated cost</div><div className="mt-2 text-3xl font-semibold">€{visiblePlan.totalEstimatedCostEur.toLocaleString("en-GB")}</div></div>
-            <div className="rounded-2xl bg-white p-4"><div className="text-xs text-ink/45">Budget left</div><div className="mt-2 text-3xl font-semibold">€{visiblePlan.unusedBudgetEur.toLocaleString("en-GB")}</div></div>
-          </div>
-          <div className="rounded-3xl bg-white p-6 shadow-soft">
-            <div className="flex flex-wrap items-end justify-between gap-3"><div><div className="text-xs font-bold tracking-[.16em] text-ocean">CANDIDATE WINDOWS</div><h2 className="mt-2 text-xl font-semibold">Possible breaks in 2027</h2></div><span className="text-xs text-ink/45">{opportunities.length} generated windows</span></div>
-            <div className="mt-5 space-y-3">{opportunities.map(item=>{
-              const active=visiblePlan.selected.some(x=>x.id===item.id);
-              const leaveTotal=Object.values(item.leaveByAdult).reduce((a,b)=>a+b,0);
-              return <article key={item.id} className={`rounded-2xl border p-4 ${active?"border-ocean/35 bg-[#F0F6F4]":"border-ink/10 bg-white"}`}>
-                <div className="flex items-start justify-between gap-3"><div><div className="text-xs font-semibold text-ink/45">{fmt(item.startDate)} – {fmt(item.endDate)}</div><h3 className="mt-1 font-semibold">{item.title}</h3><div className="mt-2 flex flex-wrap gap-2 text-[11px] text-ink/55"><span>{item.calendarDays} calendar days</span><span>·</span><span>{leaveTotal} leave days total</span><span>·</span><span>~€{item.estimatedCostEur.toLocaleString("en-GB")}</span></div></div><button onClick={()=>toggle(item.id)} aria-label={active?"Remove opportunity":"Add opportunity"} className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${active?"bg-ocean text-white":"bg-sand text-ink"}`}>{active?<Check size={17}/>:<span className="text-lg">+</span>}</button></div>
-                <div className="mt-3 flex flex-wrap gap-2">{adults.map(a=><span key={a.id} className="rounded-full bg-white px-2.5 py-1 text-[10px] text-ink/60">{a.name}: {item.leaveByAdult[a.id]??0} leave days</span>)}</div>
-                {(()=>{const suggestions=recommendDestinations(item,travelProfile,2);return suggestions.length>0?<div className="mt-4 border-t border-ink/5 pt-3"><div className="mb-2 flex items-center gap-1.5 text-[10px] font-bold tracking-[.12em] text-ocean"><Compass size={12}/> DESTINATION IDEAS · PROFILE MATCH</div><div className="grid gap-2 sm:grid-cols-2">{suggestions.map(place=><div key={place.name} className="rounded-xl bg-white/80 p-3"><div className="text-xs font-semibold">{place.name} <span className="font-normal text-ink/45">· {place.country}</span></div><p className="mt-1 text-[11px] leading-4 text-ink/55">{place.summary}</p><p className="mt-1 text-[10px] text-ocean">{place.reasons.slice(0,2).join(" · ")}</p>{(()=>{const links=buildDestinationResearchLinks({originCity,destination:place.name,startDate:item.startDate,endDate:item.endDate,adults:item.includedAdultIds.length,children:item.includedChildIds.length,preferredTransportModes:travelProfile?.preferred_transport_modes??[]});return <div className="mt-3 flex flex-wrap gap-3 text-[10px] font-semibold"><a href={links.transport} target="_blank" rel="noreferrer" className="text-ocean underline underline-offset-2">Compare transport</a><a href={links.stays} target="_blank" rel="noreferrer" className="text-ocean underline underline-offset-2">Find stays</a><a href={links.activities} target="_blank" rel="noreferrer" className="text-ocean underline underline-offset-2">Activities</a></div>})()}</div>)}</div></div>:null})()}
-              </article>;
-            })}</div>
-          </div>
-          <div className="rounded-3xl bg-[#E8EFEA] p-6">
-            <h3 className="font-semibold">Leave usage by adult</h3>
-            <div className="mt-4 space-y-3">{adults.map(a=>{const used=visiblePlan.leaveUsedByAdult[a.id]??0;return <div key={a.id}><div className="mb-1 flex justify-between text-xs"><span>{a.name}</span><strong>{used} / {a.annualLeaveDays} days</strong></div><div className="h-2 overflow-hidden rounded-full bg-white"><div className="h-full rounded-full bg-leaf" style={{width:`${a.annualLeaveDays?Math.min(100,used/a.annualLeaveDays*100):0}%`}}/></div></div>})}</div>
-          </div>
+          <Card>
+            <h2 className="font-extrabold">{t("compareModes")}</h2>
+            <div className="mt-4 grid gap-3 md:grid-cols-3">
+              {MODES.map((mode) => {
+                const p = plans[mode];
+                const co2 = p.selected.reduce((sum, o) => sum + (o.estimatedCo2eKg ?? 0), 0);
+                return (
+                  <article key={mode} className={`rounded-3xl border-2 p-5 ${state.mode === mode ? "border-ocean bg-sky/40" : "border-ink/10"}`}>
+                    <h3 className="font-extrabold">{modeLabel(mode)}</h3>
+                    <dl className="mt-3 space-y-1.5 text-sm">
+                      <div className="flex justify-between"><dt className="text-ink/55">{t("daysAway")}</dt><dd className="font-extrabold">{p.totalCalendarDays}</dd></div>
+                      <div className="flex justify-between"><dt className="text-ink/55">{t("tripsSelected")}</dt><dd className="font-bold">{p.selected.length}</dd></div>
+                      <div className="flex justify-between"><dt className="text-ink/55">{t("estimatedCost")}</dt><dd className="font-bold">{formatEur(language, p.totalEstimatedCostEur)}</dd></div>
+                      <div className="flex justify-between"><dt className="text-ink/55">{t("budgetRemaining")}</dt><dd className="font-bold">{formatEur(language, p.unusedBudgetEur)}</dd></div>
+                      <div className="flex justify-between"><dt className="text-ink/55">CO₂e</dt><dd className="font-bold">{Math.round(co2)} kg</dd></div>
+                    </dl>
+                    <ul className="mt-3 list-disc space-y-1 pl-4 text-[11px] leading-4 text-ink/55">
+                      {(p.explanations ?? []).slice(0, 3).map((x) => <li key={x}>{x}</li>)}
+                    </ul>
+                    <button onClick={() => applyPlan(mode)} className="mt-4 w-full rounded-full bg-coral px-4 py-2.5 text-xs font-bold text-white">{t("optimizeYear")}</button>
+                  </article>
+                );
+              })}
+            </div>
+            <p className="mt-4 flex items-center gap-2 text-xs text-ink/50"><Leaf size={14} className="text-leaf" />{t("indicativeEstimate")} {t("firstTripFree")}; {t("additionalTrip").toLowerCase()}.</p>
+          </Card>
+
+          <Card>
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <h2 className="font-extrabold">{t("candidateWindows")} {state.year}</h2>
+              <span className="text-xs text-ink/45">{visible.length} / {opportunities.length}</span>
+            </div>
+            <div className="mt-5 space-y-3">
+              {visible.slice(0, 40).map((opp) => {
+                const decision = state.decisions[opp.id];
+                const suggestions = recommendDestinations(opp, signals, 3);
+                const excludedChildren = h.children.filter((c) => !opp.includedChildIds.includes(c.id));
+                return (
+                  <article key={opp.id} className={`rounded-3xl border p-5 ${decision === "accepted" ? "border-ocean/50 bg-sky/30" : "border-ink/10"}`}>
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <div className="text-xs font-bold text-ocean">{formatDate(language, opp.startDate)} – {formatDate(language, opp.endDate)}</div>
+                        <h3 className="mt-1 font-extrabold">{opp.title}</h3>
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          <Badge kind="neutral">{opp.calendarDays} {t("daysAway").toLowerCase()}</Badge>
+                          <Badge kind="estimate">~{formatEur(language, opp.estimatedCostEur)}</Badge>
+                          {opp.estimatedCo2eKg != null && <Badge kind="estimate">{Math.round(opp.estimatedCo2eKg)} kg CO₂e</Badge>}
+                          {opp.includedChildIds.length > 0 && <Badge kind="verified">{t("schoolClosed")}</Badge>}
+                          {excludedChildren.length > 0 && state.profile.withChildren && <Badge kind="estimate">{t("schoolOpenWarning")}: {excludedChildren.map((c) => c.name).join(", ")}</Badge>}
+                        </div>
+                      </div>
+                      <div className="flex gap-1.5">
+                        <button aria-label={t("accept")} title={t("accept")} onClick={() => setDecision(opp, "accepted")} className={`rounded-full p-2.5 ${decision === "accepted" ? "bg-ocean text-white" : "bg-sand"}`}><Check size={16} /></button>
+                        <button aria-label={t("saved")} title={t("saved")} onClick={() => setDecision(opp, "saved")} className={`rounded-full px-3 text-xs font-bold ${decision === "saved" ? "bg-ink text-white" : "bg-sand"}`}>{t("save")}</button>
+                        <button aria-label={t("reject")} title={t("reject")} onClick={() => setDecision(opp, "rejected")} className="rounded-full bg-sand p-2.5"><X size={16} /></button>
+                      </div>
+                    </div>
+                    <p className="mt-3 text-xs leading-5 text-ink/60">
+                      {h.adults.map((a) => `${a.name}: ${opp.leaveByAdult[a.id] ?? 0} leave`).join(" · ")}
+                      {opp.costBreakdown && <> · Transport ~{formatEur(language, opp.costBreakdown.transport)} · Stay ~{formatEur(language, opp.costBreakdown.accommodation)} · Activities/food ~{formatEur(language, opp.costBreakdown.activitiesFood)}</>}
+                    </p>
+                    <p className="mt-1 text-[11px] leading-4 text-ink/45">{opp.explanation.slice(0, 2).join(" ")}</p>
+                    <div className="mt-4 grid gap-2 sm:grid-cols-3">
+                      {suggestions.map((place) => (
+                        <div key={place.name} className="rounded-2xl bg-sand/70 p-3">
+                          <div className="text-xs font-extrabold">{place.name}</div>
+                          <div className="text-[11px] text-ink/50">{place.country} · crowd {place.crowdLevel}/5 · cost {place.costLevel}/5</div>
+                          <div className="mt-1 text-[11px] leading-4 text-ocean">{(place.reasons ?? []).slice(0, 2).join(" · ")}</div>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <button onClick={() => createTrip(opp)} className="rounded-full bg-coral px-5 py-2.5 text-xs font-bold text-white">{t("createTrip")}</button>
+                      <Link href="/discovery" className="rounded-full border border-ink/15 px-5 py-2.5 text-xs font-bold">{t("alternatives")}</Link>
+                      <Link href="/advisor" className="rounded-full border border-ink/15 px-5 py-2.5 text-xs font-bold">{t("navAdvisor")}</Link>
+                    </div>
+                  </article>
+                );
+              })}
+              {visible.length === 0 && <p className="text-sm text-ink/50">{t("empty")}</p>}
+            </div>
+          </Card>
         </div>
       </section>
-      <p className="mt-7 text-xs leading-5 text-ink/45">{visiblePlan.searchComplete ? "Optimizer search completed for this candidate set. " : "Optimizer reached its deterministic search limit; this is the best plan found so far, not a proven global optimum. " }Data coverage note: this is a Bavaria 2027 public-holiday baseline, not yet a complete official calendar feed. School holidays, company closures, local exceptions, part-time schedules and verified source links are not yet integrated. Cost estimates are illustrative, rounded planning estimates—not live prices. The optimizer enforces date overlap, per-adult leave and annual budget constraints for the candidates shown.</p>
     </div>
-  </main>;
+  );
 }

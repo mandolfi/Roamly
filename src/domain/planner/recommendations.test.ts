@@ -9,8 +9,8 @@ describe("profile-aware destination recommendations",()=>{
     expect(result[0].reasons).toContain("on your travel wishlist");
   });
   it("downranks places already visited",()=>{
-    const visited=recommendDestinations(opportunity,{visited_destinations:["Tuscany"]},10);
-    const plain=recommendDestinations(opportunity,{},10);
+    const visited=recommendDestinations(opportunity,{visited_destinations:["Tuscany"]},60);
+    const plain=recommendDestinations(opportunity,{},60);
     expect(visited.findIndex(x=>x.name==="Tuscany")).toBeGreaterThan(plain.findIndex(x=>x.name==="Tuscany"));
   });
   it("uses accommodation and pace preferences",()=>{

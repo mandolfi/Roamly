@@ -1,5 +1,13 @@
 # Map and route data
 
+**Status (2026-12-21):** map + driving-route preview + optional Mapbox
+geocoding implemented; no Mapbox token provisioned yet and the public OSRM
+demo is **not** a production routing service. Configuration lives in
+`.env.example` (`MAPBOX_ACCESS_TOKEN`, `ROUTING_PROVIDER`,
+`ROUTING_BASE_URL`); provisioning steps in `docs/SETUP_CHECKLIST.md` §5.
+Route results are estimates with provenance, never booking-grade ETAs, and
+the driving route must not be presented as multi-modal travel time.
+
 ## Current MVP implementation
 
 - Map rendering: Leaflet 1.9.4 loaded in the browser.
