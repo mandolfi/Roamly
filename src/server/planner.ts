@@ -8,6 +8,7 @@ import { yearSummary, type YearSummary } from "@/domain/planner/summary";
 import { buildVariants, type Variant } from "@/domain/planner/variants";
 import { tripTotals } from "@/domain/trips/totals";
 import type { Trip } from "@/domain/trips/types";
+import { boardFor, type DestinationSearch } from "@/domain/search";
 
 export type DayCell = { d: ISODate; we: boolean; hol?: string; school: boolean; trip?: string; leave: boolean };
 
@@ -19,12 +20,20 @@ export type PlannerData = {
   days: DayCell[];
   periods: Array<Period & { variants: Variant[]; roughBudget: Record<string, number> }>;
   trips: TripLite[];
+  /** Idea board per period id. */
+  boards: Record<string, DestinationSearch>;
+  /** Searches the free plan has left this year; null with the pass. */
+  searchesLeft: number | null;
+  agent: boolean;
   summary: YearSummary;
   school: { missing: boolean; coveredUntil: string | null; unverified: boolean; sources: string[] };
   deadlines: Array<{ tripId: string; tripTitle: string; title: string; cancelBy: string }>;
 };
 
-export function plannerData(h: Household, year: number, trips: Trip[]): PlannerData {
+export function plannerData(
+  h: Household, year: number, trips: Trip[], searches: DestinationSearch[] = [],
+  opts: { searchesLeft: number | null; agent: boolean } = { searchesLeft: null, agent: false },
+): PlannerData {
   const ctx = buildContext(h, [year - 1, year, year + 1]);
   const periods = findPeriods(h, year, ctx).map((p) => {
     const variants = buildVariants(p, h, ctx);
@@ -62,6 +71,11 @@ export function plannerData(h: Household, year: number, trips: Trip[]): PlannerD
       const tt = tripTotals(t, h.budgetRules);
       return { id: t.id, title: t.title, from: t.from, to: t.to, status: t.status, type: t.type, periodId: t.periodId, budget: tt.detailed ?? tt.planned, booked: tt.booked };
     }),
+    boards: Object.fromEntries(periods.flatMap((p) => {
+      const b = boardFor(searches, p.id);
+      return b ? [[p.id, b]] : [];
+    })),
+    ...opts,
     summary: yearSummary(h, year, trips, ctx),
     school: ctx.schoolInfo[year],
     deadlines,

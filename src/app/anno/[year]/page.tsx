@@ -10,12 +10,24 @@ import { fmtDate } from "@/lib/format";
 import { PHOTOS } from "@/lib/photos";
 import { plannerData } from "@/server/planner";
 import { requireHousehold } from "@/server/session";
+import { FREE_SEARCHES } from "@/domain/billing";
+import { agentEnabled } from "@/server/agent/core";
+import { check } from "@/server/billing";
 
-export default async function YearPage({ params }: { params: Promise<{ year: string }> }) {
+// The agent's destination search runs as a server action of this page.
+export const maxDuration = 300;
+
+export default async function YearPage({ params, searchParams }: { params: Promise<{ year: string }>; searchParams: Promise<{ p?: string }> }) {
   const year = Number((await params).year);
+  const { p: openPeriod } = await searchParams;
   if (!Number.isInteger(year) || year < 2025 || year > 2035) notFound();
   const { household, store } = await requireHousehold(`/anno/${year}`);
-  const data = plannerData(household, year, await store.listTrips(household.id));
+  const [trips, searches, access] = await Promise.all([
+    store.listTrips(household.id), store.listSearches(household.id, year), check(store, household.id, "destinationSearch", year),
+  ]);
+  const data = plannerData(household, year, trips, searches, {
+    searchesLeft: access.pass ? null : Math.max(0, FREE_SEARCHES - access.searchesUsed), agent: agentEnabled(),
+  });
   const region = regionByCode(household.regionCode);
   return (
     <Shell>
@@ -53,7 +65,7 @@ export default async function YearPage({ params }: { params: Promise<{ year: str
               )}
             </div>
           )}
-          <Planner data={data} />
+          <Planner data={data} initialPeriod={openPeriod} />
         </Card>
       </div>
     </Shell>

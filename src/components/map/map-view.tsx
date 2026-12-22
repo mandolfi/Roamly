@@ -39,6 +39,8 @@ export default function MapView({ markers, route, selectedId, onSelect, classNam
     }).addTo(map.current);
     layer.current = L.layerGroup().addTo(map.current);
     return () => {
+      // Stop any pan or zoom first: removing a map mid-animation throws inside Leaflet.
+      map.current?.stop();
       map.current?.remove();
       map.current = null;
     };
@@ -62,8 +64,8 @@ export default function MapView({ markers, route, selectedId, onSelect, classNam
     const pts = [...markers.map((x) => [x.lat, x.lng] as [number, number]), ...(route ?? []).map((p) => [p.lat, p.lng] as [number, number])];
     if (pts.length && key !== fitted.current) {
       fitted.current = key;
-      if (pts.length === 1) m.setView(pts[0], 12);
-      else m.fitBounds(L.latLngBounds(pts), { padding: [30, 30], maxZoom: 14 });
+      if (pts.length === 1) m.setView(pts[0], 12, { animate: false });
+      else m.fitBounds(L.latLngBounds(pts), { padding: [30, 30], maxZoom: 14, animate: false });
     }
   }, [markers, route, selectedId, onSelect]);
 

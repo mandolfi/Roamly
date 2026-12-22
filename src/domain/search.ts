@@ -7,8 +7,9 @@ export type DestinationCard = {
   id: string;
   name: string;
   country: string;
-  lat: number;
-  lng: number;
+  /** Missing only for a family's own idea that could not be located. */
+  lat?: number;
+  lng?: number;
   why: string;
   travel: TravelOption[];
   /** Rough budget for the family with the household rules. */
@@ -16,6 +17,8 @@ export type DestinationCard = {
   /** Inputs used for the budget, so the trip can start from them. */
   budgetInput: { transport: number; useCar: boolean; km: number };
   visited: boolean;
+  /** Added by the family, not proposed by the agent. */
+  own?: boolean;
   photoUrl?: string;
   photoCredit?: string;
   sources: string[];
@@ -35,6 +38,8 @@ export type DestinationSearch = {
   messages: SearchMessage[];
   cards: DestinationCard[];
   discarded: DestinationCard[];
+  /** Ideas the family kept for this period. */
+  saved?: DestinationCard[];
   /** Number of tweaks/messages used (max TWEAKS_PER_SEARCH). */
   turns: number;
   chosenId?: string;
@@ -51,3 +56,8 @@ export const TWEAKS = [
   { id: "insolito", label: "Più insolito" },
 ] as const;
 export type TweakId = (typeof TWEAKS)[number]["id"];
+
+/** The period's idea board: the most recently updated search for that period. */
+export function boardFor(searches: DestinationSearch[], periodId: string): DestinationSearch | undefined {
+  return searches.filter((s) => s.periodId === periodId).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+}

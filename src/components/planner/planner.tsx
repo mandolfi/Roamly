@@ -3,21 +3,30 @@ import clsx from "clsx";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
-import type { TripType } from "@/domain/household/types";
+import { STATUS_ORDER } from "@/domain/trips/types";
 import type { Variant } from "@/domain/planner/variants";
-import { addManualPeriodAction, createTripAction, removeManualPeriod, shiftVariantAction, startSearchAction } from "@/app/anno/actions";
+import { addManualPeriodAction, removeManualPeriod, shiftVariantAction } from "@/app/anno/actions";
+import { IdeasBoard } from "./ideas";
 import { Button, euro, inputCls, Notice, Pill } from "@/components/ui";
 import { fmtRange, MONTHS_LONG, STATUS_LABEL, TYPE_LABEL } from "@/lib/format";
 import type { PlannerData } from "@/server/planner";
 
 type P = PlannerData["periods"][number];
 
-const TYPES: TripType[] = ["citta", "mare", "montagna", "roadtrip", "campeggio", "altro"];
+/** Where the family stands with a period: free, ideas, destination chosen, planned. */
+function periodStatus(p: P, data: PlannerData): { label: string; tone: "muted" | "warn" | "blue" | "green" } {
+  const trips = data.trips.filter((t) => t.from <= p.to && t.to >= p.from && t.status !== "idea");
+  if (trips.some((t) => STATUS_ORDER.indexOf(t.status) >= STATUS_ORDER.indexOf("pianificato"))) return { label: "Planned", tone: "green" };
+  if (trips.length) return { label: "Destination chosen", tone: "blue" };
+  const n = data.boards[p.id]?.saved?.length ?? 0;
+  if (n) return { label: n === 1 ? "1 idea" : `${n} ideas`, tone: "warn" };
+  return { label: "Free", tone: "muted" };
+}
 
-export function Planner({ data }: { data: PlannerData }) {
+export function Planner({ data, initialPeriod }: { data: PlannerData; initialPeriod?: string }) {
   const [view, setView] = useState<"calendario" | "elenco">("calendario");
   const firstUseful = data.periods.find((p) => p.kind === "school" && p.to >= new Date().toISOString().slice(0, 10)) ?? data.periods[0];
-  const [selected, setSelected] = useState<string | undefined>(firstUseful?.id);
+  const [selected, setSelected] = useState<string | undefined>(data.periods.some((p) => p.id === initialPeriod) ? initialPeriod : firstUseful?.id);
   const [preChosen, setPreChosen] = useState<string | undefined>();
   const period = data.periods.find((p) => p.id === selected);
   const [draft, setDraft] = useState<Draft>();
@@ -54,7 +63,7 @@ export function Planner({ data }: { data: PlannerData }) {
       </div>
 
       {view === "calendario" ? (
-        <div className="grid md:grid-cols-[1fr_340px]">
+        <div className="grid md:grid-cols-[1fr_380px]">
           <div>
             <p className="px-4 pt-3 text-[13px] text-muted">
               Clicca un periodo colorato per vedere le varianti, oppure un giorno qualsiasi e poi il giorno di rientro per aggiungere vacanze vostre.
@@ -80,7 +89,7 @@ export function Planner({ data }: { data: PlannerData }) {
           </aside>
         </div>
       ) : (
-        <PeriodList data={data} onPick={(pid, vid) => { setSelected(pid); setPreChosen(vid); setView("calendario"); }} />
+        <PeriodList data={data} onPick={(pid, vid) => { setSelected(pid); setPreChosen(vid || undefined); setView("calendario"); }} />
       )}
     </div>
   );
@@ -91,6 +100,11 @@ type Draft = { from: string; to?: string };
 function YearCalendar({ data, selected, draft, dayToPeriod, onSelect, onFree }: {
   data: PlannerData; selected?: P; draft?: Draft; dayToPeriod: Map<string, string>; onSelect: (id: string) => void; onFree: (d: string) => void;
 }) {
+  // A small star on the first day of each period that has saved ideas.
+  const ideaStarts = new Map(data.periods.flatMap((p) => {
+    const n = data.boards[p.id]?.saved?.length ?? 0;
+    return n ? [[p.from, n] as const] : [];
+  }));
   return (
     <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 xl:grid-cols-3">
       {MONTHS_LONG.map((m, mi) => {
@@ -104,6 +118,7 @@ function YearCalendar({ data, selected, draft, dayToPeriod, onSelect, onFree }: 
               {Array.from({ length: offset }, (_, i) => <div key={`o${i}`} />)}
               {days.map((c) => {
                 const pid = dayToPeriod.get(c.d);
+                const ideas = ideaStarts.get(c.d);
                 const inSel = selected && c.d >= selected.from && c.d <= selected.to;
                 const inDraft = draft && c.d >= draft.from && c.d <= (draft.to ?? draft.from);
                 return (
@@ -112,7 +127,7 @@ function YearCalendar({ data, selected, draft, dayToPeriod, onSelect, onFree }: 
                     title={c.hol ?? undefined}
                     onClick={() => (pid ? onSelect(pid) : onFree(c.d))}
                     className={clsx(
-                      "cursor-pointer rounded-[3px] py-[3px] hover:outline hover:outline-1 hover:outline-blue2",
+                      "relative cursor-pointer rounded-[3px] py-[3px] hover:outline hover:outline-1 hover:outline-blue2",
                       c.we && "bg-weekend",
                       c.school && "bg-school",
                       c.hol && "font-bold text-hol",
@@ -123,6 +138,7 @@ function YearCalendar({ data, selected, draft, dayToPeriod, onSelect, onFree }: 
                     )}
                   >
                     {Number(c.d.slice(8, 10))}
+                    {ideas && <span className="absolute -right-0.5 -top-1 text-[9px] leading-none text-[#e0a400]" aria-label={`${ideas} ideas`}>★</span>}
                   </button>
                 );
               })}
@@ -176,7 +192,7 @@ function NewPeriodPanel({ draft, error, data, onCancel, onAdded }: {
 
 function PeriodPanel({ p, data, initialChosen, onRemoved }: { p: P; data: PlannerData; initialChosen?: string; onRemoved: () => void }) {
   const [variants, setVariants] = useState<Variant[]>(p.variants);
-  const [chosen, setChosen] = useState<string | undefined>(initialChosen);
+  const [chosen, setChosen] = useState<string | undefined>(initialChosen ?? (p.variants.find((v) => v.best) ?? p.variants[0])?.id);
   const [pending, start] = useTransition();
   const router = useRouter();
   const trips = data.trips.filter((t) => t.from <= p.to && t.to >= p.from);
@@ -185,6 +201,9 @@ function PeriodPanel({ p, data, initialChosen, onRemoved }: { p: P; data: Planne
     router.refresh();
     onRemoved();
   });
+  const status = periodStatus(p, data);
+  const v = variants.find((x) => x.id === chosen) ?? variants[0];
+  const fixed = trips.find((t) => t.status !== "idea");
   const canShift = p.kind === "school" && (new Date(p.to).getTime() - new Date(p.from).getTime()) / 86_400_000 > 17;
 
   const shift = (i: number, weeks: number) =>
@@ -203,11 +222,13 @@ function PeriodPanel({ p, data, initialChosen, onRemoved }: { p: P; data: Planne
             {p.kind === "school" ? "Scuola chiusa" : p.kind === "bridge" ? "Ponte" : "Periodo aggiunto da te"} · {fmtRange(p.from, p.to)}
           </div>
         </div>
+        <Pill tone={status.tone}>{status.label}</Pill>
       </div>
-      <div className="mt-3 space-y-2">
+      <div className="mt-3 text-xs text-muted">Pick the dates that suit you best. Ideas below use these dates.</div>
+      <div className="mt-1.5 space-y-2">
         {variants.map((v, i) => (
           <div key={v.id} className={clsx("rounded-md border bg-white p-3", chosen === v.id ? "border-green bg-[#f2faf6]" : "border-line")}>
-            <button className="w-full text-left" onClick={() => setChosen(chosen === v.id ? undefined : v.id)}>
+            <button className="w-full text-left" onClick={() => setChosen(v.id)}>
               <div className="flex items-center justify-between gap-2">
                 <span className="font-bold">{v.label}</span>
                 {v.best ? <Pill>migliore resa</Pill> : <Pill tone="muted">0 gg scuola persi</Pill>}
@@ -223,11 +244,19 @@ function PeriodPanel({ p, data, initialChosen, onRemoved }: { p: P; data: Planne
                 <Button disabled={pending} onClick={() => shift(i, 1)} aria-label="Una settimana dopo">settimana dopo ▶</Button>
               </div>
             )}
-            {chosen === v.id && <ChooseTrip p={p} v={v} year={data.year} />}
           </div>
         ))}
         {variants.length === 0 && <Notice>Nessuna variante possibile senza far perdere giorni di scuola.</Notice>}
       </div>
+
+      {v && (
+        <IdeasBoard
+          key={data.boards[p.id]?.updatedAt ?? "new"}
+          target={{ year: data.year, periodId: p.id, from: v.from, to: v.to, label: v.label }}
+          board={data.boards[p.id]} agent={data.agent} searchesLeft={data.searchesLeft}
+          trip={fixed ? { id: fixed.id, title: fixed.title } : undefined}
+        />
+      )}
 
       {p.kind === "manual" && trips.length === 0 && (
         <Button variant="danger" className="mt-3" disabled={pending} onClick={remove}>Rimuovi questo periodo</Button>
@@ -235,7 +264,7 @@ function PeriodPanel({ p, data, initialChosen, onRemoved }: { p: P; data: Planne
 
       {trips.length > 0 && (
         <div className="mt-4 border-t border-dashed border-line pt-3">
-          <h4 className="mb-2 text-[13px] font-bold">Viaggi in questo periodo</h4>
+          <h4 className="mb-2 text-[13px] font-bold">Trips in this period</h4>
           {trips.map((t) => (
             <Link key={t.id} href={`/viaggi/${t.id}`} className="mb-2 block rounded-md border border-line bg-white p-2.5 hover:border-blue2">
               <div className="flex justify-between"><b>{t.title}</b><Pill tone="blue">{STATUS_LABEL[t.status]}</Pill></div>
@@ -248,39 +277,13 @@ function PeriodPanel({ p, data, initialChosen, onRemoved }: { p: P; data: Planne
   );
 }
 
-function ChooseTrip({ p, v, year }: { p: P; v: Variant; year: number }) {
-  const [type, setType] = useState<TripType>("citta");
-  const [title, setTitle] = useState("");
-  const [pending, start] = useTransition();
-  const base = { year, periodId: p.id, from: v.from, to: v.to, label: v.label, type, periodName: p.name };
-  return (
-    <div className="mt-3 border-t border-line pt-3">
-      <div className="mb-2 text-[13px] font-semibold">Che tipo di vacanza?</div>
-      <div className="mb-3 flex flex-wrap gap-1">
-        {TYPES.map((t) => (
-          <button key={t} onClick={() => setType(t)} className={clsx("rounded-md border px-2 py-1 text-xs font-semibold", type === t ? "border-green bg-green-soft text-[#1d5e4a]" : "border-line text-muted")}>
-            {TYPE_LABEL[t]}
-          </button>
-        ))}
-      </div>
-      <Button variant="primary" className="w-full" disabled={pending} onClick={() => start(() => startSearchAction(base))}>
-        Trova la meta con l'agente →
-      </Button>
-      <div className="mt-2 flex gap-1.5">
-        <input className={inputCls} placeholder="Ho già un'idea: es. Firenze" value={title} onChange={(e) => setTitle(e.target.value)} />
-        <Button disabled={pending || !title.trim()} onClick={() => start(() => createTripAction({ ...base, title }))}>Crea</Button>
-      </div>
-    </div>
-  );
-}
-
 function PeriodList({ data, onPick }: { data: PlannerData; onPick: (periodId: string, variantId: string) => void }) {
   return (
     <div className="divide-y divide-line bg-white px-4">
       {data.periods.map((p) => {
         const trips = data.trips.filter((t) => t.from <= p.to && t.to >= p.from);
         return (
-          <div key={p.id} className="grid gap-3 py-3 md:grid-cols-[170px_1fr_240px] md:items-center">
+          <div key={p.id} className="grid gap-3 py-3 md:grid-cols-[170px_1fr_260px] md:items-center">
             <div>
               <div className="font-bold">{p.name}</div>
               <div className="text-xs text-muted">{fmtRange(p.from, p.to)}</div>
@@ -294,9 +297,14 @@ function PeriodList({ data, onPick }: { data: PlannerData; onPick: (periodId: st
               ))}
             </div>
             <div className="text-[13px]">
+              <div className="mb-1"><Pill tone={periodStatus(p, data).tone}>{periodStatus(p, data).label}</Pill></div>
               {trips.length ? trips.map((t) => (
                 <Link key={t.id} href={`/viaggi/${t.id}`} className="block hover:underline"><b>{t.title}</b> <span className="text-muted">· {euro(t.budget)}</span></Link>
-              )) : <span className="text-muted">Nessun viaggio</span>}
+              )) : (data.boards[p.id]?.saved?.length ?? 0) > 0 ? (
+                <button onClick={() => onPick(p.id, "")} className="text-left hover:underline">
+                  {data.boards[p.id]!.saved!.map((c) => `★ ${c.name}`).join("  ")}
+                </button>
+              ) : <span className="text-muted">No ideas yet</span>}
             </div>
           </div>
         );
