@@ -30,6 +30,8 @@ npm run lint && npm run typecheck && npm test && npm run build
 
 ## Messa in produzione
 
+Guida passo passo: [docs/produzione.md](docs/produzione.md). In breve:
+
 1. **Supabase**: un progetto nuovo e vuoto (lo schema è diverso da quello della vecchia app). Eseguire `supabase/migrations/0001_init.sql` nell'SQL editor. Attivare il provider Google in Authentication e aggiungere `https://<dominio>/auth/callback` tra i redirect.
 2. **Google Cloud**: client OAuth "Web" con redirect `https://<progetto>.supabase.co/auth/v1/callback`.
 3. **Vercel** (Production): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `NEXT_PUBLIC_APP_URL`, `ANTHROPIC_API_KEY`.
