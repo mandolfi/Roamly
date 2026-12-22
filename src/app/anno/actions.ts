@@ -59,15 +59,18 @@ export async function startSearchAction(c: Chosen) {
   redirect(`/cerca/${s.id}`);
 }
 
-export async function addManualPeriod(form: FormData) {
-  const { household, store } = await requireHousehold();
-  const from = String(form.get("from"));
-  const to = String(form.get("to"));
-  const name = String(form.get("name") ?? "").trim().slice(0, 60) || "Periodo libero";
-  if (!isDate(from) || !isDate(to) || from > to) return;
-  household.manualPeriods = [...household.manualPeriods, { id: randomUUID().slice(0, 8), name, from, to }];
+/** Adds holidays the family picked in the calendar. Refuses ranges that overlap an existing period. */
+export async function addManualPeriodAction(year: number, input: { name: string; from: ISODate; to: ISODate }): Promise<{ id: string } | { error: string }> {
+  const { from, to } = input;
+  if (!isDate(from) || !isDate(to) || from > to || from.slice(0, 4) !== String(year)) return { error: "Date non valide." };
+  const { household, store, ctx } = await periodFor(year, "");
+  const clash = findPeriods(household, year, ctx).find((p) => p.from <= to && from <= p.to);
+  if (clash) return { error: `Si sovrappone a «${clash.name}»: sceglilo direttamente nel calendario.` };
+  const id = randomUUID().slice(0, 8);
+  household.manualPeriods = [...household.manualPeriods, { id, name: input.name.trim().slice(0, 60) || "Vacanze", from, to }];
   await store.saveHousehold(household);
-  revalidatePath(`/anno/${from.slice(0, 4)}`);
+  revalidatePath(`/anno/${year}`);
+  return { id: `manual:${id}` };
 }
 
 export async function removeManualPeriod(id: string, year: number) {

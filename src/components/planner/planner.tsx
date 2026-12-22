@@ -1,10 +1,11 @@
 "use client";
 import clsx from "clsx";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import type { TripType } from "@/domain/household/types";
 import type { Variant } from "@/domain/planner/variants";
-import { createTripAction, shiftVariantAction, startSearchAction } from "@/app/anno/actions";
+import { addManualPeriodAction, createTripAction, removeManualPeriod, shiftVariantAction, startSearchAction } from "@/app/anno/actions";
 import { Button, euro, inputCls, Notice, Pill } from "@/components/ui";
 import { fmtRange, MONTHS_LONG, STATUS_LABEL, TYPE_LABEL } from "@/lib/format";
 import type { PlannerData } from "@/server/planner";
@@ -19,6 +20,17 @@ export function Planner({ data }: { data: PlannerData }) {
   const [selected, setSelected] = useState<string | undefined>(firstUseful?.id);
   const [preChosen, setPreChosen] = useState<string | undefined>();
   const period = data.periods.find((p) => p.id === selected);
+  const [draft, setDraft] = useState<Draft>();
+  const [draftError, setDraftError] = useState<string>();
+
+  /** First click on a free day starts new holidays, second click sets the last day. */
+  const pickFree = (d: string) => {
+    setDraftError(undefined);
+    if (!draft || draft.to || d < draft.from) { setDraft({ from: d }); return; }
+    const clash = data.periods.find((p) => p.from <= d && draft.from <= p.to);
+    if (clash) { setDraftError(`Si sovrappone a «${clash.name}»: sceglilo direttamente nel calendario.`); setDraft({ from: d }); return; }
+    setDraft({ from: draft.from, to: d });
+  };
 
   const dayToPeriod = useMemo(() => {
     const m = new Map<string, string>();
@@ -42,10 +54,29 @@ export function Planner({ data }: { data: PlannerData }) {
       </div>
 
       {view === "calendario" ? (
-        <div className="grid lg:grid-cols-[1fr_360px]">
-          <YearCalendar data={data} selected={period} dayToPeriod={dayToPeriod} onSelect={(id) => { setSelected(id); setPreChosen(undefined); }} />
-          <aside className="border-t border-line bg-[#fbfcfc] p-4 lg:border-l lg:border-t-0">
-            {period ? <PeriodPanel key={period.id + (preChosen ?? "")} p={period} data={data} initialChosen={preChosen} /> : <p className="text-muted">Clicca un periodo colorato nel calendario.</p>}
+        <div className="grid md:grid-cols-[1fr_340px]">
+          <div>
+            <p className="px-4 pt-3 text-[13px] text-muted">
+              Clicca un periodo colorato per vedere le varianti, oppure un giorno qualsiasi e poi il giorno di rientro per aggiungere vacanze vostre.
+            </p>
+            <YearCalendar
+              data={data} selected={draft ? undefined : period} draft={draft} dayToPeriod={dayToPeriod}
+              onSelect={(id) => { setSelected(id); setPreChosen(undefined); setDraft(undefined); setDraftError(undefined); }}
+              onFree={pickFree}
+            />
+          </div>
+          <aside className="border-t border-line bg-[#fbfcfc] p-4 md:sticky md:top-14 md:max-h-[calc(100vh-3.5rem)] md:self-start md:overflow-y-auto md:border-l md:border-t-0">
+            {draft || draftError ? (
+              <NewPeriodPanel
+                key={`${draft?.from}-${draft?.to}`} draft={draft} error={draftError} data={data}
+                onCancel={() => { setDraft(undefined); setDraftError(undefined); }}
+                onAdded={(id) => { setDraft(undefined); setSelected(id); }}
+              />
+            ) : period ? (
+              <PeriodPanel key={period.id + (preChosen ?? "")} p={period} data={data} initialChosen={preChosen} onRemoved={() => setSelected(undefined)} />
+            ) : (
+              <p className="text-muted">Clicca un periodo colorato nel calendario, oppure un giorno libero per aggiungere vacanze vostre.</p>
+            )}
           </aside>
         </div>
       ) : (
@@ -55,9 +86,13 @@ export function Planner({ data }: { data: PlannerData }) {
   );
 }
 
-function YearCalendar({ data, selected, dayToPeriod, onSelect }: { data: PlannerData; selected?: P; dayToPeriod: Map<string, string>; onSelect: (id: string) => void }) {
+type Draft = { from: string; to?: string };
+
+function YearCalendar({ data, selected, draft, dayToPeriod, onSelect, onFree }: {
+  data: PlannerData; selected?: P; draft?: Draft; dayToPeriod: Map<string, string>; onSelect: (id: string) => void; onFree: (d: string) => void;
+}) {
   return (
-    <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 xl:grid-cols-3">
       {MONTHS_LONG.map((m, mi) => {
         const days = data.days.filter((c) => Number(c.d.slice(5, 7)) === mi + 1);
         const offset = (new Date(`${days[0].d}T00:00:00Z`).getUTCDay() + 6) % 7;
@@ -70,21 +105,21 @@ function YearCalendar({ data, selected, dayToPeriod, onSelect }: { data: Planner
               {days.map((c) => {
                 const pid = dayToPeriod.get(c.d);
                 const inSel = selected && c.d >= selected.from && c.d <= selected.to;
+                const inDraft = draft && c.d >= draft.from && c.d <= (draft.to ?? draft.from);
                 return (
                   <button
                     key={c.d}
                     title={c.hol ?? undefined}
-                    disabled={!pid}
-                    onClick={() => pid && onSelect(pid)}
+                    onClick={() => (pid ? onSelect(pid) : onFree(c.d))}
                     className={clsx(
-                      "rounded-[3px] py-[3px] disabled:cursor-default",
+                      "cursor-pointer rounded-[3px] py-[3px] hover:outline hover:outline-1 hover:outline-blue2",
                       c.we && "bg-weekend",
                       c.school && "bg-school",
                       c.hol && "font-bold text-hol",
                       c.trip && "!bg-blue2 text-white",
                       c.leave && "shadow-[inset_0_-3px_0_var(--color-leave)]",
                       inSel && "outline outline-2 -outline-offset-1 outline-blue",
-                      pid && "cursor-pointer hover:outline hover:outline-1 hover:outline-blue2",
+                      inDraft && "!bg-leave text-ink",
                     )}
                   >
                     {Number(c.d.slice(8, 10))}
@@ -105,11 +140,51 @@ function leaveText(v: Variant, adults: PlannerData["household"]["adults"]) {
   return adults.map((a) => `${a.name} ${v.leave[a.id]}`).join(" · ") + " ferie";
 }
 
-function PeriodPanel({ p, data, initialChosen }: { p: P; data: PlannerData; initialChosen?: string }) {
+function NewPeriodPanel({ draft, error, data, onCancel, onAdded }: {
+  draft?: Draft; error?: string; data: PlannerData; onCancel: () => void; onAdded: (id: string) => void;
+}) {
+  const [name, setName] = useState("");
+  const [err, setErr] = useState(error);
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  if (!draft) return <div className="space-y-3"><Notice>{error}</Notice><Button onClick={onCancel}>Chiudi</Button></div>;
+  const days = data.days.filter((c) => c.d >= draft.from && c.d <= (draft.to ?? draft.from));
+  const leave = days.filter((c) => !c.we && !c.hol).length;
+  const add = () => start(async () => {
+    const r = await addManualPeriodAction(data.year, { name, from: draft.from, to: draft.to! });
+    if ("error" in r) { setErr(r.error); return; }
+    router.refresh();
+    onAdded(r.id);
+  });
+  return (
+    <div>
+      <h3 className="text-base font-bold">Nuove vacanze</h3>
+      {err && <div className="mt-2"><Notice>{err}</Notice></div>}
+      {!draft.to ? (
+        <p className="mt-2 text-[13px]">Partenza il <b>{fmtRange(draft.from, draft.from)}</b>. Ora clicca il giorno di rientro.</p>
+      ) : (
+        <div className="mt-2 space-y-3">
+          <p className="text-[13px]"><b>{fmtRange(draft.from, draft.to)}</b>: {days.length} giorni, {leave} di ferie{data.household.adults.length > 1 ? " a testa" : ""}.</p>
+          <input className={inputCls} placeholder="Nome, es. Weekend al lago" value={name} onChange={(e) => setName(e.target.value)} />
+          <Button variant="primary" className="w-full" disabled={pending} onClick={add}>{pending ? "Aggiungo…" : "Aggiungi al piano"}</Button>
+        </div>
+      )}
+      <Button variant="ghost" className="mt-2" onClick={onCancel}>Annulla</Button>
+    </div>
+  );
+}
+
+function PeriodPanel({ p, data, initialChosen, onRemoved }: { p: P; data: PlannerData; initialChosen?: string; onRemoved: () => void }) {
   const [variants, setVariants] = useState<Variant[]>(p.variants);
   const [chosen, setChosen] = useState<string | undefined>(initialChosen);
   const [pending, start] = useTransition();
+  const router = useRouter();
   const trips = data.trips.filter((t) => t.from <= p.to && t.to >= p.from);
+  const remove = () => start(async () => {
+    await removeManualPeriod(p.id.replace(/^manual:/, ""), data.year);
+    router.refresh();
+    onRemoved();
+  });
   const canShift = p.kind === "school" && (new Date(p.to).getTime() - new Date(p.from).getTime()) / 86_400_000 > 17;
 
   const shift = (i: number, weeks: number) =>
@@ -153,6 +228,10 @@ function PeriodPanel({ p, data, initialChosen }: { p: P; data: PlannerData; init
         ))}
         {variants.length === 0 && <Notice>Nessuna variante possibile senza far perdere giorni di scuola.</Notice>}
       </div>
+
+      {p.kind === "manual" && trips.length === 0 && (
+        <Button variant="danger" className="mt-3" disabled={pending} onClick={remove}>Rimuovi questo periodo</Button>
+      )}
 
       {trips.length > 0 && (
         <div className="mt-4 border-t border-dashed border-line pt-3">

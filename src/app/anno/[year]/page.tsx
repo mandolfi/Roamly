@@ -5,12 +5,11 @@ import { PhotoHero } from "@/components/photo-hero";
 import { Planner } from "@/components/planner/planner";
 import { SummaryBar } from "@/components/planner/summary-bar";
 import { Shell } from "@/components/shell";
-import { Button, Card, inputCls, Notice } from "@/components/ui";
+import { Card, Notice } from "@/components/ui";
 import { fmtDate } from "@/lib/format";
 import { PHOTOS } from "@/lib/photos";
 import { plannerData } from "@/server/planner";
 import { requireHousehold } from "@/server/session";
-import { addManualPeriod } from "../actions";
 
 export default async function YearPage({ params }: { params: Promise<{ year: string }> }) {
   const year = Number((await params).year);
@@ -46,7 +45,7 @@ export default async function YearPage({ params }: { params: Promise<{ year: str
                   {data.school.coveredUntil
                     ? <>Le vacanze scolastiche dopo il <b>{fmtDate(data.school.coveredUntil)}</b> non sono ancora pubblicate per la tua regione.</>
                     : <>Le vacanze scolastiche {year} della tua regione non sono ancora disponibili.</>}{" "}
-                  Puoi aggiungere i periodi a mano qui sotto o nelle <Link className="underline" href="/famiglia">impostazioni della famiglia</Link>.
+                  Puoi aggiungere le vostre vacanze cliccando i giorni nel calendario, o correggere le date nelle <Link className="underline" href="/famiglia">impostazioni della famiglia</Link>.
                 </Notice>
               )}
               {data.school?.unverified && !data.school.missing && (
@@ -56,15 +55,6 @@ export default async function YearPage({ params }: { params: Promise<{ year: str
           )}
           <Planner data={data} />
         </Card>
-        <details className="mx-4 my-4 sm:mx-0">
-          <summary className="cursor-pointer text-[13px] font-semibold text-blue2">+ Aggiungi un periodo libero a mano</summary>
-          <form action={addManualPeriod} className="mt-2 flex flex-wrap items-end gap-2">
-            <input className={`${inputCls} max-w-56`} name="name" placeholder="es. Weekend al lago" />
-            <input className={`${inputCls} max-w-40`} type="date" name="from" required min={`${year}-01-01`} max={`${year}-12-31`} />
-            <input className={`${inputCls} max-w-40`} type="date" name="to" required min={`${year}-01-01`} max={`${year + 1}-01-15`} />
-            <Button>Aggiungi</Button>
-          </form>
-        </details>
       </div>
     </Shell>
   );
