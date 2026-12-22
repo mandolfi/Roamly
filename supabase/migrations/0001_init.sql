@@ -89,3 +89,13 @@ create policy searches_all on public.searches for all using (public.is_member(ho
 create policy purchases_select on public.purchases for select using (public.is_member(household_id));
 create policy usage_select on public.usage for select using (public.is_member(household_id));
 -- invites and agent_cache: no client policies (service role only).
+
+-- Explicit grants: do not rely on the project's default privileges.
+revoke all on public.households, public.members, public.invites, public.trips, public.searches,
+  public.purchases, public.usage, public.agent_cache from anon, authenticated;
+grant select, update on public.households to authenticated;
+grant select on public.members, public.purchases, public.usage to authenticated;
+grant select, insert, update, delete on public.trips, public.searches to authenticated;
+grant all on public.households, public.members, public.invites, public.trips, public.searches,
+  public.purchases, public.usage, public.agent_cache to service_role;
+grant execute on function public.is_member(uuid) to authenticated, service_role;

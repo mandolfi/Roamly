@@ -102,7 +102,8 @@ export class SupabaseStore implements Store {
     const inv = must(await admin.from("invites").select("household_id, expires_at, used_at").eq("token_hash", tokenHash).maybeSingle()) as
       { household_id: string; expires_at: string; used_at: string | null } | null;
     if (!inv || inv.used_at || inv.expires_at < new Date().toISOString()) return null;
-    must(await admin.from("invites").update({ used_at: new Date().toISOString() }).eq("token_hash", tokenHash).is("used_at", null));
+    const claimed = must(await admin.from("invites").update({ used_at: new Date().toISOString() }).eq("token_hash", tokenHash).is("used_at", null).select("token_hash")) as unknown[];
+    if (!claimed.length) return null; // someone else used it first
     must(await admin.from("members").upsert({ household_id: inv.household_id, user_id: userId, role: "member" }));
     return inv.household_id;
   }
