@@ -7,6 +7,17 @@ Ordine importante: la demo resta accesa finché i passi 1–4 non sono fatti. Si
 
 ---
 
+## Strada breve: riusare il progetto Supabase della vecchia app
+
+Il progetto Supabase della vecchia app ha già il login Google configurato (stesso indirizzo `/auth/callback`) e le sue chiavi sono già su Vercel. Basta:
+
+1. Supabase → **SQL Editor** → **New query** → incolla [`supabase/setup/archive-old-app.sql`](../supabase/setup/archive-old-app.sql) → **Run**. Sposta le tabelle della vecchia app nello schema `legacy`: nessun dato viene cancellato.
+2. **New query** → incolla [`supabase/migrations/0001_init.sql`](../supabase/migrations/0001_init.sql) → **Run**.
+3. Passo 3 (chiave Anthropic) e su Vercel solo `ANTHROPIC_API_KEY` (passo 4).
+4. Passo 5: lo faccio io (tolgo la demo; le chiavi Supabase restano quelle già presenti).
+
+I passi 1 e 2 qui sotto servono solo per un progetto nuovo.
+
 ## 1. Database: nuovo progetto Supabase (≈10 min)
 
 Il vecchio progetto Supabase ha tabelle della vecchia app, incompatibili. Se ne crea uno nuovo e vuoto; il vecchio resta intatto e si può cancellare più avanti.
