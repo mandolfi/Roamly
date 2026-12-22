@@ -6,9 +6,9 @@
   --color-line: #dbe5e9;
   --color-bg: #f5f8f7;
   --color-card: #ffffff;
-  --color-blue: #0b4f6c;
-  --color-blue2: #1d7aa3;
-  --color-green: #2e8b6e;
+  --color-blue: #0e6ba8;
+  --color-blue2: #1689c9;
+  --color-green: #1e9e72;
   --color-green-soft: #d6efe4;
   --color-school: #cfe9dc;
   --color-hol: #e0563b;
@@ -21,11 +21,22 @@
   --radius-lg: 10px;
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-serif: "Noto Serif", Georgia, serif;
+  /* Landing palette: Mediterranean summer */
+  --color-sand: #fff5e1;
+  --color-deep: #06324f;
+  --color-ocean: #0077b6;
+  --color-lagoon: #12b5b0;
+  --color-sun: #ffc53d;
+  --color-coral: #ff6b2c;
+}
+
+@theme inline {
+  --font-display: var(--font-bricolage), system-ui, sans-serif;
 }
 
 html { background: var(--color-bg); color: var(--color-ink); }
 body { font-family: var(--font-sans); font-size: 14px; }
-a { color: inherit; }
+@layer base { a { color: inherit; } }
 :focus-visible { outline: 2px solid var(--color-blue2); outline-offset: 2px; }
 
 /* Print pages (trip PDF, kids mission) */
