@@ -27,8 +27,25 @@ export function Wizard({ locale }: { locale: OnboardingInput["locale"] }) {
   const setAdult = (i: number, p: Partial<A>) => set("adults", d.adults.map((a, j) => (j === i ? { ...a, ...p } : a)));
   const setChild = (i: number, p: Partial<C>) => set("children", d.children.map((c, j) => (j === i ? { ...c, ...p } : c)));
 
-  const canNext = [d.homeCity.trim().length > 1, d.adults.length > 0, true, true, true][step];
-  const submit = () => start(async () => {
+  const missing = (i: number) =>
+    i === 0 && d.homeCity.trim().length < 2 ? "Scrivete la città da cui partite: serve per distanze e tempi di viaggio."
+    : i === 1 && d.adults.length === 0 ? "Aggiungete almeno un adulto."
+    : null;
+  /** Moves to step `to`, stopping at the first earlier step that still misses something. */
+  const go = (to: number) => {
+    for (let i = 0; i < to; i++) {
+      const m = missing(i);
+      if (m) { setStep(i); setError(m); return; }
+    }
+    setError(undefined);
+    setStep(to);
+  };
+  const submit = () => {
+    const bad = [0, 1].map(missing).find(Boolean);
+    if (bad) { go(STEPS.length - 1); return; }
+    send();
+  };
+  const send = () => start(async () => {
     const r = await completeOnboarding(d);
     if (r?.error) setError(r.error);
   });
@@ -37,8 +54,11 @@ export function Wizard({ locale }: { locale: OnboardingInput["locale"] }) {
     <div>
       <ol className="mb-6 flex flex-wrap gap-2 text-[13px]">
         {STEPS.map((s, i) => (
-          <li key={s} className={`rounded-md border px-2.5 py-1 ${i === step ? "border-blue bg-blue text-white" : i < step ? "border-green bg-green-soft text-[#1d5e4a]" : "border-line text-muted"}`}>
-            {i + 1}. {s}
+          <li key={s}>
+            <button type="button" onClick={() => go(i)} aria-current={i === step ? "step" : undefined}
+              className={`rounded-md border px-2.5 py-1 ${i === step ? "border-blue bg-blue text-white" : i < step ? "border-green bg-green-soft text-[#1d5e4a] hover:border-green" : "border-line text-muted hover:border-blue2 hover:text-ink"}`}>
+              {i + 1}. {s}
+            </button>
           </li>
         ))}
       </ol>
@@ -65,7 +85,7 @@ export function Wizard({ locale }: { locale: OnboardingInput["locale"] }) {
             </Field>
           </div>
           <Field label="Città di partenza" hint="Serve per distanze e tempi di viaggio.">
-            <input className={inputCls} value={d.homeCity} placeholder="es. München" onChange={(e) => set("homeCity", e.target.value)} />
+            <input className={inputCls} value={d.homeCity} placeholder="es. München" onChange={(e) => { set("homeCity", e.target.value); setError(undefined); }} />
           </Field>
         </div>
       )}
@@ -175,9 +195,9 @@ export function Wizard({ locale }: { locale: OnboardingInput["locale"] }) {
 
       {error && <div className="mt-4"><Notice>{error}</Notice></div>}
       <div className="mt-8 flex justify-between">
-        <Button type="button" disabled={step === 0} onClick={() => setStep(step - 1)}>Indietro</Button>
+        <Button type="button" disabled={step === 0} onClick={() => go(step - 1)}>Indietro</Button>
         {step < STEPS.length - 1 ? (
-          <Button type="button" variant="primary" disabled={!canNext} onClick={() => setStep(step + 1)}>Avanti</Button>
+          <Button type="button" variant="primary" onClick={() => go(step + 1)}>Avanti</Button>
         ) : (
           <Button type="button" variant="primary" disabled={pending} onClick={submit}>{pending ? "Salvataggio…" : "Crea il nostro anno"}</Button>
         )}
