@@ -53,6 +53,8 @@ export type Household = {
   visited: string[];
   /** Last preferences used for a destination search, offered again next time. */
   searchPrefs?: import("../search").SearchPrefs;
+  /** Ids of in-app notifications the family has dismissed. */
+  dismissed?: string[];
   preferredTypes: TripType[];
   /** Manually added free periods (e.g. a random long weekend). */
   manualPeriods: Array<Range & { id: string; name: string }>;

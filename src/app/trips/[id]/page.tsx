@@ -14,8 +14,9 @@ import { deleteTripAction } from "../actions";
 
 export const maxDuration = 300;
 
-export default async function TripPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function TripPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
   const { id } = await params;
+  const { tab } = await searchParams;
   const { household, store } = await requireHousehold(`/trips/${id}`);
   const trip = await store.getTrip(household.id, id);
   if (!trip) notFound();
@@ -45,6 +46,7 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
       </PhotoHero>
       <TripView
         trip={trip}
+        initialTab={tab}
         rules={household.budgetRules}
         home={home}
         pass={access.pass}
