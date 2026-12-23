@@ -4,7 +4,7 @@ Goal: accept a year plan, let the agent build each trip, then book it step by st
 
 ## Decided
 - **The family pays.** No agent ever books or pays. Booking is assisted: one link at a time.
-- **Confirmations arrive by paste or PDF upload only.** No Gmail access, no inbound mail address.
+- **Confirmations arrive by paste or PDF upload only.** No access to mail or calendars, no inbound mail address.
 - Same rules as phase 1: EN/IT/DE for every new text, one branch and one merge into `claude/cr-batch` per CR.
 
 ## Approaches considered
@@ -24,7 +24,7 @@ Goal: accept a year plan, let the agent build each trip, then book it step by st
 | # | CR | Size | Needs from the owner | Status |
 |---|----|------|----------------------|--------|
 | 1 | CR-09 Browser tests in the repository and in CI | S | nothing | todo |
-| 2 | CR-10 Subscribable calendar | S | nothing | todo |
+| 2 | CR-10 Save to calendar after each booking | S | nothing | todo |
 | 3 | CR-11 Email reminders | M | mail service account, own domain, one SQL script | todo |
 | 4 | CR-12 Measure the agent's cost | S | one SQL script | todo |
 | 5 | CR-13 Propose my year | M | nothing | todo |
@@ -40,11 +40,12 @@ Goal: accept a year plan, let the agent build each trip, then book it step by st
 fake agent; run in `.github/workflows/ci.yml`, which also runs on `claude/**` branches.
 **Accept:** `npm run e2e` passes locally and in CI from a clean checkout.
 
-## CR-10 · Subscribable calendar
-**What:** a private `.ics` address for the family (Google, Apple, Outlook): trips, "tickets on sale" days (`bookFrom`) and free
-cancellation deadlines (`cancelBy`, lodging `freeCancellationUntil`). Created, copied and revoked from Account.
-**Rules:** unguessable token, only its hash stored; event titles carry no confirmation numbers or prices.
-**Accept:** subscribing shows trips and deadlines; a date change appears at the next refresh; a revoked address returns 404.
+## CR-10 · Save to calendar after each booking
+**What:** once an item is booked, two buttons: "Save the event" (flight, stay, visit: dates, place) and "Save the cancellation
+deadline" (the last free day, with an alert 2 days before). Each opens a ready appointment (`.ics` file or prefilled Google
+Calendar page) that the person saves. Also available later from the bookings list.
+**Rules:** Roamly has no access to calendars or mail; no subscription address. No button for a deadline that does not exist.
+**Accept:** both appointments open with the right dates in Google, Apple and Outlook; they also work for bookings entered by hand.
 
 ## CR-11 · Email reminders
 **What:** a daily scheduled job mails: tickets go on sale (that day), free cancellation ends (7 days and 2 days before), a trip
