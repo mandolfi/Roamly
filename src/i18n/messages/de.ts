@@ -631,4 +631,6 @@ export const de: Record<string, string> = {
   "Trip starts on {date}: {n} still to book": "Die Reise beginnt am {date}: {n} noch zu buchen",
   "Dismiss": "Ausblenden",
   "{n} notifications": "{n} Mitteilungen",
+  "The agent has reached this month’s limit for your family. It starts again next month.": "Der Agent hat das Monatslimit eurer Familie erreicht. Nächsten Monat geht es weiter.",
+  "Agent use this month: {n} runs, about {amount} $.": "Agent-Nutzung in diesem Monat: {n} Anfragen, etwa {amount} $.",
 };

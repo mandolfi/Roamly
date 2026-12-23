@@ -94,6 +94,14 @@ export class SupabaseStore implements Store {
     must(await this.admin().from("agent_cache").upsert({ key, value, created_at: new Date().toISOString() }));
   }
 
+  async kvGet<T>(key: string) {
+    const r = must(await this.admin().from("agent_cache").select("value").eq("key", key).maybeSingle()) as { value: T } | null;
+    return r?.value ?? null;
+  }
+  async kvSet(key: string, value: unknown) {
+    await this.cacheSet(key, value);
+  }
+
   async createInvite(hid: string, userId: string, tokenHash: string, expiresAt: string) {
     must(await this.admin().from("invites").insert({ token_hash: tokenHash, household_id: hid, created_by: userId, expires_at: expiresAt }));
   }

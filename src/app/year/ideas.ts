@@ -13,6 +13,7 @@ import { allowedModes, applyPrefs, boardFor, MAX_HOURS, TRAVEL_PREFS, TWEAKS, ty
 import { newTrip } from "@/domain/trips/factory";
 import { photoForPlace } from "@/lib/photos";
 import { agentEnabled } from "@/server/agent/core";
+import { BudgetError, metered } from "@/server/agent/meter";
 import { searchDestinations } from "@/server/agent/tasks";
 import { check } from "@/server/billing";
 import { geocode, roadKmEstimate } from "@/server/geo/geocode";
@@ -90,13 +91,14 @@ export async function findIdeasAction(t: IdeaTarget, input: { tweak?: TweakId; t
 
   let out;
   try {
-    out = await searchDestinations({
+    out = await metered({ store, householdId: household.id, task: "destinations" }, () => searchDestinations({
       household, year: t.year, from: t.from, to: t.to, days, tripType: t.type,
       previous: b.cards, discarded: [...b.discarded, ...b.saved!], messages: b.messages, tweak, text, prefs: effective,
-    });
+    }));
   } catch (e) {
     // A failed run never consumes quota.
     console.error("searchDestinations", e);
+    if (e instanceof BudgetError) return { ok: false, error: "agent", message: (await getT()).t("The agent has reached this month’s limit for your family. It starts again next month.") };
     return { ok: false, error: "agent", message: (await getT()).t("The agent did not answer. Try again in a moment: this search was not counted.") };
   }
 
