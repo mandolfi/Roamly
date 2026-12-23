@@ -24,7 +24,7 @@ export const LodgingZ = z.object({
   lat: coord.lat.optional(), lng: coord.lng.optional(), chosen: z.boolean().optional(),
 });
 
-export const BaseZ = z.object({ id: txt(40), place: PlaceZ, from: date, to: date, lodgings: z.array(LodgingZ).max(20) });
+export const BaseZ = z.object({ id: txt(40), place: PlaceZ, from: date, to: date, lodgings: z.array(LodgingZ).max(30) });
 
 const cost = money.optional();
 export const DayZ = z.object({

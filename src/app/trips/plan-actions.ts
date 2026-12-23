@@ -154,7 +154,9 @@ export async function moreLodgingAction(id: string, baseId: string): Promise<Pla
   const have = new Set([...b.lodgings.map((x) => x.name), ...(fresh.plan?.seen ?? [])].map((n) => n.toLowerCase()));
   const found = out.filter((x) => !have.has(x.name.toLowerCase())).slice(0, TOP_LODGINGS);
   if (!found.length) return { ok: false, error: "agent", message: t("No other places found.") };
-  b.lodgings = [...b.lodgings, ...found.map((x) => ({ ...x, id: randomUUID().slice(0, 8) }))].slice(-30);
+  // The oldest proposals make room, never the chosen one.
+  const all = [...b.lodgings, ...found.map((x) => ({ ...x, id: randomUUID().slice(0, 8) }))];
+  b.lodgings = [...all.filter((x) => x.chosen), ...all.filter((x) => !x.chosen).slice(-29)].slice(0, 30);
   await persist(l, fresh);
   return { ok: true, trip: fresh };
 }

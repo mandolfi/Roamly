@@ -154,6 +154,7 @@ export class FileStore implements Store {
         if (db.members.some((m) => m.householdId === hid)) continue;
         delete db.households[hid];
         removed.push(hid);
+        for (const k of Object.keys(db.cache)) if (k.startsWith(`cost:${hid}:`) || k.startsWith(`yearplan:${hid}:`)) delete db.cache[k];
         for (const [k, t] of Object.entries(db.trips)) if (t.householdId === hid) delete db.trips[k];
         for (const [k, s] of Object.entries(db.searches)) if (s.householdId === hid) delete db.searches[k];
         db.purchases = db.purchases.filter((p) => p.householdId !== hid);
