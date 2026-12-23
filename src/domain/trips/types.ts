@@ -31,9 +31,11 @@ export type Lodging = {
   seenAt?: ISODate;
   central?: boolean;
   freeCancellationUntil?: ISODate;
-  breakfast?: boolean;
-  pool?: boolean;
-  parking?: boolean;
+  /** Perks: true, false, or null when the page did not say. */
+  breakfast?: boolean | null;
+  pool?: boolean | null;
+  parking?: boolean | null;
+  freeCancellation?: boolean | null;
   sleeping?: string;
   rating?: number;
   note?: string;

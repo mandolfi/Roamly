@@ -3,6 +3,7 @@ import clsx from "clsx";
 import { useCallback, useMemo, useState, useTransition } from "react";
 import { MapView, type MapMarker } from "@/components/map";
 import { Notice } from "@/components/ui";
+import type { Party } from "@/domain/trips/lodging";
 import type { BudgetRules } from "@/domain/household/types";
 import type { TripPatch } from "@/domain/trips/schema";
 import type { PoiCategory, Trip } from "@/domain/trips/types";
@@ -29,6 +30,8 @@ export type TripCtx = {
   rules: BudgetRules;
   home: Home;
   people: number;
+  /** Who travels, as booking platforms need it. */
+  party: Party;
   selected: string | null;
   select: (id: string | null) => void;
 };
@@ -43,7 +46,7 @@ const TABS = [
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
-export function TripView(p: { trip: Trip; rules: BudgetRules; home: Home; pass: boolean; agentOn: boolean; people: number }) {
+export function TripView(p: { trip: Trip; rules: BudgetRules; home: Home; pass: boolean; agentOn: boolean; people: number; party: Party }) {
   const [trip, setTrip] = useState(p.trip);
   const [tab, setTab] = useState<TabId>("overview");
   const [selected, select] = useState<string | null>(null);
@@ -77,18 +80,21 @@ export function TripView(p: { trip: Trip; rules: BudgetRules; home: Home; pass: 
     if (p.home) m.push({ id: "home", lat: p.home.lat, lng: p.home.lng, label: `Casa · ${p.home.name}`, color: "#14313f", text: "⌂" });
     trip.stops.forEach((s, i) => m.push({ id: `stop-${i}`, lat: s.lat, lng: s.lng, label: `Tappa ${i + 1}: ${s.name}`, color: "#0b4f6c", text: String(i + 1) }));
     if (trip.destination) m.push({ id: "dest", lat: trip.destination.lat, lng: trip.destination.lng, label: trip.destination.name, color: "#e0563b", text: "★" });
+    // On the lodging tab every proposal is on the map; elsewhere only the chosen one.
     for (const b of trip.bases) {
-      const l = b.lodgings.find((x) => x.chosen);
-      if (l?.lat != null && l.lng != null) m.push({ id: `lodg-${l.id}`, lat: l.lat, lng: l.lng, label: `Alloggio: ${l.name}`, color: "#14313f", text: "🛏" });
+      for (const l of b.lodgings) {
+        if (l.lat == null || l.lng == null || (!l.chosen && tab !== "lodging")) continue;
+        m.push({ id: `lodg-${l.id}`, lat: l.lat, lng: l.lng, label: `${l.chosen ? "Chosen · " : ""}${l.name}`, color: l.chosen ? "#1e9e72" : "#14313f", text: "🛏" });
+      }
     }
     for (const poi of trip.pois) if (cats.has(poi.category)) m.push({ id: `poi-${poi.id}`, lat: poi.lat, lng: poi.lng, label: poi.name, color: POI_CAT[poi.category].color });
     const r = isTour && trip.destination
       ? [...(p.home ? [p.home] : []), ...trip.stops, trip.destination]
       : undefined;
     return { markers: m, route: r };
-  }, [trip, p.home, cats, isTour]);
+  }, [trip, p.home, cats, isTour, tab]);
 
-  const ctx: TripCtx = { trip, update, replace: setTrip, runAgent, agentBusy, pass: p.pass, agentOn: p.agentOn, rules: p.rules, home: p.home, people: p.people, selected, select };
+  const ctx: TripCtx = { trip, update, replace: setTrip, runAgent, agentBusy, pass: p.pass, agentOn: p.agentOn, rules: p.rules, home: p.home, people: p.people, party: p.party, selected, select };
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-4">
