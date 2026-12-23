@@ -16,7 +16,8 @@ export const PoiZ = z.object({
 export const LodgingZ = z.object({
   id: txt(40), name: txt(), kind: z.enum(["hotel", "appartamento", "insolito", "campeggio"]), url,
   priceFrom: money.optional(), priceTotal: money.optional(), seenAt: date.optional(), central: z.boolean().optional(),
-  freeCancellationUntil: date.optional(), breakfast: z.boolean().optional(), pool: z.boolean().optional(), parking: z.boolean().optional(),
+  freeCancellationUntil: date.optional(), breakfast: z.boolean().nullable().optional(), pool: z.boolean().nullable().optional(), parking: z.boolean().nullable().optional(),
+  freeCancellation: z.boolean().nullable().optional(),
   sleeping: txt().optional(), rating: z.number().min(0).max(10).optional(), note: txt(600).optional(),
   lat: coord.lat.optional(), lng: coord.lng.optional(), chosen: z.boolean().optional(),
 });

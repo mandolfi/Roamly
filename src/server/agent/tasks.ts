@@ -160,10 +160,15 @@ Trova 10-14 cose da fare adatte a questa famiglia: musei, attività, natura, pos
 /* ---------- Lodging ---------- */
 
 const KINDS = ["hotel", "appartamento", "insolito", "campeggio"] as const;
+/** Yes, no, or not stated on the page: unknown must stay unknown. */
+const TRI = ["si", "no", "?"] as const;
+const TriZ = z.enum(TRI);
+const tri = (v: (typeof TRI)[number]) => (v === "?" ? null : v === "si");
+
 const LodgZ = z.object({
   lodgings: z.array(z.object({
-    name: z.string(), kind: z.enum(KINDS), url: z.string(), priceFrom: z.number(), central: z.boolean(), breakfast: z.boolean(),
-    pool: z.boolean(), parking: z.boolean(), sleeping: z.string(), rating: z.number(), note: z.string(), lat: z.number(), lng: z.number(),
+    name: z.string(), kind: z.enum(KINDS), url: z.string(), priceFrom: z.number(), central: z.boolean(), breakfast: TriZ,
+    pool: TriZ, parking: TriZ, freeCancellation: TriZ, sleeping: z.string(), rating: z.number(), note: z.string(), lat: z.number(), lng: z.number(),
   })).max(6),
 });
 
@@ -172,14 +177,15 @@ export async function suggestLodging(h: Household, trip: Trip, base: { name: str
   const out = await runAgent({
     system: persona(h),
     prompt: `Famiglia: ${family(h, trip.year)}. Cerca alloggi a ${base.name} (${base.country ?? ""}) dal ${base.from} al ${base.to}. Budget indicativo ~${h.budgetRules.lodgingPerNight} €/notte.
-Proponi 4-6 alloggi: hotel o appartamenti familiari, e almeno uno insolito o avventuroso se esiste (casa sull'albero, fattoria, faro...). Per ognuno: link (pagina ufficiale o del portale vista nei risultati), prezzo indicativo a notte "da", se è in centro, colazione, piscina, parcheggio, come dormirebbe la famiglia. Il prezzo è indicativo: la famiglia inserirà quello vero. Poi chiama proponi_alloggi.`,
+Proponi 4-6 alloggi: hotel o appartamenti familiari, e almeno uno insolito o avventuroso se esiste (casa sull'albero, fattoria, faro...). Per ognuno: link (pagina ufficiale o del portale vista nei risultati), prezzo indicativo a notte "da" per tutta la famiglia, se è in centro, come dormirebbe la famiglia, le coordinate reali. Per colazione inclusa, parcheggio, piscina e cancellazione gratuita rispondi "si" o "no" solo se lo hai visto scritto, altrimenti "?". Il prezzo è indicativo: la famiglia inserirà quello vero. Poi chiama proponi_alloggi.`,
     tool: {
       name: "proponi_alloggi",
       description: "Consegna gli alloggi proposti.",
       input_schema: obj({
         lodgings: arr(obj({
-          name: str, kind: { type: "string", enum: [...KINDS] }, url: str, priceFrom: num, central: bool, breakfast: bool, pool: bool,
-          parking: bool, sleeping: str, rating: { ...num, description: "Voto medio su 10 se visto, altrimenti 0" }, note: str, lat: num, lng: num,
+          name: str, kind: { type: "string", enum: [...KINDS] }, url: str, priceFrom: num, central: bool,
+          breakfast: { type: "string", enum: [...TRI] }, pool: { type: "string", enum: [...TRI] }, parking: { type: "string", enum: [...TRI] },
+          freeCancellation: { type: "string", enum: [...TRI], description: "Cancellazione gratuita possibile per queste date" }, sleeping: str, rating: { ...num, description: "Voto medio su 10 se visto, altrimenti 0" }, note: str, lat: num, lng: num,
         })),
       }),
     },
@@ -187,7 +193,10 @@ Proponi 4-6 alloggi: hotel o appartamenti familiari, e almeno uno insolito o avv
     maxSearches: 6,
   });
   const seenAt = new Date().toISOString().slice(0, 10);
-  return out.lodgings.map((l) => ({ ...l, seenAt, rating: l.rating || undefined }));
+  return out.lodgings.map((l) => ({
+    ...l, seenAt, rating: l.rating || undefined,
+    breakfast: tri(l.breakfast), pool: tri(l.pool), parking: tri(l.parking), freeCancellation: tri(l.freeCancellation),
+  }));
 }
 
 /* ---------- Kids mission ---------- */

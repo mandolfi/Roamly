@@ -48,6 +48,7 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
         pass={access.pass}
         agentOn={agentEnabled()}
         people={trip.travellers.length || household.adults.length + household.children.length}
+        party={{ adults: household.adults.length, childAges: household.children.map((c) => Math.max(0, trip.year - c.birthYear)) }}
       />
       <form action={deleteTripAction.bind(null, trip.id)} className="mx-auto max-w-7xl px-4 pb-8 text-right">
         <button className="text-xs text-muted hover:text-hol">Elimina questo viaggio</button>
