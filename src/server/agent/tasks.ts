@@ -110,6 +110,50 @@ export async function searchDestinations(i: SearchInput): Promise<SearchOut> {
   return runAgent({ system: persona(h), prompt: lines.filter(Boolean).join("\n"), tool: searchTool, schema: SearchOutZ, maxSearches: 6 });
 }
 
+/* ---------- A whole year at once ---------- */
+
+export type YearSlotInput = { periodId: string; name: string; from: string; to: string; days: number };
+
+const TRIP_TYPES = ["citta", "mare", "montagna", "roadtrip", "campeggio", "altro"] as const;
+const YearZ = z.object({ items: z.array(DestZ.extend({ periodId: z.string(), type: z.enum(TRIP_TYPES) })).max(12) });
+export type YearOut = z.infer<typeof YearZ>;
+
+export async function proposeYear(i: { household: Household; year: number; slots: YearSlotInput[]; avoid: string[]; prefs?: SearchPrefs }): Promise<YearOut> {
+  if (fakeAgent()) return fake.year(i.slots, i.avoid);
+  const h = i.household;
+  const lines = [
+    `Famiglia: ${family(h, i.year)}. Partenza da ${h.homeCity}.`,
+    h.preferredTypes.length ? `Vacanze che piacciono: ${h.preferredTypes.map((t) => TYPE_LABEL[t]).join(", ")}.` : "",
+    h.visited.length ? `Già visitati (non riproporli): ${h.visited.join(", ")}.` : "",
+    i.avoid.length ? `Non proporre queste mete: ${i.avoid.join(", ")}.` : "",
+    h.annualBudget ? `Budget di tutto l'anno: ${h.annualBudget} €.` : "",
+    `Regola di budget della famiglia: alloggio ~${h.budgetRules.lodgingPerNight} €/notte, spese ~${h.budgetRules.spendPerDay} €/giorno.`,
+    ...prefLines(i.prefs),
+    "Periodi (le date sono fisse):",
+    ...i.slots.map((s) => `- periodId ${s.periodId}: ${s.name}, ${fmtRange(s.from, s.to, "it")} ${i.year} (${s.days} giorni)`),
+    "Proponi una sola meta per ogni periodo, adatta alla stagione e alla durata, variando il tipo di vacanza durante l'anno. Poi chiama proponi_anno.",
+  ];
+  return runAgent({
+    system: persona(h),
+    prompt: lines.filter(Boolean).join("\n"),
+    tool: {
+      name: "proponi_anno",
+      description: "Consegna una meta per ogni periodo.",
+      input_schema: obj({
+        items: arr(obj({
+          periodId: str, type: { type: "string", enum: [...TRIP_TYPES] }, name: str, country: str, lat: num, lng: num,
+          why: { ...str, description: "Una o due frasi: perché in questo periodo" },
+          travel: arr(obj({ mode: { type: "string", enum: ["auto", "treno", "aereo"] }, hours: num, km: num })),
+          transportCost: { ...num, description: "Treno o volo andata e ritorno per tutta la famiglia, 0 se in auto" },
+          sources: arr(str),
+        })),
+      }),
+    },
+    schema: YearZ,
+    maxSearches: 8,
+  });
+}
+
 /* ---------- Stops along the route ---------- */
 
 const StopsZ = z.object({ stops: z.array(z.object({ name: z.string(), lat: z.number(), lng: z.number(), why: z.string() })).max(3) });

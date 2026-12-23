@@ -60,3 +60,17 @@ test("agent use is shown on the account", async ({ page }) => {
   await page.goto("/account");
   await expect(page.getByText(/Agent use this month: 1 runs/)).toBeVisible();
 });
+
+test("propose my year: nothing exists until the family accepts", async ({ page }) => {
+  const year = await newFamily(page);
+  await buyYearPass(page, year);
+  await page.goto(`/year/${year}/plan`);
+  await page.getByRole("button", { name: "Propose my year" }).click();
+  await expect(page.getByRole("button", { name: "Accept the plan" })).toBeVisible();
+  await page.goto("/trips");
+  await expect(page.locator('a[href^="/trips/"]')).toHaveCount(0);
+  await page.goto(`/year/${year}/plan`);
+  await page.getByRole("button", { name: "Accept the plan" }).click();
+  await page.waitForURL("**/trips");
+  await expect(page.locator('a[href^="/trips/"]').first()).toBeVisible();
+});

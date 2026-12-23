@@ -633,4 +633,13 @@ export const de: Record<string, string> = {
   "{n} notifications": "{n} Mitteilungen",
   "The agent has reached this month’s limit for your family. It starts again next month.": "Der Agent hat das Monatslimit eurer Familie erreicht. Nächsten Monat geht es weiter.",
   "Agent use this month: {n} runs, about {amount} $.": "Agent-Nutzung in diesem Monat: {n} Anfragen, etwa {amount} $.",
+  "Propose my year": "Schlag unser Jahr vor",
+  "One trip per free period, within your leave and without missing school days. Nothing is created until you accept.": "Eine Reise pro freiem Zeitraum, im Rahmen eures Urlaubs und ohne Schultage zu verpassen. Nichts wird angelegt, bevor ihr zustimmt.",
+  "Every period already has a trip.": "Jeder Zeitraum hat schon eine Reise.",
+  "Nothing to create.": "Nichts anzulegen.",
+  "Skip": "Auslassen",
+  "Keep": "Behalten",
+  "Change": "Ändern",
+  "Accept the plan": "Plan annehmen",
+  "Propose again": "Neu vorschlagen",
 };
