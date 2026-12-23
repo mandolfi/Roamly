@@ -5,6 +5,7 @@ import { useT } from "@/i18n/client";
 import { addDays } from "@/domain/calendar/dates";
 import type { Booking, BookingKind } from "@/domain/trips/types";
 import { DateIn, NumIn, TextIn, uid } from "./fields";
+import { CalendarButtons } from "./calendar-buttons";
 import { BOOKING_KIND } from "./meta";
 import type { TripCtx } from "./trip-view";
 
@@ -52,6 +53,8 @@ export function BookingsTab({ c }: { c: TripCtx }) {
                 <label className="text-xs text-muted">{tr("Real price")}<NumIn value={b.realPrice} onCommit={(v) => set(b.id, { realPrice: v })} /></label>
                 <label className="text-xs text-muted">{tr("Confirmation no.")}<TextIn value={b.confirmation} onCommit={(v) => set(b.id, { confirmation: v || undefined })} /></label>
                 <label className={clsx("text-xs", soon ? "font-bold text-hol" : "text-muted")}>{tr("Cancel by")}<DateIn value={b.cancelBy} onCommit={(v) => set(b.id, { cancelBy: v })} /></label>
+                <label className="text-xs text-muted">{tr("From")}<DateIn value={b.on} onCommit={(v) => set(b.id, { on: v })} /></label>
+                <label className="text-xs text-muted">{tr("To")}<DateIn value={b.until} onCommit={(v) => set(b.id, { until: v })} /></label>
                 <label className="text-xs text-muted sm:col-span-2">{tr("Link")}<TextIn value={b.url} placeholder="https://…" onCommit={(v) => (v === "" || /^https?:\/\//.test(v)) && set(b.id, { url: v || undefined })} /></label>
                 <label className="text-xs text-muted sm:col-span-2">{tr("Notes")}<TextIn value={b.note} placeholder={tr("e.g. ask the host…")} onCommit={(v) => set(b.id, { note: v || undefined })} /></label>
               </div>
@@ -60,6 +63,7 @@ export function BookingsTab({ c }: { c: TripCtx }) {
                   {b.bookFrom <= today ? tr("Tickets are on sale: book now, the cheapest fares go first.") : tr("Tickets go on sale around {date}: book then for the best fares.", { date: f.date(b.bookFrom) })}
                 </p>
               )}
+              {b.status === "prenotato" && <div className="md:col-start-2"><CalendarButtons trip={t} booking={b} /></div>}
               <div className="md:col-start-2 flex justify-between text-xs">
                 {b.url ? <a href={b.url} target="_blank" rel="noreferrer" className="text-blue2 underline">{tr("Open the link")}</a> : <span />}
                 <button className="text-muted hover:text-hol" onClick={() => c.update({ bookings: t.bookings.filter((x) => x.id !== b.id) })}>{tr("Delete")}</button>
