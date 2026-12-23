@@ -6,7 +6,7 @@ import { serviceKey, supabaseEnv } from "./env";
 
 export async function supabaseServer() {
   const env = supabaseEnv();
-  if (!env) throw new Error("Supabase non configurato");
+  if (!env) throw new Error("Supabase not configured");
   const store = await cookies();
   return createServerClient(env.url, env.key, {
     cookies: {
@@ -25,6 +25,6 @@ export async function supabaseServer() {
 export function supabaseAdmin() {
   const env = supabaseEnv();
   const key = serviceKey();
-  if (!env || !key) throw new Error("Chiave di servizio Supabase mancante");
+  if (!env || !key) throw new Error("Supabase service key missing");
   return createAdmin(env.url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }

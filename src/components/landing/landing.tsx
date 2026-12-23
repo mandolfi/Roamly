@@ -123,7 +123,7 @@ export function Landing({ locale }: { locale: Locale }) {
             </div>
           ))}
         </div>
-        <Link href="/prezzi" className="mt-5 inline-block font-semibold text-ocean underline underline-offset-4">{c.priceLink}</Link>
+        <Link href="/pricing" className="mt-5 inline-block font-semibold text-ocean underline underline-offset-4">{c.priceLink}</Link>
       </section>
 
       {/* Closing */}
@@ -135,7 +135,7 @@ export function Landing({ locale }: { locale: Locale }) {
           <Link href="/login" className={`${cta} mt-8`}>{c.cta}</Link>
         </div>
       </section>
-      <p className="px-5 py-4 text-center text-[12px] text-deep/50">Foto: Unsplash</p>
+      <p className="px-5 py-4 text-center text-[12px] text-deep/50">{{ it: "Foto", de: "Fotos", en: "Photos" }[locale]}: Unsplash</p>
     </div>
   );
 }

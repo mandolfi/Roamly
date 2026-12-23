@@ -31,9 +31,20 @@ export type Lodging = {
   seenAt?: ISODate;
   central?: boolean;
   freeCancellationUntil?: ISODate;
-  breakfast?: boolean;
-  pool?: boolean;
-  parking?: boolean;
+  /** Perks: true, false, or null when the page did not say. */
+  breakfast?: boolean | null;
+  pool?: boolean | null;
+  parking?: boolean | null;
+  freeCancellation?: boolean | null;
+  /** Where the per-night price was seen (e.g. Booking). */
+  seenOn?: string;
+  /** The hotel's own site, and its price per night when the agent could read it. */
+  officialUrl?: string;
+  directPrice?: number;
+  /** Contact address published by the hotel, for a direct request. */
+  email?: string;
+  /** The exact price entered is an offer from the hotel itself. */
+  directOffer?: boolean;
   sleeping?: string;
   rating?: number;
   note?: string;
@@ -75,6 +86,8 @@ export type Booking = {
   status: "da_prenotare" | "prenotato";
   confirmation?: string;
   cancelBy?: ISODate;
+  /** When tickets go on sale: a reminder to book as soon as they do. */
+  bookFrom?: ISODate;
   note?: string;
 };
 
@@ -90,6 +103,12 @@ export type Trip = {
   status: TripStatus;
   travellers: string[];
   destination?: Place;
+  /** Travel times seen by the agent when the destination was proposed. */
+  travel?: import("../search").TravelOption[];
+  /** How the family decided to get there. */
+  transportMode?: import("./transport").TransportMode;
+  /** Car adventure: stops on the way out only, straight home. */
+  returnDirect?: boolean;
   /** Route stops for tours (in order, excluding home). */
   stops: Place[];
   bases: Base[];

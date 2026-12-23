@@ -16,7 +16,10 @@ export const PoiZ = z.object({
 export const LodgingZ = z.object({
   id: txt(40), name: txt(), kind: z.enum(["hotel", "appartamento", "insolito", "campeggio"]), url,
   priceFrom: money.optional(), priceTotal: money.optional(), seenAt: date.optional(), central: z.boolean().optional(),
-  freeCancellationUntil: date.optional(), breakfast: z.boolean().optional(), pool: z.boolean().optional(), parking: z.boolean().optional(),
+  freeCancellationUntil: date.optional(), breakfast: z.boolean().nullable().optional(), pool: z.boolean().nullable().optional(), parking: z.boolean().nullable().optional(),
+  freeCancellation: z.boolean().nullable().optional(),
+  seenOn: txt(60).optional(), officialUrl: url.optional(), directPrice: money.optional(), email: z.string().email().max(120).optional().or(z.literal("")),
+  directOffer: z.boolean().optional(),
   sleeping: txt().optional(), rating: z.number().min(0).max(10).optional(), note: txt(600).optional(),
   lat: coord.lat.optional(), lng: coord.lng.optional(), chosen: z.boolean().optional(),
 });
@@ -33,7 +36,7 @@ export const DayZ = z.object({
 export const BookingZ = z.object({
   id: txt(40), kind: z.enum(["volo", "treno", "auto", "alloggio", "biglietti", "assicurazione", "altro"]), title: txt(),
   dates: txt(80).optional(), url: url.optional(), seenPrice: money.optional(), realPrice: money.optional(),
-  status: z.enum(["da_prenotare", "prenotato"]), confirmation: txt(80).optional(), cancelBy: date.optional(), note: txt(600).optional(),
+  status: z.enum(["da_prenotare", "prenotato"]), confirmation: txt(80).optional(), cancelBy: date.optional(), bookFrom: date.optional(), note: txt(600).optional(),
 });
 
 /** Fields of a trip the client may change. Ids, household and year never come from the client. */
@@ -42,6 +45,8 @@ export const TripPatchZ = z.object({
   status: z.enum(["idea", "scelto", "in_pianificazione", "pianificato", "prenotato", "fatto"]),
   type: z.enum(["citta", "mare", "montagna", "roadtrip", "campeggio", "altro"]),
   destination: PlaceZ.optional(),
+  transportMode: z.enum(["aereo", "treno", "notte", "auto", "auto_soste"]).optional(),
+  returnDirect: z.boolean().optional(),
   stops: z.array(PlaceZ).max(30),
   bases: z.array(BaseZ).max(30),
   pois: z.array(PoiZ).max(200),

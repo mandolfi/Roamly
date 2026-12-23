@@ -1,15 +1,23 @@
 import type { Metadata } from "next";
+import { getLocale, getT } from "@/i18n";
+import { I18nProvider } from "@/i18n/client";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: "Roamly — l'anno di vacanze della tua famiglia",
-  description: "Pianifica ferie, ponti e viaggi di famiglia senza perdere giorni di scuola.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return {
+    title: t("Roamly — your family's year of holidays"),
+    description: t("Plan leave, long weekends and family trips without missing school days."),
+  };
+}
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const locale = await getLocale();
   return (
-    <html lang="it">
-      <body className="min-h-screen antialiased">{children}</body>
+    <html lang={locale}>
+      <body className="min-h-screen antialiased">
+        <I18nProvider locale={locale}>{children}</I18nProvider>
+      </body>
     </html>
   );
 }

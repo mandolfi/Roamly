@@ -1,4 +1,5 @@
 "use server";
+import { getT } from "@/i18n";
 import { redirect } from "next/navigation";
 import { DEFAULT_BUDGET_RULES, type Adult, type Child, type Household, type TripType } from "@/domain/household/types";
 import { regionByCode } from "@/domain/calendar/regions";
@@ -22,20 +23,21 @@ const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, N
 
 export async function completeOnboarding(input: OnboardingInput): Promise<{ error?: string }> {
   const user = await requireUser("/onboarding");
-  if (!regionByCode(input.regionCode)) return { error: "Regione non valida" };
-  if (!input.adults.length) return { error: "Serve almeno un adulto" };
+  const { t } = await getT();
+  if (!regionByCode(input.regionCode)) return { error: t("Invalid region") };
+  if (!input.adults.length) return { error: t("At least one adult is needed") };
   const store = await getStore();
-  if (await store.householdIdForUser(user.id)) redirect("/anno");
+  if (await store.householdIdForUser(user.id)) redirect("/year");
   const geo = await geocode(input.homeCity);
   const h: Omit<Household, "id"> = {
-    name: input.name.trim().slice(0, 80) || "La nostra famiglia",
+    name: input.name.trim().slice(0, 80) || t("Our family"),
     regionCode: input.regionCode,
     homeCity: input.homeCity.trim().slice(0, 120),
     homeLat: geo?.lat,
     homeLng: geo?.lng,
     adults: input.adults.slice(0, 4).map((a, i) => ({
       id: `a${i + 1}`,
-      name: a.name.trim().slice(0, 40) || `Adulto ${i + 1}`,
+      name: a.name.trim().slice(0, 40) || t("Adult {n}", { n: i + 1 }),
       leavePerYear: clamp(a.leavePerYear, 0, 60),
       carryOver: clamp(a.carryOver, 0, 60),
       workDays: a.workDays.filter((d) => d >= 1 && d <= 7),
@@ -43,7 +45,7 @@ export async function completeOnboarding(input: OnboardingInput): Promise<{ erro
     })),
     children: input.children.slice(0, 8).map((c, i) => ({
       id: `c${i + 1}`,
-      name: c.name.trim().slice(0, 40) || `Figlio ${i + 1}`,
+      name: c.name.trim().slice(0, 40) || t("Child {n}", { n: i + 1 }),
       birthYear: clamp(c.birthYear, 1990, new Date().getFullYear()),
       attends: c.attends,
       canSkip: c.attends === "school" ? false : c.canSkip,
@@ -59,5 +61,5 @@ export async function completeOnboarding(input: OnboardingInput): Promise<{ erro
     createdAt: new Date().toISOString(),
   };
   await store.createHousehold(user.id, h);
-  redirect(`/anno/${new Date().getMonth() >= 9 ? new Date().getFullYear() + 1 : new Date().getFullYear()}`);
+  redirect(`/year/${new Date().getMonth() >= 9 ? new Date().getFullYear() + 1 : new Date().getFullYear()}`);
 }

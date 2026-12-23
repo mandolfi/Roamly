@@ -1,54 +1,60 @@
 import type { SchoolDataset } from "./types";
 
 /**
- * Italian regional calendars 2026/27 as reported by school news portals (Skuola.net, Spaggiari,
- * Orizzonte Insegnanti). Not yet checked against each regional resolution, hence "unverified".
- * Regional bridge days are not included; 2027/28 calendars are not published yet (coveredUntil).
+ * Italian regional calendars 2026/27: last day of lessons and Easter break as reported by school
+ * news portals (Sky TG24, Studenti.it, Newsistruzione, Scuola.net) in December 2026; FVG checked
+ * against DGR 424/2026, Veneto against DGR 712/2026 (end moved from 12 to 8 June). Most regional
+ * resolutions were not read directly, hence still "unverified". "Estate" starts the day after the
+ * last lesson. Regional bridge days are not included except Molise (31 May – 1 June). Calendars
+ * for 2027/28 are not published yet (coveredUntil).
  */
-const SRC = "Portali scolastici (calendari regionali 2026/27), da verificare con la delibera regionale";
+const SRC = "Portali scolastici, dicembre 2026 (calendari regionali 2026/27); delibere FVG 424/2026 e Veneto 712/2026";
 
 export const IT_SCHOOL: SchoolDataset[] = [
   {
     region: "IT-65",
     year: 2027,
     source: SRC,
-    verifiedAt: "2026-12-21",
+    verifiedAt: "2026-12-23",
     status: "unverified",
-    coveredUntil: "2027-04-30",
+    coveredUntil: "2027-08-31",
     blocks: [
       { name: "Natale", from: "2027-01-01", to: "2027-01-06" },
       { name: "Pasqua", from: "2027-03-25", to: "2027-03-30" },
+      { name: "Estate", from: "2027-06-10", to: "2027-08-31" },
     ],
   },
   {
     region: "IT-77",
     year: 2027,
     source: SRC,
-    verifiedAt: "2026-12-21",
+    verifiedAt: "2026-12-23",
     status: "unverified",
-    coveredUntil: "2027-04-30",
+    coveredUntil: "2027-08-31",
     blocks: [
       { name: "Natale", from: "2027-01-01", to: "2027-01-06" },
       { name: "Pasqua", from: "2027-03-25", to: "2027-03-30" },
+      { name: "Estate", from: "2027-06-09", to: "2027-08-31" },
     ],
   },
   {
     region: "IT-78",
     year: 2027,
     source: SRC,
-    verifiedAt: "2026-12-21",
+    verifiedAt: "2026-12-23",
     status: "unverified",
-    coveredUntil: "2027-04-30",
+    coveredUntil: "2027-08-31",
     blocks: [
       { name: "Natale", from: "2027-01-01", to: "2027-01-06" },
       { name: "Pasqua", from: "2027-03-25", to: "2027-03-30" },
+      { name: "Estate", from: "2027-06-09", to: "2027-08-31" },
     ],
   },
   {
     region: "IT-72",
     year: 2027,
     source: SRC,
-    verifiedAt: "2026-12-21",
+    verifiedAt: "2026-12-23",
     status: "unverified",
     coveredUntil: "2027-08-31",
     blocks: [
@@ -61,7 +67,7 @@ export const IT_SCHOOL: SchoolDataset[] = [
     region: "IT-45",
     year: 2027,
     source: SRC,
-    verifiedAt: "2026-12-21",
+    verifiedAt: "2026-12-23",
     status: "unverified",
     coveredUntil: "2027-08-31",
     blocks: [
@@ -74,43 +80,46 @@ export const IT_SCHOOL: SchoolDataset[] = [
     region: "IT-36",
     year: 2027,
     source: SRC,
-    verifiedAt: "2026-12-21",
+    verifiedAt: "2026-12-23",
     status: "unverified",
-    coveredUntil: "2027-04-30",
+    coveredUntil: "2027-08-31",
     blocks: [
       { name: "Natale", from: "2027-01-01", to: "2027-01-06" },
       { name: "Pasqua", from: "2027-03-25", to: "2027-03-30" },
+      { name: "Estate", from: "2027-06-10", to: "2027-08-31" },
     ],
   },
   {
     region: "IT-62",
     year: 2027,
     source: SRC,
-    verifiedAt: "2026-12-21",
+    verifiedAt: "2026-12-23",
     status: "unverified",
-    coveredUntil: "2027-04-30",
+    coveredUntil: "2027-08-31",
     blocks: [
       { name: "Natale", from: "2027-01-01", to: "2027-01-06" },
       { name: "Pasqua", from: "2027-03-25", to: "2027-03-30" },
+      { name: "Estate", from: "2027-06-09", to: "2027-08-31" },
     ],
   },
   {
     region: "IT-42",
     year: 2027,
     source: SRC,
-    verifiedAt: "2026-12-21",
+    verifiedAt: "2026-12-23",
     status: "unverified",
-    coveredUntil: "2027-04-30",
+    coveredUntil: "2027-08-31",
     blocks: [
       { name: "Natale", from: "2027-01-01", to: "2027-01-06" },
       { name: "Pasqua", from: "2027-03-25", to: "2027-03-30" },
+      { name: "Estate", from: "2027-06-09", to: "2027-08-31" },
     ],
   },
   {
     region: "IT-25",
     year: 2027,
     source: SRC,
-    verifiedAt: "2026-12-21",
+    verifiedAt: "2026-12-23",
     status: "unverified",
     coveredUntil: "2027-08-31",
     blocks: [
@@ -123,7 +132,7 @@ export const IT_SCHOOL: SchoolDataset[] = [
     region: "IT-57",
     year: 2027,
     source: SRC,
-    verifiedAt: "2026-12-21",
+    verifiedAt: "2026-12-23",
     status: "unverified",
     coveredUntil: "2027-08-31",
     blocks: [
@@ -136,19 +145,21 @@ export const IT_SCHOOL: SchoolDataset[] = [
     region: "IT-67",
     year: 2027,
     source: SRC,
-    verifiedAt: "2026-12-21",
+    verifiedAt: "2026-12-23",
     status: "unverified",
-    coveredUntil: "2027-04-30",
+    coveredUntil: "2027-08-31",
     blocks: [
       { name: "Natale", from: "2027-01-01", to: "2027-01-06" },
       { name: "Pasqua", from: "2027-03-25", to: "2027-03-30" },
+      { name: "Ponte", from: "2027-05-31", to: "2027-06-01" },
+      { name: "Estate", from: "2027-06-10", to: "2027-08-31" },
     ],
   },
   {
     region: "IT-21",
     year: 2027,
     source: SRC,
-    verifiedAt: "2026-12-21",
+    verifiedAt: "2026-12-23",
     status: "unverified",
     coveredUntil: "2027-08-31",
     blocks: [
@@ -161,7 +172,7 @@ export const IT_SCHOOL: SchoolDataset[] = [
     region: "IT-75",
     year: 2027,
     source: SRC,
-    verifiedAt: "2026-12-21",
+    verifiedAt: "2026-12-23",
     status: "unverified",
     coveredUntil: "2027-08-31",
     blocks: [
@@ -174,31 +185,33 @@ export const IT_SCHOOL: SchoolDataset[] = [
     region: "IT-88",
     year: 2027,
     source: SRC,
-    verifiedAt: "2026-12-21",
+    verifiedAt: "2026-12-23",
     status: "unverified",
-    coveredUntil: "2027-04-30",
+    coveredUntil: "2027-08-31",
     blocks: [
       { name: "Natale", from: "2027-01-01", to: "2027-01-06" },
       { name: "Pasqua", from: "2027-03-25", to: "2027-03-30" },
+      { name: "Estate", from: "2027-06-09", to: "2027-08-31" },
     ],
   },
   {
     region: "IT-82",
     year: 2027,
     source: SRC,
-    verifiedAt: "2026-12-21",
+    verifiedAt: "2026-12-23",
     status: "unverified",
-    coveredUntil: "2027-04-30",
+    coveredUntil: "2027-08-31",
     blocks: [
       { name: "Natale", from: "2027-01-01", to: "2027-01-06" },
       { name: "Pasqua", from: "2027-03-25", to: "2027-03-30" },
+      { name: "Estate", from: "2027-06-11", to: "2027-08-31" },
     ],
   },
   {
     region: "IT-52",
     year: 2027,
     source: SRC,
-    verifiedAt: "2026-12-21",
+    verifiedAt: "2026-12-23",
     status: "unverified",
     coveredUntil: "2027-08-31",
     blocks: [
@@ -211,7 +224,7 @@ export const IT_SCHOOL: SchoolDataset[] = [
     region: "IT-32-BZ",
     year: 2027,
     source: SRC,
-    verifiedAt: "2026-12-21",
+    verifiedAt: "2026-12-23",
     status: "unverified",
     coveredUntil: "2027-04-30",
     blocks: [
@@ -223,7 +236,7 @@ export const IT_SCHOOL: SchoolDataset[] = [
     region: "IT-32-TN",
     year: 2027,
     source: SRC,
-    verifiedAt: "2026-12-21",
+    verifiedAt: "2026-12-23",
     status: "unverified",
     coveredUntil: "2027-04-30",
     blocks: [
@@ -235,31 +248,33 @@ export const IT_SCHOOL: SchoolDataset[] = [
     region: "IT-55",
     year: 2027,
     source: SRC,
-    verifiedAt: "2026-12-21",
+    verifiedAt: "2026-12-23",
     status: "unverified",
-    coveredUntil: "2027-04-30",
+    coveredUntil: "2027-08-31",
     blocks: [
       { name: "Natale", from: "2027-01-01", to: "2027-01-06" },
       { name: "Pasqua", from: "2027-03-25", to: "2027-03-30" },
+      { name: "Estate", from: "2027-06-09", to: "2027-08-31" },
     ],
   },
   {
     region: "IT-23",
     year: 2027,
     source: SRC,
-    verifiedAt: "2026-12-21",
+    verifiedAt: "2026-12-23",
     status: "unverified",
-    coveredUntil: "2027-04-30",
+    coveredUntil: "2027-08-31",
     blocks: [
       { name: "Natale", from: "2027-01-01", to: "2027-01-06" },
       { name: "Pasqua", from: "2027-03-25", to: "2027-03-30" },
+      { name: "Estate", from: "2027-06-10", to: "2027-08-31" },
     ],
   },
   {
     region: "IT-34",
     year: 2027,
     source: SRC,
-    verifiedAt: "2026-12-21",
+    verifiedAt: "2026-12-23",
     status: "unverified",
     coveredUntil: "2027-08-31",
     blocks: [

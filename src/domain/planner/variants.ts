@@ -18,6 +18,9 @@ export type Variant = {
   best: boolean;
 };
 
+/** How far custom dates may go outside a period; the family sees the cost (leave, school days lost). */
+export const CUSTOM_OVERFLOW_DAYS = 4;
+
 const SHORT = 10;
 const TWO_WEEKS = 17;
 
