@@ -3,6 +3,7 @@ import { addDays } from "@/domain/calendar/dates";
 import type { TripEvent } from "@/domain/trips/plan";
 import type { Lodging, Poi, Trip } from "@/domain/trips/types";
 import type { RouteOut } from "./plan";
+import type { DocumentInput, RawConfirmation } from "./confirmation";
 import type { KidsMission, SearchInput, SearchOut, StopsOut, YearOut, YearSlotInput } from "./tasks";
 
 /** Deterministic answers used only in local development (ROAMLY_FAKE_AGENT=1). */
@@ -48,6 +49,21 @@ export function year(slots: YearSlotInput[], avoid: string[]): YearOut {
         travel: [{ mode: "auto" as const, hours: Math.round((p.km / 85) * 10) / 10, km: p.km }], transportCost: 0, sources: [],
       };
     }),
+  };
+}
+
+/** A rough reader for local development: enough to try the flow with a sample confirmation. */
+export function confirmation(doc: DocumentInput): RawConfirmation {
+  const text = "pdf" in doc ? doc.pdf.toString("latin1") : doc.text;
+  const dates = text.match(/\d{4}-\d{2}-\d{2}/g) ?? [];
+  const find = (re: RegExp) => text.match(re)?.[1]?.trim() ?? "";
+  return {
+    isConfirmation: /confirm|conferma|bestätig|booking|buchung|prenota/i.test(text),
+    provider: find(/(?:Provider|Fornitore|Anbieter):\s*([^\n)]+)/i),
+    number: find(/(?:number|numero|nummer|PNR)[:\s#]+([A-Z0-9-]{4,})/i),
+    from: dates[0] ?? "", to: dates[1] ?? "", names: [], people: Number(find(/(\d+)\s*(?:people|persone|Personen)/i)),
+    place: find(/(?:Place|Luogo|Ort):\s*([^\n)]+)/i), price: Number(find(/(\d+(?:\.\d+)?)\s*(?:EUR|€)/)), currency: /EUR|€/.test(text) ? "EUR" : "",
+    cancelBy: find(/(?:Cancel by|Cancellazione fino al|Storno bis)[:\s]*(\d{4}-\d{2}-\d{2})/i),
   };
 }
 

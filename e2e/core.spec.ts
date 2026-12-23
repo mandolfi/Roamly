@@ -124,3 +124,24 @@ test("assisted booking keeps its progress", async ({ page }) => {
   await page.reload();
   await expect(page.getByText(/^1 of \d+ booked$/)).toBeVisible();
 });
+
+test("a pasted confirmation is checked before anything is saved", async ({ page }) => {
+  const year = await newFamily(page);
+  await buyYearPass(page, year);
+  await newTrip(page, year);
+  await tab(page, "Bookings");
+  await page.click('button:has-text("Add the standard items")');
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Book one at a time" }).click();
+  await page.waitForURL("**/book");
+  await page.getByText("I have the confirmation: read it").click();
+  await page.getByLabel("Confirmation text").fill("Shopping list: bread");
+  await page.getByRole("button", { name: "Read it" }).click();
+  await expect(page.getByText("This does not look like a booking confirmation.")).toBeVisible();
+  await page.getByLabel("Confirmation text").fill(`Booking confirmation. Number: AB12345. Date ${year}-12-20. Total 80 EUR`);
+  await page.getByRole("button", { name: "Read it" }).click();
+  await expect(page.getByText(/does not fit this booking/)).toBeVisible();
+  await expect(page.getByText(/^0 of \d+ booked$/)).toBeVisible();
+  await page.getByRole("button", { name: "Save as booked" }).click();
+  await expect(page.getByText(/^1 of \d+ booked$/)).toBeVisible();
+});

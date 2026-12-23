@@ -31,7 +31,7 @@ Goal: accept a year plan, let the agent build each trip, then book it step by st
 | 6 | CR-14 Trip planner agent | L | working Anthropic key | done |
 | 7 | CR-15 Review and accept the plan | M | nothing | done |
 | 8 | CR-16 Assisted booking, one link at a time | M | nothing | done |
-| 9 | CR-17 Read a confirmation | M | nothing | todo |
+| 9 | CR-17 Read a confirmation | M | nothing | done |
 | 10 | CR-18 All confirmations in one PDF | M | private storage bucket (one SQL script) | todo |
 
 ## CR-09 · Browser tests in the repository
