@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import {
   addOwnIdeaAction, chooseIdeaAction, dismissIdeaAction, findIdeasAction, saveIdeaAction, type IdeasResult, type IdeaTarget,
-} from "@/app/anno/ideas";
+} from "@/app/year/ideas";
 import { MapView, type MapMarker } from "@/components/map";
 import { Button, euro, inputCls, LinkButton, Notice, Pill } from "@/components/ui";
 import { FREE_SEARCHES, TWEAKS_PER_SEARCH } from "@/domain/billing";
@@ -79,7 +79,7 @@ export function IdeasBoard({ target, board: initial, agent, searchesLeft, trip, 
         <div className="rounded-md border border-green bg-[#f2faf6] p-3">
           <div className="text-xs font-semibold uppercase tracking-wide text-[#1d5e4a]">Destination chosen</div>
           <div className="mt-0.5 text-base font-bold">{chosenTrip.title}</div>
-          <LinkButton variant="primary" className="mt-2 w-full" href={`/viaggi/${chosenTrip.id}`}>Plan the trip →</LinkButton>
+          <LinkButton variant="primary" className="mt-2 w-full" href={`/trips/${chosenTrip.id}`}>Plan the trip →</LinkButton>
           <p className="mt-1.5 text-xs text-muted">Stops, things to do and lodging come when you plan the trip. Want to change? Delete the trip from its page.</p>
         </div>
       ) : (
@@ -136,7 +136,7 @@ export function IdeasBoard({ target, board: initial, agent, searchesLeft, trip, 
 
                 {fresh ? (
                   outOfSearches ? (
-                    <div className="mt-2"><Notice>You used the {FREE_SEARCHES} free searches for this year. The <Link className="underline" href="/prezzi">Year Pass</Link> makes them unlimited.</Notice></div>
+                    <div className="mt-2"><Notice>You used the {FREE_SEARCHES} free searches for this year. The <Link className="underline" href="/pricing">Year Pass</Link> makes them unlimited.</Notice></div>
                   ) : (
                     <>
                       <textarea className={clsx(inputCls, "mt-2 h-16")} placeholder="Optional: what would you like? e.g. a town by the water, max 5 hours by car" value={text} onChange={(e) => setText(e.target.value)} maxLength={500} disabled={pending} />
@@ -288,7 +288,7 @@ function Proposal({ c, n, saved, disabled, onSave, onDismiss }: { c: Destination
 function ErrorBox({ e }: { e: IdeasResult | null }) {
   if (!e || e.ok) return null;
   const msg = {
-    quota: <>You used the free searches for this year. <Link className="underline" href="/prezzi">See the Year Pass</Link>.</>,
+    quota: <>You used the free searches for this year. <Link className="underline" href="/pricing">See the Year Pass</Link>.</>,
     turns: <>No requests left for this period. Save one of the ideas or add your own.</>,
     disabled: <>The agent is not active.</>,
     chosen: <>The destination for this period is already chosen.</>,

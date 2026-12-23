@@ -5,10 +5,10 @@ const { safeNext } = await import("./session");
 
 describe("safeNext", () => {
   it("rejects open redirects", () => {
-    expect(safeNext("https://evil.com")).toBe("/anno");
-    expect(safeNext("//evil.com")).toBe("/anno");
-    expect(safeNext("/\\evil.com")).toBe("/anno");
-    expect(safeNext(null)).toBe("/anno");
-    expect(safeNext("/viaggi/1")).toBe("/viaggi/1");
+    expect(safeNext("https://evil.com")).toBe("/year");
+    expect(safeNext("//evil.com")).toBe("/year");
+    expect(safeNext("/\\evil.com")).toBe("/year");
+    expect(safeNext(null)).toBe("/year");
+    expect(safeNext("/trips/1")).toBe("/trips/1");
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { changeTripDatesAction, previewTripDatesAction, type DatesImpact } from "@/app/viaggi/actions";
+import { changeTripDatesAction, previewTripDatesAction, type DatesImpact } from "@/app/trips/actions";
 import { Button, Card, inputCls, Notice } from "@/components/ui";
 import { fmtRange } from "@/lib/format";
 import type { TripCtx } from "./trip-view";

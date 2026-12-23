@@ -8,7 +8,7 @@ import { haversineKm } from "@/domain/geo";
 import type { BudgetRules } from "@/domain/household/types";
 import type { TripPatch } from "@/domain/trips/schema";
 import type { PoiCategory, Trip } from "@/domain/trips/types";
-import { agentAction, saveTripAction, type AgentResult } from "@/app/viaggi/actions";
+import { agentAction, saveTripAction, type AgentResult } from "@/app/trips/actions";
 import { BookingsTab } from "./bookings";
 import { LodgingTab } from "./lodging";
 import { POI_CAT } from "./meta";
@@ -154,7 +154,7 @@ export function TripView(p: { trip: Trip; rules: BudgetRules; home: Home; pass: 
 export function AgentError({ r }: { r: AgentResult | null }) {
   if (!r || r.ok) return null;
   const msg = {
-    paywall: <>Questa funzione fa parte del <a className="underline" href="/prezzi">Pass Anno o del Viaggio singolo</a>.</>,
+    paywall: <>Questa funzione fa parte del <a className="underline" href="/pricing">Pass Anno o del Viaggio singolo</a>.</>,
     disabled: <>L&apos;agente non è attivo su questa installazione.</>,
     status: <>Disponibile quando il viaggio è pianificato.</>,
     agent: <>{r.message}</>,

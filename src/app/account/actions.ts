@@ -15,7 +15,7 @@ export async function createInviteAction(): Promise<{ url: string }> {
   const expires = new Date(Date.now() + 7 * 864e5).toISOString();
   await store.createInvite(household.id, user.id, await hashToken(token), expires);
   const base = process.env.NEXT_PUBLIC_APP_URL ?? "";
-  return { url: `${base}/invito/${token}` };
+  return { url: `${base}/invite/${token}` };
 }
 
 export async function deleteAccountAction(form: FormData) {

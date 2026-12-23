@@ -13,15 +13,15 @@ export async function Shell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen">
       <header className="sticky top-0 z-40 border-b border-line bg-white/90 backdrop-blur print:hidden">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4">
-          <Link href={user ? "/anno" : "/"} aria-label="Roamly"><Logo /></Link>
+          <Link href={user ? "/year" : "/"} aria-label="Roamly"><Logo /></Link>
           <nav className="flex items-center gap-1 text-[13px] font-semibold">
             {user && (
               <>
-                <Link className="rounded-md px-2.5 py-1.5 hover:bg-weekend" href="/anno">{t("nav.year")}</Link>
-                <Link className="rounded-md px-2.5 py-1.5 hover:bg-weekend" href="/viaggi">{t("nav.trips")}</Link>
+                <Link className="rounded-md px-2.5 py-1.5 hover:bg-weekend" href="/year">{t("nav.year")}</Link>
+                <Link className="rounded-md px-2.5 py-1.5 hover:bg-weekend" href="/trips">{t("nav.trips")}</Link>
               </>
             )}
-            <Link className="rounded-md px-2.5 py-1.5 hover:bg-weekend" href="/prezzi">{t("nav.pricing")}</Link>
+            <Link className="rounded-md px-2.5 py-1.5 hover:bg-weekend" href="/pricing">{t("nav.pricing")}</Link>
             {user ? (
               <Link className="rounded-md px-2.5 py-1.5 hover:bg-weekend" href="/account">{t("nav.account")}</Link>
             ) : (

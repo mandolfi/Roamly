@@ -5,7 +5,7 @@ import { getLocale } from "@/i18n";
 import { getUser } from "@/server/session";
 
 export default async function Home() {
-  if (await getUser()) redirect("/anno");
+  if (await getUser()) redirect("/year");
   return (
     <Shell>
       <Landing locale={await getLocale()} />

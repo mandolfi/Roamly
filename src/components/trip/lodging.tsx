@@ -8,7 +8,7 @@ import { directOfferMail, directSaving, hotelLang, mailtoUrl } from "@/domain/tr
 import { budgetFit, lodgingTotal, nightsOf, platformLinks, type Perk } from "@/domain/trips/lodging";
 import type { Base, Lodging } from "@/domain/trips/types";
 import { fmtDate, fmtRange } from "@/lib/format";
-import type { AgentResult } from "@/app/viaggi/actions";
+import type { AgentResult } from "@/app/trips/actions";
 import { AddPlace } from "./add-place";
 import { DateIn, NumIn, TextIn, uid } from "./fields";
 import { LODGING_KIND } from "./meta";

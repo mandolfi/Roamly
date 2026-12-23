@@ -9,7 +9,7 @@ export async function saveHouseholdAction(patch: HouseholdPatch): Promise<{ ok: 
   const parsed = HouseholdPatchZ.safeParse(patch);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Dati non validi" };
   if (!regionByCode(parsed.data.regionCode)) return { ok: false, error: "Regione non valida" };
-  const { household, store } = await requireHousehold("/famiglia");
+  const { household, store } = await requireHousehold("/family");
   const next = { ...household, ...parsed.data };
   if (parsed.data.homeCity !== household.homeCity || household.homeLat == null) {
     const g = await geocode(parsed.data.homeCity, parsed.data.locale);

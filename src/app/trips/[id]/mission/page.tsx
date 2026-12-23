@@ -16,18 +16,18 @@ function H({ children }: { children: React.ReactNode }) {
 
 export default async function MissionPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { household, store } = await requireHousehold(`/viaggi/${id}/missione`);
+  const { household, store } = await requireHousehold(`/trips/${id}/mission`);
   const t = await store.getTrip(household.id, id);
   if (!t) notFound();
-  if (!(await check(store, household.id, "kidsPdf", t.year, t.id)).ok) redirect("/prezzi");
-  if (STATUS_ORDER.indexOf(t.status) < STATUS_ORDER.indexOf("pianificato") || !household.children.length) redirect(`/viaggi/${t.id}`);
+  if (!(await check(store, household.id, "kidsPdf", t.year, t.id)).ok) redirect("/pricing");
+  if (STATUS_ORDER.indexOf(t.status) < STATUS_ORDER.indexOf("pianificato") || !household.children.length) redirect(`/trips/${t.id}`);
   const m = t.kidsMission as KidsMission | undefined;
-  if (!m) return (<div className="bg-bg"><PrintBar back={`/viaggi/${t.id}`} /><GenerateMission tripId={t.id} /></div>);
+  if (!m) return (<div className="bg-bg"><PrintBar back={`/trips/${t.id}`} /><GenerateMission tripId={t.id} /></div>);
   const route = [household.homeCity, ...t.stops.map((s) => s.name), t.destination?.name].filter(Boolean) as string[];
 
   return (
     <div className="bg-bg text-[13px] leading-relaxed text-ink">
-      <PrintBar back={`/viaggi/${t.id}`} />
+      <PrintBar back={`/trips/${t.id}`} />
       <section className="sheet">
         <div className="h-[80mm] rounded-md bg-cover bg-center" style={{ backgroundImage: `linear-gradient(180deg, rgba(46,139,110,.25), rgba(11,79,108,.8)), url("${tripPhoto(t).url}")` }}>
           <div className="flex h-full flex-col justify-end p-6 text-white">

@@ -25,7 +25,7 @@ export async function completeOnboarding(input: OnboardingInput): Promise<{ erro
   if (!regionByCode(input.regionCode)) return { error: "Regione non valida" };
   if (!input.adults.length) return { error: "Serve almeno un adulto" };
   const store = await getStore();
-  if (await store.householdIdForUser(user.id)) redirect("/anno");
+  if (await store.householdIdForUser(user.id)) redirect("/year");
   const geo = await geocode(input.homeCity);
   const h: Omit<Household, "id"> = {
     name: input.name.trim().slice(0, 80) || "La nostra famiglia",
@@ -59,5 +59,5 @@ export async function completeOnboarding(input: OnboardingInput): Promise<{ erro
     createdAt: new Date().toISOString(),
   };
   await store.createHousehold(user.id, h);
-  redirect(`/anno/${new Date().getMonth() >= 9 ? new Date().getFullYear() + 1 : new Date().getFullYear()}`);
+  redirect(`/year/${new Date().getMonth() >= 9 ? new Date().getFullYear() + 1 : new Date().getFullYear()}`);
 }

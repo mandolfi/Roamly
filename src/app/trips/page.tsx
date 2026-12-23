@@ -8,7 +8,7 @@ import { PHOTOS, tripPhoto } from "@/lib/photos";
 import { requireHousehold } from "@/server/session";
 
 export default async function TripsPage() {
-  const { household, store } = await requireHousehold("/viaggi");
+  const { household, store } = await requireHousehold("/trips");
   const trips = (await store.listTrips(household.id)).sort((a, b) => a.from.localeCompare(b.from));
   const years = [...new Set(trips.map((t) => t.year))].sort();
   return (
@@ -19,7 +19,7 @@ export default async function TripsPage() {
       <div className="mx-auto max-w-7xl space-y-6 px-4 py-4">
         {trips.length === 0 && (
           <Card className="p-6 text-sm">
-            Ancora nessun viaggio. Parti dal <Link className="underline" href="/anno">planner dell&apos;anno</Link>: scegli un periodo e crea il viaggio.
+            Ancora nessun viaggio. Parti dal <Link className="underline" href="/year">planner dell&apos;anno</Link>: scegli un periodo e crea il viaggio.
           </Card>
         )}
         {years.map((y) => (
@@ -29,7 +29,7 @@ export default async function TripsPage() {
               {trips.filter((t) => t.year === y).map((t) => {
                 const tot = tripTotals(t, household.budgetRules);
                 return (
-                  <Link key={t.id} href={`/viaggi/${t.id}`}>
+                  <Link key={t.id} href={`/trips/${t.id}`}>
                     <Card className="overflow-hidden hover:border-blue2">
                       <div className="h-20 bg-cover bg-center" style={{ backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0), rgba(11,79,108,.6)), url("${tripPhoto(t, 600).url}")` }} />
                       <div className="p-3 text-[13px]">
@@ -44,7 +44,7 @@ export default async function TripsPage() {
             </div>
           </section>
         ))}
-        <LinkButton href="/anno" variant="primary">Pianifica dal calendario</LinkButton>
+        <LinkButton href="/year" variant="primary">Pianifica dal calendario</LinkButton>
       </div>
     </Shell>
   );

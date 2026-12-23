@@ -21,7 +21,7 @@ export default async function YearPage({ params, searchParams }: { params: Promi
   const year = Number((await params).year);
   const { p: openPeriod } = await searchParams;
   if (!Number.isInteger(year) || year < 2025 || year > 2035) notFound();
-  const { household, store } = await requireHousehold(`/anno/${year}`);
+  const { household, store } = await requireHousehold(`/year/${year}`);
   const [trips, searches, access] = await Promise.all([
     store.listTrips(household.id), store.listSearches(household.id, year), check(store, household.id, "destinationSearch", year),
   ]);
@@ -38,7 +38,7 @@ export default async function YearPage({ params, searchParams }: { params: Promi
         </div>
         <div className="flex gap-1.5">
           {[year - 1, year, year + 1].map((y) => (
-            <Link key={y} href={`/anno/${y}`} className={`rounded-md border px-2.5 py-1 text-[13px] font-semibold ${y === year ? "border-white bg-white !text-blue" : "border-white/50"}`}>{y}</Link>
+            <Link key={y} href={`/year/${y}`} className={`rounded-md border px-2.5 py-1 text-[13px] font-semibold ${y === year ? "border-white bg-white !text-blue" : "border-white/50"}`}>{y}</Link>
           ))}
         </div>
       </PhotoHero>
@@ -49,7 +49,7 @@ export default async function YearPage({ params, searchParams }: { params: Promi
             <div className="space-y-2 border-b border-line p-3">
               {data.deadlines.map((d) => (
                 <Notice key={d.tripId + d.title}>
-                  Cancellazione gratuita fino al <b>{fmtDate(d.cancelBy)}</b>: {d.title} (<Link className="underline" href={`/viaggi/${d.tripId}`}>{d.tripTitle}</Link>)
+                  Cancellazione gratuita fino al <b>{fmtDate(d.cancelBy)}</b>: {d.title} (<Link className="underline" href={`/trips/${d.tripId}`}>{d.tripTitle}</Link>)
                 </Notice>
               ))}
               {data.school?.missing && (
@@ -57,11 +57,11 @@ export default async function YearPage({ params, searchParams }: { params: Promi
                   {data.school.coveredUntil
                     ? <>Le vacanze scolastiche dopo il <b>{fmtDate(data.school.coveredUntil)}</b> non sono ancora pubblicate per la tua regione.</>
                     : <>Le vacanze scolastiche {year} della tua regione non sono ancora disponibili.</>}{" "}
-                  Puoi aggiungere le vostre vacanze cliccando i giorni nel calendario, o correggere le date nelle <Link className="underline" href="/famiglia">impostazioni della famiglia</Link>.
+                  Puoi aggiungere le vostre vacanze cliccando i giorni nel calendario, o correggere le date nelle <Link className="underline" href="/family">impostazioni della famiglia</Link>.
                 </Notice>
               )}
               {data.school?.unverified && !data.school.missing && (
-                <Notice tone="info">Date scolastiche da verificare con la delibera ufficiale ({data.school.sources.join(", ")}). Se una data non torna, correggila nelle <Link className="underline" href="/famiglia">impostazioni</Link>.</Notice>
+                <Notice tone="info">Date scolastiche da verificare con la delibera ufficiale ({data.school.sources.join(", ")}). Se una data non torna, correggila nelle <Link className="underline" href="/family">impostazioni</Link>.</Notice>
               )}
             </div>
           )}

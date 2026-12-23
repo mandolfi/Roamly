@@ -48,7 +48,7 @@ async function load(t: IdeaTarget) {
 async function save(store: Awaited<ReturnType<typeof requireHousehold>>["store"], b: DestinationSearch) {
   b.updatedAt = new Date().toISOString();
   await store.saveSearch(b);
-  revalidatePath(`/anno/${b.year}`);
+  revalidatePath(`/year/${b.year}`);
 }
 
 /** Only known values; anything else from the client is ignored. */

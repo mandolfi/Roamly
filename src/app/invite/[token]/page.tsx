@@ -8,17 +8,17 @@ import { hashToken } from "@/app/account/actions";
 
 async function accept(token: string) {
   "use server";
-  const user = await requireUser(`/invito/${token}`);
+  const user = await requireUser(`/invite/${token}`);
   const store = await getStore();
-  if (await store.householdIdForUser(user.id)) redirect(`/invito/${token}`);
+  if (await store.householdIdForUser(user.id)) redirect(`/invite/${token}`);
   const hid = await store.acceptInvite(await hashToken(token), user.id);
-  redirect(hid ? "/anno" : `/invito/${token}?errore=1`);
+  redirect(hid ? "/year" : `/invite/${token}?errore=1`);
 }
 
 export default async function InvitePage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ errore?: string }> }) {
   const { token } = await params;
   const { errore } = await searchParams;
-  const user = await requireUser(`/invito/${token}`);
+  const user = await requireUser(`/invite/${token}`);
   const own = await (await getStore()).householdIdForUser(user.id);
   return (
     <Shell>
@@ -33,7 +33,7 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
                 : <form action={accept.bind(null, token)} className="mt-4"><Button variant="primary">Unisciti</Button></form>}
             </>
           )}
-          <Link href="/anno" className="mt-4 inline-block text-blue2 underline">Torna al planner</Link>
+          <Link href="/year" className="mt-4 inline-block text-blue2 underline">Torna al planner</Link>
         </Card>
       </div>
     </Shell>

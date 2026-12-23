@@ -15,10 +15,10 @@ function H({ children }: { children: React.ReactNode }) {
 
 export default async function TripPrint({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { household, store } = await requireHousehold(`/viaggi/${id}/stampa`);
+  const { household, store } = await requireHousehold(`/trips/${id}/print`);
   const t = await store.getTrip(household.id, id);
   if (!t) notFound();
-  if (!(await check(store, household.id, "pdf", t.year, t.id)).ok) redirect(`/prezzi`);
+  if (!(await check(store, household.id, "pdf", t.year, t.id)).ok) redirect(`/pricing`);
   const tot = tripTotals(t, household.budgetRules);
   const days = rangeDays({ from: t.from, to: t.to });
   const people = household.adults.length + household.children.length;
@@ -29,7 +29,7 @@ export default async function TripPrint({ params }: { params: Promise<{ id: stri
 
   return (
     <div className="bg-bg text-[12px] leading-snug text-ink">
-      <PrintBar back={`/viaggi/${t.id}`} />
+      <PrintBar back={`/trips/${t.id}`} />
       <section className="sheet">
         <div className="relative h-[110mm] overflow-hidden rounded-md bg-cover bg-center text-white" style={{ backgroundImage: `linear-gradient(180deg, rgba(11,79,108,.2), rgba(11,79,108,.85)), url("${photo}")` }}>
           <div className="absolute bottom-6 left-6 right-6">

@@ -5,7 +5,7 @@ import { Button, Card, inputCls } from "@/components/ui";
 import { eachDay } from "@/domain/calendar/dates";
 import type { PoiCategory } from "@/domain/trips/types";
 import { fmtDay } from "@/lib/format";
-import type { AgentResult } from "@/app/viaggi/actions";
+import type { AgentResult } from "@/app/trips/actions";
 import { AddPlace } from "./add-place";
 import { TextIn, uid } from "./fields";
 import { POI_CAT } from "./meta";

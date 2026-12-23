@@ -7,7 +7,7 @@ import { requireHousehold } from "@/server/session";
 
 /** Simulated payment: records the purchase so the server-side gates unlock. Swap for Stripe later. */
 export async function buyAction(form: FormData) {
-  const { household, store } = await requireHousehold("/prezzi");
+  const { household, store } = await requireHousehold("/pricing");
   const kind = String(form.get("kind"));
   const now = new Date().toISOString();
   let p: Purchase;
@@ -23,5 +23,5 @@ export async function buyAction(form: FormData) {
   } else throw new Error("Acquisto non valido");
   await store.addPurchase(p);
   revalidatePath("/", "layout");
-  redirect(p.kind === "trip" ? `/viaggi/${p.tripId}?pagato=1` : `/account?pagato=1`);
+  redirect(p.kind === "trip" ? `/trips/${p.tripId}?pagato=1` : `/account?pagato=1`);
 }

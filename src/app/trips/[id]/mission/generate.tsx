@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button, Notice } from "@/components/ui";
-import { agentAction } from "@/app/viaggi/actions";
+import { agentAction } from "@/app/trips/actions";
 
 export function GenerateMission({ tripId }: { tripId: string }) {
   const [pending, start] = useTransition();

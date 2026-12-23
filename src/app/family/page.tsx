@@ -4,7 +4,7 @@ import { requireHousehold } from "@/server/session";
 import { FamilyForm } from "./family-form";
 
 export default async function FamilyPage() {
-  const { household } = await requireHousehold("/famiglia");
+  const { household } = await requireHousehold("/family");
   return (
     <Shell>
       <div className="mx-auto max-w-4xl px-4 py-6">

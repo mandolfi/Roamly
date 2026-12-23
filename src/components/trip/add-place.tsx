@@ -2,7 +2,7 @@
 import { useState, useTransition } from "react";
 import { Button, inputCls } from "@/components/ui";
 import type { Place } from "@/domain/trips/types";
-import { geocodeAction } from "@/app/viaggi/actions";
+import { geocodeAction } from "@/app/trips/actions";
 
 export function AddPlace({ onAdd, placeholder, near, children }: { onAdd: (p: Place) => void; placeholder: string; near?: string; children?: React.ReactNode }) {
   const [q, setQ] = useState("");

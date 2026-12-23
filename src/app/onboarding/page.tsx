@@ -11,7 +11,7 @@ import { Wizard } from "./wizard";
 export default async function Onboarding() {
   const user = await requireUser("/onboarding");
   const store = await getStore();
-  if (await store.householdIdForUser(user.id)) redirect("/anno");
+  if (await store.householdIdForUser(user.id)) redirect("/year");
   return (
     <Shell>
       <PhotoHero photo={PHOTOS.coast.url}>

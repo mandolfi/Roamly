@@ -23,9 +23,9 @@ async function load(id: string) {
 async function persist(store: Awaited<ReturnType<typeof load>>["store"], t: Trip) {
   t.updatedAt = new Date().toISOString();
   await store.saveTrip(t);
-  revalidatePath(`/viaggi/${t.id}`);
-  revalidatePath(`/anno/${t.year}`);
-  revalidatePath("/viaggi");
+  revalidatePath(`/trips/${t.id}`);
+  revalidatePath(`/year/${t.year}`);
+  revalidatePath("/trips");
 }
 
 export async function saveTripAction(id: string, patch: TripPatch): Promise<{ ok: boolean; error?: string; trip?: Trip }> {
@@ -40,8 +40,8 @@ export async function saveTripAction(id: string, patch: TripPatch): Promise<{ ok
 export async function deleteTripAction(id: string) {
   const { store, household, trip } = await load(id);
   await store.deleteTrip(household.id, id);
-  revalidatePath(`/anno/${trip.year}`);
-  redirect("/viaggi");
+  revalidatePath(`/year/${trip.year}`);
+  redirect("/trips");
 }
 
 export async function geocodeAction(q: string, near?: string): Promise<{ name: string; country?: string; lat: number; lng: number } | null> {

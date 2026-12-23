@@ -123,7 +123,7 @@ export function Landing({ locale }: { locale: Locale }) {
             </div>
           ))}
         </div>
-        <Link href="/prezzi" className="mt-5 inline-block font-semibold text-ocean underline underline-offset-4">{c.priceLink}</Link>
+        <Link href="/pricing" className="mt-5 inline-block font-semibold text-ocean underline underline-offset-4">{c.priceLink}</Link>
       </section>
 
       {/* Closing */}

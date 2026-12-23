@@ -6,7 +6,7 @@ import { eachDay } from "@/domain/calendar/dates";
 import { roadKmEstimate } from "@/domain/geo";
 import type { TripDay } from "@/domain/trips/types";
 import { fmtDay } from "@/lib/format";
-import type { AgentResult } from "@/app/viaggi/actions";
+import type { AgentResult } from "@/app/trips/actions";
 import { AddPlace } from "./add-place";
 import { NumIn, TextIn } from "./fields";
 import { AgentError, type TripCtx } from "./trip-view";

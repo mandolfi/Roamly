@@ -15,7 +15,7 @@ export const maxDuration = 300;
 
 export default async function TripPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { household, store } = await requireHousehold(`/viaggi/${id}`);
+  const { household, store } = await requireHousehold(`/trips/${id}`);
   const trip = await store.getTrip(household.id, id);
   if (!trip) notFound();
   const access = await check(store, household.id, "pdf", trip.year, trip.id);
@@ -26,17 +26,17 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
     <Shell>
       <PhotoHero photo={tripPhoto(trip).url} credit={tripPhoto(trip).credit} height="h-40">
         <div>
-          <p className="text-[13px] text-white/90"><Link href={`/anno/${trip.year}`} className="underline">Il nostro {trip.year}</Link> › <Link href="/viaggi" className="underline">Viaggi</Link></p>
+          <p className="text-[13px] text-white/90"><Link href={`/year/${trip.year}`} className="underline">Il nostro {trip.year}</Link> › <Link href="/trips" className="underline">Viaggi</Link></p>
           <h1 className="text-2xl font-extrabold">{trip.title}</h1>
           <p className="text-[13px] text-white/90">{fmtRange(trip.from, trip.to)} {trip.year} · {TYPE_LABEL[trip.type]} · {STATUS_LABEL[trip.status]}{trip.destination ? ` · ${trip.destination.name}` : ""}</p>
         </div>
         <div className="flex flex-wrap justify-end gap-1.5">
           {access.ok
-            ? <Link className={btn} href={`/viaggi/${trip.id}/stampa`}>PDF del viaggio</Link>
-            : <Link className={btn} href="/prezzi" title="Con il Pass Anno o il Viaggio singolo">PDF del viaggio 🔒</Link>}
+            ? <Link className={btn} href={`/trips/${trip.id}/print`}>PDF del viaggio</Link>
+            : <Link className={btn} href="/pricing" title="Con il Pass Anno o il Viaggio singolo">PDF del viaggio 🔒</Link>}
           {household.children.length > 0 && (
             planned && access.ok
-              ? <Link className={btn} href={`/viaggi/${trip.id}/missione`}>Missione bambini</Link>
+              ? <Link className={btn} href={`/trips/${trip.id}/mission`}>Missione bambini</Link>
               : <span className={`${btn} cursor-not-allowed opacity-60`} title={planned ? "Con il Pass Anno o il Viaggio singolo" : "Disponibile quando il viaggio è pianificato"}>Missione bambini 🔒</span>
           )}
         </div>

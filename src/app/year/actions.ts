@@ -49,7 +49,7 @@ export async function addManualPeriodAction(year: number, input: { name: string;
   const id = randomUUID().slice(0, 8);
   household.manualPeriods = [...household.manualPeriods, { id, name: input.name.trim().slice(0, 60) || "Vacanze", from, to }];
   await store.saveHousehold(household);
-  revalidatePath(`/anno/${year}`);
+  revalidatePath(`/year/${year}`);
   return { id: `manual:${id}` };
 }
 
@@ -57,5 +57,5 @@ export async function removeManualPeriod(id: string, year: number) {
   const { household, store } = await requireHousehold();
   household.manualPeriods = household.manualPeriods.filter((p) => p.id !== id);
   await store.saveHousehold(household);
-  revalidatePath(`/anno/${year}`);
+  revalidatePath(`/year/${year}`);
 }

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { STATUS_ORDER } from "@/domain/trips/types";
 import type { Variant } from "@/domain/planner/variants";
-import { addManualPeriodAction, customVariantAction, removeManualPeriod, shiftVariantAction } from "@/app/anno/actions";
+import { addManualPeriodAction, customVariantAction, removeManualPeriod, shiftVariantAction } from "@/app/year/actions";
 import { addDays, rangeDays } from "@/domain/calendar/dates";
 import { IdeasBoard } from "./ideas";
 import { Button, euro, inputCls, Notice, Pill } from "@/components/ui";
@@ -306,7 +306,7 @@ function PeriodPanel({ p, data, initialChosen, onRemoved, custom, onCustom, onCl
         <div className="mt-4 border-t border-dashed border-line pt-3">
           <h4 className="mb-2 text-[13px] font-bold">Trips in this period</h4>
           {trips.map((t) => (
-            <Link key={t.id} href={`/viaggi/${t.id}`} className="mb-2 block rounded-md border border-line bg-white p-2.5 hover:border-blue2">
+            <Link key={t.id} href={`/trips/${t.id}`} className="mb-2 block rounded-md border border-line bg-white p-2.5 hover:border-blue2">
               <div className="flex justify-between"><b>{t.title}</b><Pill tone="blue">{STATUS_LABEL[t.status]}</Pill></div>
               <div className="text-xs text-muted">{fmtRange(t.from, t.to)} · {TYPE_LABEL[t.type]} · {euro(t.budget)}</div>
             </Link>
@@ -388,7 +388,7 @@ function PeriodList({ data, onPick }: { data: PlannerData; onPick: (periodId: st
             <div className="text-[13px]">
               <div className="mb-1"><Pill tone={periodStatus(p, data).tone}>{periodStatus(p, data).label}</Pill></div>
               {trips.length ? trips.map((t) => (
-                <Link key={t.id} href={`/viaggi/${t.id}`} className="block hover:underline"><b>{t.title}</b> <span className="text-muted">· {euro(t.budget)}</span></Link>
+                <Link key={t.id} href={`/trips/${t.id}`} className="block hover:underline"><b>{t.title}</b> <span className="text-muted">· {euro(t.budget)}</span></Link>
               )) : (data.boards[p.id]?.saved?.length ?? 0) > 0 ? (
                 <button onClick={() => onPick(p.id, "")} className="text-left hover:underline">
                   {data.boards[p.id]!.saved!.map((c) => `★ ${c.name}`).join("  ")}

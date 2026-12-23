@@ -24,7 +24,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <form action="/auth/signout" method="post" className="mt-3"><Button>Esci</Button></form>
         </Card>
         <Card className="p-5 text-[13px]">
-          <div className="mb-2 flex items-center justify-between"><h2 className="text-sm font-bold">Famiglia: {household.name}</h2><LinkButton href="/famiglia">Impostazioni della famiglia</LinkButton></div>
+          <div className="mb-2 flex items-center justify-between"><h2 className="text-sm font-bold">Famiglia: {household.name}</h2><LinkButton href="/family">Impostazioni della famiglia</LinkButton></div>
           <p className="text-muted">{members.length} {members.length === 1 ? "account collegato" : "account collegati"}. Invita il partner: vedrete e modificherete gli stessi piani.</p>
           <div className="mt-3"><InviteBox /></div>
         </Card>
@@ -39,7 +39,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
               ))}
             </ul>
           )}
-          <Link className="mt-2 inline-block text-blue2 underline" href="/prezzi">Vedi i prezzi</Link>
+          <Link className="mt-2 inline-block text-blue2 underline" href="/pricing">Vedi i prezzi</Link>
         </Card>
         <Card className="p-5 text-[13px]">
           <h2 className="mb-2 text-sm font-bold">I tuoi dati</h2>
