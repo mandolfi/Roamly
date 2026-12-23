@@ -3,7 +3,8 @@ import clsx from "clsx";
 import { useCallback, useMemo, useState, useTransition } from "react";
 import { MapView, type MapMarker } from "@/components/map";
 import { Notice } from "@/components/ui";
-import type { Party } from "@/domain/trips/lodging";
+import { areaCenter, areaDiagonalKm, MAX_AREA_KM, type Area, type Party } from "@/domain/trips/lodging";
+import { haversineKm } from "@/domain/geo";
 import type { BudgetRules } from "@/domain/household/types";
 import type { TripPatch } from "@/domain/trips/schema";
 import type { PoiCategory, Trip } from "@/domain/trips/types";
@@ -23,7 +24,7 @@ export type TripCtx = {
   update: (patch: TripPatch) => void;
   /** Replace the trip with a version the server already saved. */
   replace: (t: Trip) => void;
-  runAgent: (kind: "stops" | "pois" | "lodging" | "mission", baseId?: string) => Promise<AgentResult>;
+  runAgent: (kind: "stops" | "pois" | "lodging" | "mission", baseId?: string, area?: Area) => Promise<AgentResult>;
   agentBusy: string | null;
   pass: boolean;
   agentOn: boolean;
@@ -55,6 +56,8 @@ export function TripView(p: { trip: Trip; rules: BudgetRules; home: Home; pass: 
   const [saving, startSave] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [agentBusy, setAgentBusy] = useState<string | null>(null);
+  const [area, setArea] = useState<Area | null>(null);
+  const [areaMsg, setAreaMsg] = useState<string | null>(null);
   const [cats, setCats] = useState<Set<PoiCategory>>(new Set(Object.keys(POI_CAT) as PoiCategory[]));
 
   const update = useCallback((patch: TripPatch) => {
@@ -65,10 +68,10 @@ export function TripView(p: { trip: Trip; rules: BudgetRules; home: Home; pass: 
     });
   }, [p.trip.id]);
 
-  const runAgent = useCallback(async (kind: "stops" | "pois" | "lodging" | "mission", baseId?: string) => {
-    setAgentBusy(kind + (baseId ?? ""));
+  const runAgent = useCallback(async (kind: "stops" | "pois" | "lodging" | "mission", baseId?: string, box?: Area) => {
+    setAgentBusy(kind + (box ? "area" : baseId ?? ""));
     try {
-      const r = await agentAction(p.trip.id, kind, baseId);
+      const r = await agentAction(p.trip.id, kind, baseId, box);
       if (r.ok) setTrip(r.trip);
       return r;
     } finally {
@@ -118,8 +121,19 @@ export function TripView(p: { trip: Trip; rules: BudgetRules; home: Home; pass: 
         </div>
         <div className="h-fit space-y-2 lg:sticky lg:top-20">
           <div className="overflow-hidden rounded-lg border border-line bg-white">
-            <MapView markers={markers} route={route} selectedId={selected} onSelect={(id) => select(id)} className="h-[460px] w-full" />
+            <MapView markers={markers} route={route} selectedId={selected} onSelect={(id) => select(id)} onViewChange={(a) => { setArea(a); setAreaMsg(null); }} className="h-[460px] w-full" />
           </div>
+          {tab === "lodging" && trip.bases.length > 0 && (
+            <AreaSearch area={area} msg={areaMsg} busy={agentBusy === "lodgingarea"} disabled={!!agentBusy || !p.agentOn}
+              onSearch={async () => {
+                if (!area) return;
+                // The area belongs to the base nearest its centre.
+                const c = areaCenter(area);
+                const base = [...trip.bases].sort((a, b) => haversineKm(c, a.place) - haversineKm(c, b.place))[0];
+                const r = await runAgent("lodging", base.id, area);
+                setAreaMsg(r.ok ? `New proposals added to ${base.place.name}.` : r.error === "paywall" ? "Lodging search is part of the Year Pass or Single trip." : r.message ?? "The agent did not answer.");
+              }} />
+          )}
           {trip.pois.length > 0 && (
             <div className="flex flex-wrap gap-1">
               {(Object.keys(POI_CAT) as PoiCategory[]).map((k) => (
@@ -146,4 +160,20 @@ export function AgentError({ r }: { r: AgentResult | null }) {
     agent: <>{r.message}</>,
   }[r.error];
   return <div className="mt-2"><Notice>{msg}</Notice></div>;
+}
+
+/** "Search lodging in this area": appears once the family moves or zooms the map on the lodging tab. */
+function AreaSearch({ area, msg, busy, disabled, onSearch }: { area: Area | null; msg: string | null; busy: boolean; disabled: boolean; onSearch: () => void }) {
+  if (!area) return <p className="text-xs text-muted">Move or zoom the map to search lodging in a precise area.</p>;
+  const km = areaDiagonalKm(area);
+  return (
+    <div className="space-y-1 text-xs">
+      {km > MAX_AREA_KM
+        ? <p className="text-muted">Zoom in to search lodging in this area (now ~{Math.round(km)} km across, at most {MAX_AREA_KM}).</p>
+        : <button disabled={disabled} onClick={onSearch} className="w-full rounded-md border border-blue bg-blue px-3 py-1.5 font-semibold text-white disabled:opacity-50">
+            {busy ? "Searching this area… (up to a minute)" : "Search lodging in this area"}
+          </button>}
+      {msg && <p>{msg}</p>}
+    </div>
+  );
 }

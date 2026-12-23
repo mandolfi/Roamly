@@ -44,7 +44,17 @@ export function pois(place: { name: string; country?: string }): Omit<Poi, "id">
   return cats.map((category, k) => ({ name: `${place.name}: ${category} ${k + 1}`, category, lat: base.lat + k * 0.01, lng: base.lng + k * 0.012, note: "Esempio locale" }));
 }
 
-export function lodgings(b: { name: string }): Omit<Lodging, "id">[] {
+export function lodgings(b: { name: string }, area?: { south: number; west: number; north: number; east: number }): Omit<Lodging, "id">[] {
+  if (area) {
+    const lat = (area.south + area.north) / 2;
+    const lng = (area.west + area.east) / 2;
+    const n = Math.round(lat * 1000 + lng * 1000) % 1000;
+    return [
+      { name: `Agriturismo ${n} vicino a ${b.name}`, kind: "appartamento", url: "https://example.com/agri", priceFrom: 150, seenOn: "Agriturismo.it", central: false, breakfast: true, parking: true, pool: true, freeCancellation: null, sleeping: "Appartamento 2 camere", lat, lng, seenAt: new Date().toISOString().slice(0, 10) },
+      { name: `Camping ${n} sul lago`, kind: "campeggio", url: "https://example.com/camp", priceFrom: 90, seenOn: "Pincamp", central: false, breakfast: false, parking: true, pool: null, freeCancellation: true, sleeping: "Mobile home 4 posti", lat: lat + (area.north - lat) / 2, lng, seenAt: new Date().toISOString().slice(0, 10) },
+      { name: `Outside the box ${n}`, kind: "hotel", url: "https://example.com/out", priceFrom: 120, central: false, lat: area.north + 1, lng, seenAt: new Date().toISOString().slice(0, 10) },
+    ];
+  }
   return [
     { name: `Hotel Centrale ${b.name}`, kind: "hotel", url: "https://example.com/hotel", priceFrom: 180, seenOn: "Booking", officialUrl: "https://example.com/hotel-centrale", directPrice: 165, email: "info@example.com", central: true, breakfast: true, parking: false, pool: false, freeCancellation: true, sleeping: "Camera familiare 4 letti", lat: 45.64, lng: 10.65, seenAt: new Date().toISOString().slice(0, 10) },
     { name: `Casa sull'albero vicino a ${b.name}`, kind: "insolito", url: "https://example.com/albero", priceFrom: 260, central: false, parking: true, breakfast: null, freeCancellation: null, sleeping: "2 camere", lat: 45.58, lng: 10.6, seenAt: new Date().toISOString().slice(0, 10) },

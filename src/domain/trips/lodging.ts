@@ -1,3 +1,4 @@
+import { haversineKm } from "../geo";
 import { diffDays, type ISODate } from "../calendar/dates";
 import type { Lodging } from "./types";
 
@@ -28,6 +29,27 @@ export function budgetFit(total: number, nights: number, perNight: number): Budg
 
 export type Party = { adults: number; childAges: number[] };
 export type Area = { south: number; west: number; north: number; east: number };
+
+/** Largest map area (diagonal, km) the agent searches in one go: beyond this the family zooms in. */
+export const MAX_AREA_KM = 30;
+
+export function areaDiagonalKm(a: Area): number {
+  return haversineKm({ lat: a.south, lng: a.west }, { lat: a.north, lng: a.east });
+}
+
+export function inArea(p: { lat?: number; lng?: number }, a: Area): boolean {
+  return p.lat != null && p.lng != null && p.lat >= a.south && p.lat <= a.north && p.lng >= a.west && p.lng <= a.east;
+}
+
+export function areaCenter(a: Area): { lat: number; lng: number } {
+  return { lat: (a.south + a.north) / 2, lng: (a.west + a.east) / 2 };
+}
+
+export function validArea(a: unknown): a is Area {
+  const o = a as Area;
+  return !!o && [o.south, o.west, o.north, o.east].every((v) => typeof v === "number" && Number.isFinite(v))
+    && o.south < o.north && o.west < o.east && Math.abs(o.south) <= 90 && Math.abs(o.north) <= 90 && Math.abs(o.west) <= 180 && Math.abs(o.east) <= 180;
+}
 
 /** Prefilled searches on the big platforms. Ages are what the platforms need to price family rooms. */
 export function platformLinks(q: { place: string; from: ISODate; to: ISODate; party: Party; area?: Area }): Array<{ id: string; label: string; url: string }> {
