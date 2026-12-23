@@ -9,7 +9,7 @@ Each CR is merged into `claude/cr-batch`; one production deploy at the end (main
 | 2 | CR-07 Tell the agent what you want (mode, travel time, budget) | M | done |
 | 3 | CR-01a Comparable lodging (total, budget, map, 4 perks, links) | M | done |
 | 4 | CR-05a How we get there: plane / train / car scenarios | L | done |
-| 5 | CR-03 Book direct and save | M | todo |
+| 5 | CR-03 Book direct and save | M | done |
 | 6 | CR-02 Destination photos | M | todo |
 | 7 | CR-01b More platforms and "search this area" | M | todo |
 | 8 | CR-05b/c Car as adventure, booking reminders, night trains | L | todo |

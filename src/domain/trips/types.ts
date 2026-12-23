@@ -36,6 +36,15 @@ export type Lodging = {
   pool?: boolean | null;
   parking?: boolean | null;
   freeCancellation?: boolean | null;
+  /** Where the per-night price was seen (e.g. Booking). */
+  seenOn?: string;
+  /** The hotel's own site, and its price per night when the agent could read it. */
+  officialUrl?: string;
+  directPrice?: number;
+  /** Contact address published by the hotel, for a direct request. */
+  email?: string;
+  /** The exact price entered is an offer from the hotel itself. */
+  directOffer?: boolean;
   sleeping?: string;
   rating?: number;
   note?: string;
