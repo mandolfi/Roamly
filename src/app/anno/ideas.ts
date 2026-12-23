@@ -10,7 +10,7 @@ import { findPeriods } from "@/domain/planner/periods";
 import { CUSTOM_OVERFLOW_DAYS } from "@/domain/planner/variants";
 import { allowedModes, applyPrefs, boardFor, MAX_HOURS, TRAVEL_PREFS, TWEAKS, type DestinationCard, type DestinationSearch, type SearchPrefs, type TweakId } from "@/domain/search";
 import { newTrip } from "@/domain/trips/factory";
-import { photoForType } from "@/lib/photos";
+import { photoForPlace } from "@/lib/photos";
 import { agentEnabled } from "@/server/agent/core";
 import { searchDestinations } from "@/server/agent/tasks";
 import { check } from "@/server/billing";
@@ -100,8 +100,8 @@ export async function findIdeasAction(t: IdeaTarget, input: { tweak?: TweakId; t
   }
 
   const visited = household.visited.map((v) => v.toLowerCase());
-  const photo = photoForType(t.type);
   const all: DestinationCard[] = out.destinations.map((d) => {
+    const photo = photoForPlace({ lat: d.lat, lng: d.lng, country: d.country, type: t.type }, 800);
     const car = d.travel.find((x) => x.mode === "auto");
     const modes = allowedModes(effective);
     const carOnly = modes.size === 1 && modes.has("auto");
@@ -180,6 +180,9 @@ export async function addOwnIdeaAction(t: IdeaTarget, name: string, note: string
     budget: estimateVariantBudget(household.budgetRules, { days, lodging: true, ...budgetInput }).total,
     visited: household.visited.some((v) => clean.toLowerCase().includes(v.toLowerCase())),
   };
+  const photo = photoForPlace({ lat: card.lat, lng: card.lng, country: card.country, type: t.type }, 800);
+  card.photoUrl = photo.url;
+  card.photoCredit = photo.credit;
   b.saved = [...b.saved!, card];
   await save(l.store, b);
   return { ok: true, board: b };
@@ -193,13 +196,14 @@ export async function chooseIdeaAction(t: IdeaTarget, cardId: string): Promise<I
   if (b.tripId) return { ok: true, board: b, tripId: b.tripId };
   const card = [...b.saved!, ...b.cards].find((c) => c.id === cardId);
   if (!card) return { ok: false, error: "invalid" };
-  const photo = photoForType(t.type);
+  const photo = photoForPlace({ lat: card.lat, lng: card.lng, country: card.country, type: t.type });
   const trip = newTrip({ id: randomUUID(), householdId: household.id, year: t.year, periodId: t.periodId, from: t.from, to: t.to, title: card.name, type: t.type, now: new Date().toISOString() });
   if (card.lat != null && card.lng != null) trip.destination = { name: card.name, country: card.country || undefined, lat: card.lat, lng: card.lng };
   trip.budget = { ...card.budgetInput, lodging: true };
   if (card.travel.length) trip.travel = card.travel;
-  trip.photoUrl = card.photoUrl ?? photo.url;
-  trip.photoCredit = card.photoCredit ?? photo.credit;
+  // The trip hero is wide: take the large version of the place photo, not the card's thumbnail.
+  trip.photoUrl = photo.url;
+  trip.photoCredit = photo.credit;
   trip.decisions = [card.own ? `Destination chosen by the family: ${card.name}` : `Destination chosen with the agent: ${card.name}`];
   await store.saveTrip(trip);
   b.chosenId = card.id;

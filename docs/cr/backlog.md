@@ -10,7 +10,7 @@ Each CR is merged into `claude/cr-batch`; one production deploy at the end (main
 | 3 | CR-01a Comparable lodging (total, budget, map, 4 perks, links) | M | done |
 | 4 | CR-05a How we get there: plane / train / car scenarios | L | done |
 | 5 | CR-03 Book direct and save | M | done |
-| 6 | CR-02 Destination photos | M | todo |
+| 6 | CR-02 Destination photos | M | done |
 | 7 | CR-01b More platforms and "search this area" | M | todo |
 | 8 | CR-05b/c Car as adventure, booking reminders, night trains | L | todo |
 | 9 | CR-04 Three languages: English (default), Italian, German | L | todo |

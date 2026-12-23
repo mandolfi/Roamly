@@ -5,7 +5,7 @@ import { Shell } from "@/components/shell";
 import { TripView } from "@/components/trip/trip-view";
 import { STATUS_ORDER } from "@/domain/trips/types";
 import { fmtRange, STATUS_LABEL, TYPE_LABEL } from "@/lib/format";
-import { photoForType } from "@/lib/photos";
+import { tripPhoto } from "@/lib/photos";
 import { agentEnabled } from "@/server/agent/core";
 import { check } from "@/server/billing";
 import { requireHousehold } from "@/server/session";
@@ -24,7 +24,7 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
   const btn = "rounded-md border border-white/60 px-2.5 py-1 text-[13px] font-semibold hover:bg-white/10";
   return (
     <Shell>
-      <PhotoHero photo={trip.photoUrl ?? photoForType(trip.type).url} height="h-40">
+      <PhotoHero photo={tripPhoto(trip).url} credit={tripPhoto(trip).credit} height="h-40">
         <div>
           <p className="text-[13px] text-white/90"><Link href={`/anno/${trip.year}`} className="underline">Il nostro {trip.year}</Link> › <Link href="/viaggi" className="underline">Viaggi</Link></p>
           <h1 className="text-2xl font-extrabold">{trip.title}</h1>

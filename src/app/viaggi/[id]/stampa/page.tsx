@@ -4,7 +4,7 @@ import { euro } from "@/components/ui";
 import { eachDay, rangeDays } from "@/domain/calendar/dates";
 import { tripTotals } from "@/domain/trips/totals";
 import { fmtDate, fmtDay, fmtRange, STATUS_LABEL, TYPE_LABEL } from "@/lib/format";
-import { photoForType } from "@/lib/photos";
+import { tripPhoto } from "@/lib/photos";
 import { POI_CAT } from "@/components/trip/meta";
 import { check } from "@/server/billing";
 import { requireHousehold } from "@/server/session";
@@ -24,7 +24,7 @@ export default async function TripPrint({ params }: { params: Promise<{ id: stri
   const people = household.adults.length + household.children.length;
   const booked = t.bookings.filter((b) => b.status === "prenotato").length;
   const statusLine = booked === 0 ? `${STATUS_LABEL[t.status]}, ma nulla è ancora prenotato` : `${STATUS_LABEL[t.status]} · ${booked} di ${t.bookings.length} prenotazioni fatte`;
-  const photo = t.photoUrl ?? photoForType(t.type).url;
+  const photo = tripPhoto(t).url;
   const dates = eachDay(t.from, t.to);
 
   return (

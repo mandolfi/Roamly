@@ -253,7 +253,13 @@ function hasCoords(c: DestinationCard) {
 
 function Proposal({ c, n, saved, disabled, onSave, onDismiss }: { c: DestinationCard; n: number; saved: boolean; disabled: boolean; onSave: () => void; onDismiss: () => void }) {
   return (
-    <div className={clsx("rounded-md border p-2.5 text-[13px]", saved ? "border-[#e0a400] bg-[#fffaf0]" : "border-line")}>
+    <div className={clsx("overflow-hidden rounded-md border text-[13px]", saved ? "border-[#e0a400] bg-[#fffaf0]" : "border-line")}>
+      {c.photoUrl && (
+        <div className="relative h-20 bg-cover bg-center" style={{ backgroundImage: `url("${c.photoUrl}")` }}>
+          {c.photoCredit && <span className="absolute bottom-0.5 right-1 text-[10px] text-white/90 [text-shadow:0_0_3px_#000]">Photo: {c.photoCredit}</span>}
+        </div>
+      )}
+      <div className="p-2.5">
       <div className="flex items-baseline justify-between gap-2">
         <b><span className="mr-1 text-blue2">{n}</span>{c.name}</b>
         <span className="whitespace-nowrap font-semibold">~{euro(c.budget)}</span>
@@ -273,6 +279,7 @@ function Proposal({ c, n, saved, disabled, onSave, onDismiss }: { c: Destination
           <Button variant="primary" className="flex-1 !py-1 text-xs" disabled={disabled} onClick={onSave}>☆ Save idea</Button>
         )}
         <Button variant="ghost" className="!py-1 text-xs" disabled={disabled} onClick={onDismiss}>Not for us</Button>
+      </div>
       </div>
     </div>
   );
