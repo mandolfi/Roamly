@@ -293,6 +293,7 @@ function PeriodPanel({ p, data, initialChosen, onRemoved, custom, onCustom, onCl
           key={data.boards[p.id]?.updatedAt ?? "new"}
           target={{ year: data.year, periodId: p.id, from: v.from, to: v.to, label: v.label }}
           board={data.boards[p.id]} agent={data.agent} searchesLeft={data.searchesLeft}
+          defaultPrefs={data.searchPrefs} roughBudget={custom?.budget ?? p.roughBudget[v.id]}
           trip={fixed ? { id: fixed.id, title: fixed.title } : undefined}
         />
       )}

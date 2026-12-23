@@ -23,7 +23,11 @@ export function destinations(i: SearchInput): SearchOut {
     destinations: free.map((p) => ({
       name: p.name, country: p.country, lat: p.lat, lng: p.lng,
       why: `Raggiungibile in giornata, adatta ai bambini, con abbastanza da fare per ${i.days} giorni.`,
-      travel: [{ mode: "auto", hours: Math.round((p.km / 85) * 10) / 10, km: p.km }, { mode: "treno", hours: Math.round((p.km / 70) * 10) / 10, km: 0 }],
+      travel: [
+        { mode: "auto", hours: Math.round((p.km / 85) * 10) / 10, km: p.km },
+        { mode: "treno", hours: Math.round((p.km / 70) * 10) / 10, km: 0 },
+        ...(p.km >= 400 ? [{ mode: "aereo" as const, hours: 3.5, km: 0 }] : []),
+      ],
       transportCost: 0, sources: [],
     })),
   };

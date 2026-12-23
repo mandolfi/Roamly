@@ -10,7 +10,7 @@ import { MapView, type MapMarker } from "@/components/map";
 import { Button, euro, inputCls, LinkButton, Notice, Pill } from "@/components/ui";
 import { FREE_SEARCHES, TWEAKS_PER_SEARCH } from "@/domain/billing";
 import type { TripType } from "@/domain/household/types";
-import { TWEAKS, type DestinationCard, type DestinationSearch, type TweakId } from "@/domain/search";
+import { MAX_HOURS, TRAVEL_PREFS, TWEAKS, type DestinationCard, type DestinationSearch, type SearchPrefs, type TravelPref, type TweakId } from "@/domain/search";
 import { TYPE_LABEL } from "@/lib/format";
 
 const TYPES: TripType[] = ["citta", "mare", "montagna", "roadtrip", "campeggio", "altro"];
@@ -24,13 +24,21 @@ type Props = {
   searchesLeft: number | null;
   /** A trip already fixed for this period (chosen here or created earlier). */
   trip?: { id: string; title: string };
+  /** The family's last preferences, offered again. */
+  defaultPrefs?: SearchPrefs;
+  /** Rough budget for these dates, suggested as the cap. */
+  roughBudget?: number;
 };
 
+const PREF_LABEL: Record<TravelPref, string> = { aereo: "✈️ Plane", treno: "🚆 Train", auto: "🚗 Car", auto_soste: "🚗 Car with stops" };
+
 /** The period's idea board: agent proposals, saved ideas, the family's own ideas, and the choice. */
-export function IdeasBoard({ target, board: initial, agent, searchesLeft, trip }: Props) {
+export function IdeasBoard({ target, board: initial, agent, searchesLeft, trip, defaultPrefs, roughBudget }: Props) {
   const [board, setBoard] = useState(initial);
   const [type, setType] = useState<TripType>(initial?.tripType ?? "citta");
   const [text, setText] = useState("");
+  const [prefs, setPrefs] = useState<SearchPrefs>(initial?.prefs ?? defaultPrefs ?? { modes: [] });
+  const [editPrefs, setEditPrefs] = useState(false);
   const [own, setOwn] = useState("");
   const [error, setError] = useState<IdeasResult | null>(null);
   const [busy, setBusy] = useState<"search" | "other" | null>(null);
@@ -117,14 +125,14 @@ export function IdeasBoard({ target, board: initial, agent, searchesLeft, trip }
               <p className="mt-1 text-xs text-muted">The agent is not active on this installation yet.</p>
             ) : (
               <>
-                <div className="mt-2 flex flex-wrap gap-1">
-                  {TYPES.map((x) => (
-                    <button key={x} onClick={() => setType(x)} disabled={pending}
-                      className={clsx("rounded-md border px-2 py-1 text-xs font-semibold", type === x ? "border-green bg-green-soft text-[#1d5e4a]" : "border-line text-muted")}>
-                      {TYPE_LABEL[x]}
-                    </button>
-                  ))}
-                </div>
+                {fresh || editPrefs ? (
+                  <Preferences type={type} setType={setType} prefs={prefs} setPrefs={setPrefs} roughBudget={roughBudget} disabled={pending} />
+                ) : (
+                  <button className="mt-1 text-left text-xs text-muted hover:text-ink" onClick={() => setEditPrefs(true)}>
+                    {TYPE_LABEL[type]} · {prefs.modes.length ? prefs.modes.map((m) => PREF_LABEL[m]).join(", ") : "any transport"}
+                    {prefs.maxHours ? ` · max ${prefs.maxHours} h` : ""}{prefs.maxBudget ? ` · max ${euro(prefs.maxBudget)}` : ""} · <span className="font-semibold text-blue2">Edit</span>
+                  </button>
+                )}
 
                 {fresh ? (
                   outOfSearches ? (
@@ -132,7 +140,7 @@ export function IdeasBoard({ target, board: initial, agent, searchesLeft, trip }
                   ) : (
                     <>
                       <textarea className={clsx(inputCls, "mt-2 h-16")} placeholder="Optional: what would you like? e.g. a town by the water, max 5 hours by car" value={text} onChange={(e) => setText(e.target.value)} maxLength={500} disabled={pending} />
-                      <Button variant="primary" className="mt-2 w-full" disabled={pending} onClick={() => run("search", () => findIdeasAction(t, { text }), () => setText(""))}>
+                      <Button variant="primary" className="mt-2 w-full" disabled={pending} onClick={() => run("search", () => findIdeasAction(t, { text, prefs }), () => setText(""))}>
                         {busy === "search" ? "Searching… (up to a minute)" : "Find 3 ideas"}
                       </Button>
                       {searchesLeft !== null && <p className="mt-1 text-xs text-muted">Free searches left this year: {searchesLeft} of {FREE_SEARCHES}. Saving ideas is free.</p>}
@@ -141,21 +149,28 @@ export function IdeasBoard({ target, board: initial, agent, searchesLeft, trip }
                 ) : (
                   <>
                     {board!.messages.at(-1)?.role === "agent" && <p className="mt-2 rounded-md bg-[#e3f0f7] px-2.5 py-1.5 text-xs">{board!.messages.at(-1)!.text}</p>}
+                    {(board!.lastDropped ?? 0) > 0 && (
+                      <p className="mt-1 text-xs text-muted">{board!.lastDropped} proposal{board!.lastDropped! > 1 ? "s" : ""} left out: over your travel time or budget.</p>
+                    )}
                     <div className={clsx("mt-2 space-y-2", busy === "search" && "opacity-50")}>
                       {cards.map((c, i) => (
                         <Proposal key={c.id} c={c} n={i + 1} saved={isSaved(c.id)} disabled={pending}
                           onSave={() => run("other", () => saveIdeaAction(t, c.id))}
                           onDismiss={() => run("other", () => dismissIdeaAction(t, c.id))} />
                       ))}
-                      {cards.length === 0 && <p className="text-xs text-muted">No proposals on the table. Ask for new ones below.</p>}
+                      {cards.length === 0 && (
+                        <p className="text-xs text-muted">
+                          No proposals on the table.{(board!.lastDropped ?? 0) > 0 ? " Try a longer journey or a higher budget (Edit above): this run was not counted." : " Ask for new ones below."}
+                        </p>
+                      )}
                     </div>
                     <div className="mt-3 text-xs font-semibold">Not convinced? Change direction <span className="font-normal text-muted">· {turnsLeft} requests left</span></div>
                     <div className="mt-1.5 flex flex-wrap gap-1">
                       {TWEAKS.map((x) => (
-                        <Button key={x.id} className="!px-2 !py-1 text-xs" disabled={pending || turnsLeft <= 0} onClick={() => run("search", () => findIdeasAction(t, { tweak: x.id as TweakId }))}>{x.label}</Button>
+                        <Button key={x.id} className="!px-2 !py-1 text-xs" disabled={pending || turnsLeft <= 0} onClick={() => run("search", () => findIdeasAction(t, { tweak: x.id as TweakId, prefs }))}>{x.label}</Button>
                       ))}
                     </div>
-                    <form className="mt-2 flex gap-1.5" onSubmit={(e) => { e.preventDefault(); if (text.trim()) run("search", () => findIdeasAction(t, { text }), () => setText("")); }}>
+                    <form className="mt-2 flex gap-1.5" onSubmit={(e) => { e.preventDefault(); if (text.trim()) run("search", () => findIdeasAction(t, { text, prefs }), () => setText("")); }}>
                       <input className={inputCls} placeholder="e.g. more sea, fewer hours driving" value={text} onChange={(e) => setText(e.target.value)} maxLength={500} disabled={pending || turnsLeft <= 0} />
                       <Button variant="primary" disabled={pending || turnsLeft <= 0 || !text.trim()}>{busy === "search" ? "…" : "Send"}</Button>
                     </form>
@@ -193,6 +208,45 @@ export function IdeasBoard({ target, board: initial, agent, searchesLeft, trip }
   );
 }
 
+function Preferences({ type, setType, prefs, setPrefs, roughBudget, disabled }: {
+  type: TripType; setType: (t: TripType) => void; prefs: SearchPrefs; setPrefs: (p: SearchPrefs) => void; roughBudget?: number; disabled: boolean;
+}) {
+  const chip = (on: boolean) => clsx("rounded-md border px-2 py-1 text-xs font-semibold", on ? "border-green bg-green-soft text-[#1d5e4a]" : "border-line text-muted");
+  const toggle = (m: TravelPref) => setPrefs({ ...prefs, modes: prefs.modes.includes(m) ? prefs.modes.filter((x) => x !== m) : [...prefs.modes, m] });
+  return (
+    <div className="mt-2 space-y-2.5">
+      <div>
+        <div className="mb-1 text-xs font-semibold">How do you want to travel? <span className="font-normal text-muted">(none = any)</span></div>
+        <div className="flex flex-wrap gap-1">
+          {TRAVEL_PREFS.map((m) => <button key={m} disabled={disabled} onClick={() => toggle(m)} className={chip(prefs.modes.includes(m))} aria-pressed={prefs.modes.includes(m)}>{PREF_LABEL[m]}</button>)}
+        </div>
+      </div>
+      <div>
+        <div className="mb-1 text-xs font-semibold">Longest journey, door to door</div>
+        <div className="flex flex-wrap gap-1">
+          {[...MAX_HOURS, undefined].map((h) => (
+            <button key={h ?? "any"} disabled={disabled} onClick={() => setPrefs({ ...prefs, maxHours: h })} className={chip(prefs.maxHours === h)} aria-pressed={prefs.maxHours === h}>
+              {h ? `up to ${h} h` : "any"}
+            </button>
+          ))}
+        </div>
+      </div>
+      <label className="block">
+        <span className="mb-1 block text-xs font-semibold">Budget cap for the whole trip <span className="font-normal text-muted">(optional)</span></span>
+        <input type="number" min={0} step={100} inputMode="numeric" className={clsx(inputCls, "w-40")} disabled={disabled}
+          placeholder={roughBudget ? `e.g. ${Math.round(roughBudget / 100) * 100}` : "e.g. 2000"} value={prefs.maxBudget ?? ""}
+          onChange={(e) => setPrefs({ ...prefs, maxBudget: e.target.value ? Number(e.target.value) : undefined })} /> €
+      </label>
+      <div>
+        <div className="mb-1 text-xs font-semibold">Kind of holiday</div>
+        <div className="flex flex-wrap gap-1">
+          {TYPES.map((x) => <button key={x} onClick={() => setType(x)} disabled={disabled} className={chip(type === x)}>{TYPE_LABEL[x]}</button>)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function hasCoords(c: DestinationCard) {
   return c.lat != null && c.lng != null;
 }
@@ -205,7 +259,7 @@ function Proposal({ c, n, saved, disabled, onSave, onDismiss }: { c: Destination
         <span className="whitespace-nowrap font-semibold">~{euro(c.budget)}</span>
       </div>
       <div className="text-xs text-muted">
-        {c.country}{c.travel.map((x) => ` · ${MODE[x.mode]} ~${x.hours} h`).join("")}
+        {c.country}{c.travel.map((x, i) => <span key={x.mode} className={clsx(i === 0 && "font-semibold text-ink")}> · {MODE[x.mode]} ~{x.hours} h</span>)}
       </div>
       {c.visited && <div className="mt-1"><Pill tone="warn">Been there already?</Pill></div>}
       <p className="mt-1 text-xs">{c.why}</p>

@@ -38,6 +38,10 @@ export type DestinationSearch = {
   messages: SearchMessage[];
   cards: DestinationCard[];
   discarded: DestinationCard[];
+  /** Preferences used for the last run. */
+  prefs?: SearchPrefs;
+  /** Proposals of the last run dropped for being over the family's limits. */
+  lastDropped?: number;
   /** Ideas the family kept for this period. */
   saved?: DestinationCard[];
   /** Number of tweaks/messages used (max TWEAKS_PER_SEARCH). */
@@ -48,16 +52,51 @@ export type DestinationSearch = {
   updatedAt: string;
 };
 
+/** How the family wants to travel; "auto_soste" is the car as an adventure, with stops on the way. */
+export type TravelPref = "aereo" | "treno" | "auto" | "auto_soste";
+export const TRAVEL_PREFS: TravelPref[] = ["aereo", "treno", "auto", "auto_soste"];
+
+/** What the family tells the agent before a search. Empty modes = any. */
+export type SearchPrefs = { modes: TravelPref[]; maxHours?: number; maxBudget?: number };
+
+export const MAX_HOURS = [3, 5, 8] as const;
+
 export const TWEAKS = [
   { id: "vicino", label: "Più vicino" },
   { id: "natura", label: "Più natura" },
   { id: "economico", label: "Meno caro" },
   { id: "bambini", label: "Più adatto ai bambini" },
   { id: "insolito", label: "Più insolito" },
+  { id: "treno", label: "Easier by train" },
+  { id: "novolo", label: "No flights" },
 ] as const;
 export type TweakId = (typeof TWEAKS)[number]["id"];
 
 /** The period's idea board: the most recently updated search for that period. */
 export function boardFor(searches: DestinationSearch[], periodId: string): DestinationSearch | undefined {
   return searches.filter((s) => s.periodId === periodId).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+}
+
+/** Travel modes a preference allows, as the agent reports them. */
+export function allowedModes(p: SearchPrefs): Set<TravelOption["mode"]> {
+  if (!p.modes.length) return new Set(["auto", "treno", "aereo"]);
+  return new Set(p.modes.map((m) => (m === "auto_soste" ? "auto" : m)));
+}
+
+/**
+ * Keeps the proposals that respect the family's limits and puts the preferred modes first.
+ * A destination passes if one allowed mode is within the time limit (a car adventure has no limit:
+ * the journey is part of the trip) and the rough budget is within the cap.
+ */
+export function applyPrefs(cards: DestinationCard[], p: SearchPrefs): { kept: DestinationCard[]; dropped: number } {
+  const ok = allowedModes(p);
+  const adventure = p.modes.includes("auto_soste");
+  const kept = cards
+    .map((c) => ({ ...c, travel: [...c.travel].sort((a, b) => Number(ok.has(b.mode)) - Number(ok.has(a.mode))) }))
+    .filter((c) => {
+      const fits = c.travel.some((t) => ok.has(t.mode) && (p.maxHours == null || t.hours <= p.maxHours || (adventure && t.mode === "auto")));
+      // Own ideas carry no travel data: never drop them.
+      return (c.own || fits) && (p.maxBudget == null || c.budget <= p.maxBudget);
+    });
+  return { kept, dropped: cards.length - kept.length };
 }
