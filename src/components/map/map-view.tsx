@@ -12,6 +12,8 @@ export type MapViewProps = {
   selectedId?: string | null;
   onSelect?: (id: string) => void;
   className?: string;
+  /** Called with the visible area after the family pans or zooms the map (not after automatic fitting). */
+  onViewChange?: (area: { south: number; west: number; north: number; east: number }) => void;
 };
 
 function icon(m: MapMarker, selected: boolean) {
@@ -24,7 +26,10 @@ function icon(m: MapMarker, selected: boolean) {
   });
 }
 
-export default function MapView({ markers, route, selectedId, onSelect, className }: MapViewProps) {
+export default function MapView({ markers, route, selectedId, onSelect, className, onViewChange }: MapViewProps) {
+  const onView = useRef(onViewChange);
+  const auto = useRef(false);
+  useEffect(() => { onView.current = onViewChange; }, [onViewChange]);
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const layer = useRef<L.LayerGroup | null>(null);
@@ -38,6 +43,11 @@ export default function MapView({ markers, route, selectedId, onSelect, classNam
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     }).addTo(map.current);
     layer.current = L.layerGroup().addTo(map.current);
+    map.current.on("moveend", () => {
+      if (auto.current || !map.current) return;
+      const b = map.current.getBounds();
+      onView.current?.({ south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() });
+    });
     return () => {
       // Stop any pan or zoom first: removing a map mid-animation throws inside Leaflet.
       map.current?.stop();
@@ -64,14 +74,20 @@ export default function MapView({ markers, route, selectedId, onSelect, classNam
     const pts = [...markers.map((x) => [x.lat, x.lng] as [number, number]), ...(route ?? []).map((p) => [p.lat, p.lng] as [number, number])];
     if (pts.length && key !== fitted.current) {
       fitted.current = key;
+      auto.current = true;
       if (pts.length === 1) m.setView(pts[0], 12, { animate: false });
       else m.fitBounds(L.latLngBounds(pts), { padding: [30, 30], maxZoom: 14, animate: false });
+      auto.current = false;
     }
   }, [markers, route, selectedId, onSelect]);
 
   useEffect(() => {
     const sel = markers.find((x) => x.id === selectedId);
-    if (sel && map.current && !map.current.getBounds().contains([sel.lat, sel.lng])) map.current.panTo([sel.lat, sel.lng]);
+    if (sel && map.current && !map.current.getBounds().contains([sel.lat, sel.lng])) {
+      auto.current = true;
+      map.current.panTo([sel.lat, sel.lng], { animate: false });
+      auto.current = false;
+    }
   }, [selectedId, markers]);
 
   return <div ref={el} className={className ?? "h-80 w-full"} />;

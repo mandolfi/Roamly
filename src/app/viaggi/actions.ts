@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { STATUS_ORDER, type Trip } from "@/domain/trips/types";
 import { TripPatchZ, type TripPatch } from "@/domain/trips/schema";
 import { agentEnabled } from "@/server/agent/core";
+import { areaDiagonalKm, inArea, MAX_AREA_KM, validArea, type Area } from "@/domain/trips/lodging";
 import { kidsMission, suggestLodging, suggestPois, suggestStops } from "@/server/agent/tasks";
 import { check } from "@/server/billing";
 import { geocode } from "@/server/geo/geocode";
@@ -53,7 +54,7 @@ export async function geocodeAction(q: string, near?: string): Promise<{ name: s
 type AgentKind = "stops" | "pois" | "lodging" | "mission";
 export type AgentResult = { ok: true; trip: Trip } | { ok: false; error: "paywall" | "disabled" | "agent" | "status"; message?: string };
 
-export async function agentAction(id: string, kind: AgentKind, baseId?: string): Promise<AgentResult> {
+export async function agentAction(id: string, kind: AgentKind, baseId?: string, area?: Area): Promise<AgentResult> {
   const { store, household, trip } = await load(id);
   if (!agentEnabled()) return { ok: false, error: "disabled" };
   const access = await check(store, household.id, kind === "mission" ? "kidsPdf" : kind === "lodging" ? "lodging" : "tripPlanning", trip.year, trip.id);
@@ -75,9 +76,14 @@ export async function agentAction(id: string, kind: AgentKind, baseId?: string):
     } else if (kind === "lodging") {
       const base = trip.bases.find((b) => b.id === baseId);
       if (!base) return { ok: false, error: "agent", message: "Base non trovata." };
-      const out = await suggestLodging(household, trip, { name: base.place.name, country: base.place.country, from: base.from, to: base.to });
+      const box = area && validArea(area) ? area : undefined;
+      if (area && (!box || areaDiagonalKm(box) > MAX_AREA_KM)) return { ok: false, error: "agent", message: "Zoom in on the map: the area is too large to search." };
       const have = new Set(base.lodgings.map((l) => l.name.toLowerCase()));
-      base.lodgings = [...base.lodgings, ...out.filter((l) => !have.has(l.name.toLowerCase())).map((l) => ({ ...l, id: randomUUID().slice(0, 8) }))].slice(0, 20);
+      const out = await suggestLodging(household, trip, { name: base.place.name, country: base.place.country, from: base.from, to: base.to }, box ? { area: box, exclude: [...have] } : undefined);
+      // In an area search, only proposals really inside the box count: the agent's coordinates are checked.
+      const fresh = out.filter((l) => !have.has(l.name.toLowerCase()) && (!box || inArea(l, box)));
+      if (box && !fresh.length) return { ok: false, error: "agent", message: "Nothing new found inside this area. Try moving the map or zooming out a little." };
+      base.lodgings = [...base.lodgings, ...fresh.map((l) => ({ ...l, id: randomUUID().slice(0, 8) }))].slice(0, 30);
     } else {
       if (STATUS_ORDER.indexOf(trip.status) < STATUS_ORDER.indexOf("pianificato")) return { ok: false, error: "status" };
       trip.kidsMission = await kidsMission(household, trip);

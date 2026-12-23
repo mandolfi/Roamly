@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { budgetFit, lodgingTotal, platformLinks } from "./lodging";
+import { areaDiagonalKm, inArea, MAX_AREA_KM, validArea } from "./lodging";
 import type { Lodging } from "./types";
 
 const l = (p: Partial<Lodging>): Lodging => ({ id: "x", name: "H", kind: "hotel", url: "", ...p });
@@ -27,5 +28,21 @@ describe("platformLinks", () => {
     expect(airbnb.url).toContain("/s/Rome/homes");
     expect(airbnb.url).toContain("children=2");
     expect(vrbo.url).toContain("children=1_7%2C1_10");
+  });
+});
+
+describe("map area search", () => {
+  const box = { south: 45.5, west: 10.5, north: 45.7, east: 10.8 };
+  it("keeps only proposals inside the box", () => {
+    expect(inArea({ lat: 45.6, lng: 10.6 }, box)).toBe(true);
+    expect(inArea({ lat: 46.6, lng: 10.6 }, box)).toBe(false);
+    expect(inArea({}, box)).toBe(false);
+  });
+  it("measures the area and rejects nonsense", () => {
+    expect(areaDiagonalKm(box)).toBeGreaterThan(25);
+    expect(areaDiagonalKm(box)).toBeLessThan(MAX_AREA_KM + 5);
+    expect(validArea(box)).toBe(true);
+    expect(validArea({ south: 46, west: 10, north: 45, east: 11 })).toBe(false);
+    expect(validArea({ south: "x" })).toBe(false);
   });
 });

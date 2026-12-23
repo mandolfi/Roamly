@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Household, TripType } from "@/domain/household/types";
 import type { DestinationCard, SearchMessage, TweakId } from "@/domain/search";
 import { TWEAKS, type SearchPrefs } from "@/domain/search";
+import type { Area } from "@/domain/trips/lodging";
 import type { Lodging, Poi, Trip } from "@/domain/trips/types";
 import { TYPE_LABEL, fmtRange } from "@/lib/format";
 import { fakeAgent, runAgent } from "./core";
@@ -172,11 +173,18 @@ const LodgZ = z.object({
   })).max(6),
 });
 
-export async function suggestLodging(h: Household, trip: Trip, base: { name: string; country?: string; from: string; to: string }): Promise<Omit<Lodging, "id">[]> {
-  if (fakeAgent()) return fake.lodgings(base);
+export async function suggestLodging(
+  h: Household, trip: Trip, base: { name: string; country?: string; from: string; to: string },
+  opts?: { area: Area; exclude: string[] },
+): Promise<Omit<Lodging, "id">[]> {
+  if (fakeAgent()) return fake.lodgings(base, opts?.area);
+  const where = opts
+    ? `SOLO dentro quest'area della mappa (latitudine ${opts.area.south.toFixed(4)}–${opts.area.north.toFixed(4)}, longitudine ${opts.area.west.toFixed(4)}–${opts.area.east.toFixed(4)}), vicino a ${base.name}. Le coordinate di ogni alloggio devono cadere dentro l'area: quelli fuori verranno scartati.${opts.exclude.length ? ` Non riproporre: ${opts.exclude.slice(0, 30).join("; ")}.` : ""}`
+    : `a ${base.name} (${base.country ?? ""})`;
   const out = await runAgent({
     system: persona(h),
-    prompt: `Famiglia: ${family(h, trip.year)}. Cerca alloggi a ${base.name} (${base.country ?? ""}) dal ${base.from} al ${base.to}. Budget indicativo ~${h.budgetRules.lodgingPerNight} €/notte.
+    prompt: `Famiglia: ${family(h, trip.year)}. Cerca alloggi ${where} dal ${base.from} al ${base.to}. Budget indicativo ~${h.budgetRules.lodgingPerNight} €/notte.
+Cerca su più piattaforme, non solo una: Booking, Airbnb, Vrbo/FeWo-direkt, Agriturismo.it (in Italia), Pincamp o Camping.info (campeggi e glamping) e i siti ufficiali delle strutture.
 Proponi 4-6 alloggi: hotel o appartamenti familiari, e almeno uno insolito o avventuroso se esiste (casa sull'albero, fattoria, faro...). Per ognuno: link (pagina ufficiale o del portale vista nei risultati), prezzo indicativo a notte "da" per tutta la famiglia, se è in centro, come dormirebbe la famiglia, le coordinate reali. Per colazione inclusa, parcheggio, piscina e cancellazione gratuita rispondi "si" o "no" solo se lo hai visto scritto, altrimenti "?". Indica su quale sito hai visto il prezzo (seenOn, es. Booking, Airbnb, sito ufficiale). Per gli hotel cerca anche il sito ufficiale (officialUrl) e, se lì si legge un prezzo per le stesse date, mettilo in directPrice (altrimenti 0); se il sito pubblica un indirizzo email di contatto mettilo in email (altrimenti stringa vuota). Non inventare prezzi né indirizzi. Il prezzo è indicativo: la famiglia inserirà quello vero. Poi chiama proponi_alloggi.`,
     tool: {
       name: "proponi_alloggi",
