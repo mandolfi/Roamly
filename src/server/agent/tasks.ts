@@ -11,20 +11,20 @@ import * as fake from "./fake";
 
 const LANG = { it: "italiano", de: "tedesco", en: "inglese" } as const;
 
-const str = { type: "string" };
-const num = { type: "number" };
+export const str = { type: "string" };
+export const num = { type: "number" };
 const bool = { type: "boolean" };
-const obj = (properties: Record<string, unknown>) => ({
+export const obj = (properties: Record<string, unknown>) => ({
   type: "object", additionalProperties: false, properties, required: Object.keys(properties),
 });
-const arr = (items: unknown) => ({ type: "array", items });
+export const arr = (items: unknown) => ({ type: "array", items });
 
-function family(h: Household, year: number): string {
+export function family(h: Household, year: number): string {
   const kids = h.children.map((c) => `${c.name} (${year - c.birthYear} anni)`).join(", ");
   return `${h.adults.length} adulti${kids ? `, bambini: ${kids}` : ""}`;
 }
 
-function persona(h: Household): string {
+export function persona(h: Household): string {
   return [
     "Sei l'agente di viaggio di Roamly, un'app che aiuta le famiglie a pianificare le vacanze dell'anno.",
     `Rispondi in ${LANG[h.locale]}. Tono asciutto e concreto, niente superlativi.`,
@@ -183,12 +183,12 @@ const PoisZ = z.object({
   pois: z.array(z.object({ name: z.string(), category: z.enum(CATS), lat: z.number(), lng: z.number(), note: z.string(), url: z.string() })).max(16),
 });
 
-export async function suggestPois(h: Household, trip: Trip, place: { name: string; country?: string }): Promise<Omit<Poi, "id">[]> {
+export async function suggestPois(h: Household, trip: Trip, place: { name: string; country?: string }, wishes = ""): Promise<Omit<Poi, "id">[]> {
   if (fakeAgent()) return fake.pois(place);
   const out = await runAgent({
     system: persona(h),
     prompt: `Famiglia: ${family(h, trip.year)}. Soggiorno a ${place.name} (${place.country ?? ""}), ${fmtRange(trip.from, trip.to, "it")} ${trip.year}.
-Trova 10-14 cose da fare adatte a questa famiglia: musei, attività, natura, posti dove mangiare, intrattenimento. Controlla che siano aperte in quelle date se possibile (mostre temporanee, eventi). Per ognuna una nota breve (orari, età, prenotazione). Poi chiama proponi_luoghi.`,
+Trova 10-14 cose da fare adatte a questa famiglia: musei, attività, natura, posti dove mangiare, intrattenimento. Controlla che siano aperte in quelle date se possibile (mostre temporanee, eventi). Per ognuna una nota breve (orari, età, prenotazione).${wishes ? ` ${wishes}` : ""} Poi chiama proponi_luoghi.`,
     tool: {
       name: "proponi_luoghi",
       description: "Consegna i luoghi di interesse.",
@@ -219,15 +219,15 @@ const LodgZ = z.object({
 
 export async function suggestLodging(
   h: Household, trip: Trip, base: { name: string; country?: string; from: string; to: string },
-  opts?: { area: Area; exclude: string[] },
+  opts?: { area?: Area; exclude: string[]; kind?: Lodging["kind"] },
 ): Promise<Omit<Lodging, "id">[]> {
-  if (fakeAgent()) return fake.lodgings(base, opts?.area);
-  const where = opts
+  if (fakeAgent()) return fake.lodgings(base, opts?.area, opts?.exclude);
+  const where = opts?.area
     ? `SOLO dentro quest'area della mappa (latitudine ${opts.area.south.toFixed(4)}–${opts.area.north.toFixed(4)}, longitudine ${opts.area.west.toFixed(4)}–${opts.area.east.toFixed(4)}), vicino a ${base.name}. Le coordinate di ogni alloggio devono cadere dentro l'area: quelli fuori verranno scartati.${opts.exclude.length ? ` Non riproporre: ${opts.exclude.slice(0, 30).join("; ")}.` : ""}`
-    : `a ${base.name} (${base.country ?? ""})`;
+    : `a ${base.name} (${base.country ?? ""})${opts?.exclude.length ? `. Non riproporre: ${opts.exclude.slice(0, 30).join("; ")}` : ""}`;
   const out = await runAgent({
     system: persona(h),
-    prompt: `Famiglia: ${family(h, trip.year)}. Cerca alloggi ${where} dal ${base.from} al ${base.to}. Budget indicativo ~${h.budgetRules.lodgingPerNight} €/notte.
+    prompt: `Famiglia: ${family(h, trip.year)}. Cerca alloggi ${where} dal ${base.from} al ${base.to}. Budget indicativo ~${h.budgetRules.lodgingPerNight} €/notte.${opts?.kind ? ` La famiglia preferisce: ${opts.kind}.` : ""}
 Cerca su più piattaforme, non solo una: Booking, Airbnb, Vrbo/FeWo-direkt, Agriturismo.it (in Italia), Pincamp o Camping.info (campeggi e glamping) e i siti ufficiali delle strutture.
 Proponi 4-6 alloggi: hotel o appartamenti familiari, e almeno uno insolito o avventuroso se esiste (casa sull'albero, fattoria, faro...). Per ognuno: link (pagina ufficiale o del portale vista nei risultati), prezzo indicativo a notte "da" per tutta la famiglia, se è in centro, come dormirebbe la famiglia, le coordinate reali. Per colazione inclusa, parcheggio, piscina e cancellazione gratuita rispondi "si" o "no" solo se lo hai visto scritto, altrimenti "?". Indica su quale sito hai visto il prezzo (seenOn, es. Booking, Airbnb, sito ufficiale). Per gli hotel cerca anche il sito ufficiale (officialUrl) e, se lì si legge un prezzo per le stesse date, mettilo in directPrice (altrimenti 0); se il sito pubblica un indirizzo email di contatto mettilo in email (altrimenti stringa vuota). Non inventare prezzi né indirizzi. Il prezzo è indicativo: la famiglia inserirà quello vero. Poi chiama proponi_alloggi.`,
     tool: {

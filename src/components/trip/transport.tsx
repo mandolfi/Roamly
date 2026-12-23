@@ -5,6 +5,7 @@ import { Button, Card } from "@/components/ui";
 import { useT } from "@/i18n/client";
 import { msg } from "@/i18n/core";
 import type { Booking } from "@/domain/trips/types";
+import { transportBudget } from "@/domain/trips/plan";
 import { bookingWindow, transportLinks, transportScenarios, type Scenario, type TransportMode } from "@/domain/trips/transport";
 import { uid } from "./fields";
 import type { TripCtx } from "./trip-view";
@@ -35,9 +36,6 @@ export function HowWeGetThere({ c }: { c: TripCtx }) {
   const today = new Date().toISOString().slice(0, 10);
   const choose = (s: Scenario) => {
     const car = s.mode === "auto" || s.mode === "auto_soste";
-    const km = s.km ?? 0;
-    // For the car, fuel comes from the family's budget rule (km); tolls, vignettes and nights on the way are the "transport" part.
-    const transport = car ? s.lines.filter((l) => l.kind !== "fuel").reduce((x, l) => x + l.amount, 0) : s.cost;
     const auto = t.bookings.filter((b) => !b.id.startsWith("tr-"));
     const rows: Booking[] = car
       ? [
@@ -56,7 +54,7 @@ export function HowWeGetThere({ c }: { c: TripCtx }) {
         title: s.mode === "aereo" ? tr("Flights, return") : s.mode === "notte" ? tr("Night train, return") : tr("Train, return"),
         bookFrom: bookingWindow(s.mode, t.from, today)?.opens,
       }];
-    c.update({ transportMode: s.mode, budget: { ...t.budget, useCar: car, km, transport: Math.round(transport) }, bookings: [...auto, ...rows] });
+    c.update({ ...transportBudget(t, s), bookings: [...auto, ...rows] });
   };
 
   return (

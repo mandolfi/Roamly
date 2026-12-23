@@ -52,6 +52,7 @@ export const TripPatchZ = z.object({
   pois: z.array(PoiZ).max(200),
   days: z.array(DayZ).max(62),
   bookings: z.array(BookingZ).max(100),
+  events: z.array(z.object({ id: txt(40), name: txt(), date, url, note: txt(600).optional() })).max(30),
   decisions: z.array(txt(300)).max(50),
   openQuestions: z.array(txt(300)).max(50),
   budget: z.object({ transport: money, useCar: z.boolean(), km: z.number().min(0).max(50000), lodging: z.boolean() }),
