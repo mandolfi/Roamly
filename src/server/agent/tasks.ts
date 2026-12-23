@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type { Household, TripType } from "@/domain/household/types";
 import type { DestinationCard, SearchMessage, TweakId } from "@/domain/search";
-import { TWEAKS } from "@/domain/search";
+import { TWEAKS, type SearchPrefs } from "@/domain/search";
 import type { Lodging, Poi, Trip } from "@/domain/trips/types";
 import { TYPE_LABEL, fmtRange } from "@/lib/format";
 import { fakeAgent, runAgent } from "./core";
@@ -46,7 +46,21 @@ export type SearchInput = {
   messages: SearchMessage[];
   tweak?: TweakId;
   text?: string;
+  prefs?: SearchPrefs;
 };
+
+const MODE_IT = { aereo: "aereo", treno: "treno", auto: "auto", auto_soste: "auto con soste lungo la strada (il viaggio è parte dell'avventura)" } as const;
+
+/** The family's limits, as instructions for the agent. */
+function prefLines(p?: SearchPrefs): string[] {
+  if (!p) return [];
+  const out: string[] = [];
+  if (p.modes.length) out.push(`Mezzi che la famiglia vuole usare: ${p.modes.map((m) => MODE_IT[m]).join(", ")}. Proponi solo mete ben raggiungibili con questi mezzi e indica i tempi soprattutto per questi.`);
+  if (p.modes.includes("auto_soste")) out.push("Per l'auto con soste: scegli mete con un percorso interessante e cita nel perché 1-2 soste possibili lungo la strada.");
+  if (p.maxHours) out.push(`Tempo massimo di viaggio porta a porta: ${p.maxHours} ore${p.modes.includes("auto_soste") ? " (non vale per l'auto con soste)" : ""}.`);
+  if (p.maxBudget) out.push(`Budget massimo per tutto il viaggio: ${p.maxBudget} €.`);
+  return out;
+}
 
 const TravelZ = z.object({ mode: z.enum(["auto", "treno", "aereo"]), hours: z.number(), km: z.number() });
 const DestZ = z.object({
@@ -87,6 +101,7 @@ export async function searchDestinations(i: SearchInput): Promise<SearchOut> {
       ? `Mete già proposte (non riproporle): ${[...i.previous, ...i.discarded].map((d) => d.name).join(", ")}.`
       : "",
     ...i.messages.slice(-6).map((m) => `${m.role === "user" ? "Famiglia" : "Tu"}: ${m.text}`),
+    ...prefLines(i.prefs),
     tweak ? `La famiglia chiede: ${tweak}.` : "",
     i.text ? `La famiglia scrive: ${i.text}` : "",
     "Proponi 3 mete diverse tra loro, raggiungibili in modo ragionevole per la durata del viaggio. Indica i tempi di viaggio realistici (auto, treno, aereo quando hanno senso). Poi chiama proponi_mete.",

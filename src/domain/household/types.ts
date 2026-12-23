@@ -51,6 +51,8 @@ export type Household = {
   annualBudget?: number;
   /** Places already visited (free text, city or region). */
   visited: string[];
+  /** Last preferences used for a destination search, offered again next time. */
+  searchPrefs?: import("../search").SearchPrefs;
   preferredTypes: TripType[];
   /** Manually added free periods (e.g. a random long weekend). */
   manualPeriods: Array<Range & { id: string; name: string }>;

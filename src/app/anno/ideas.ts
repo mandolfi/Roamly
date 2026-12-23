@@ -8,7 +8,7 @@ import { buildContext } from "@/domain/household/context";
 import type { TripType } from "@/domain/household/types";
 import { findPeriods } from "@/domain/planner/periods";
 import { CUSTOM_OVERFLOW_DAYS } from "@/domain/planner/variants";
-import { boardFor, TWEAKS, type DestinationCard, type DestinationSearch, type TweakId } from "@/domain/search";
+import { allowedModes, applyPrefs, boardFor, MAX_HOURS, TRAVEL_PREFS, TWEAKS, type DestinationCard, type DestinationSearch, type SearchPrefs, type TweakId } from "@/domain/search";
 import { newTrip } from "@/domain/trips/factory";
 import { photoForType } from "@/lib/photos";
 import { agentEnabled } from "@/server/agent/core";
@@ -19,7 +19,7 @@ import { requireHousehold } from "@/server/session";
 
 export type IdeaTarget = { year: number; periodId: string; from: ISODate; to: ISODate; label: string; type: TripType };
 export type IdeasResult =
-  | { ok: true; board: DestinationSearch; tripId?: string }
+  | { ok: true; board: DestinationSearch; tripId?: string; dropped?: number }
   | { ok: false; error: "quota" | "turns" | "disabled" | "chosen" | "agent" | "invalid"; message?: string };
 
 const TYPES: TripType[] = ["citta", "mare", "montagna", "roadtrip", "campeggio", "altro"];
@@ -51,8 +51,19 @@ async function save(store: Awaited<ReturnType<typeof requireHousehold>>["store"]
   revalidatePath(`/anno/${b.year}`);
 }
 
+/** Only known values; anything else from the client is ignored. */
+function cleanPrefs(p?: SearchPrefs): SearchPrefs | undefined {
+  if (!p) return undefined;
+  const maxBudget = Number.isFinite(p.maxBudget) && p.maxBudget! > 0 ? Math.round(Math.min(p.maxBudget!, 100_000)) : undefined;
+  return {
+    modes: (p.modes ?? []).filter((m) => TRAVEL_PREFS.includes(m)),
+    maxHours: MAX_HOURS.find((h) => h === p.maxHours),
+    maxBudget,
+  };
+}
+
 /** Asks the agent for three destinations for the period (first run counts as one yearly search). */
-export async function findIdeasAction(t: IdeaTarget, input: { tweak?: TweakId; text?: string }): Promise<IdeasResult> {
+export async function findIdeasAction(t: IdeaTarget, input: { tweak?: TweakId; text?: string; prefs?: SearchPrefs }): Promise<IdeasResult> {
   const l = await load(t);
   if (!l) return { ok: false, error: "invalid" };
   const { household, store, period, board: b } = l;
@@ -69,12 +80,18 @@ export async function findIdeasAction(t: IdeaTarget, input: { tweak?: TweakId; t
   const days = diffDays(t.from, t.to) + 1;
   b.variant = { from: t.from, to: t.to, label: `${period.name} · ${t.label}` };
   b.tripType = t.type;
+  const prefs = cleanPrefs(input.prefs) ?? b.prefs ?? { modes: [] };
+  b.prefs = prefs;
+  // "No flights" also filters: the agent may still suggest a place reachable only by plane.
+  const effective: SearchPrefs = tweak === "novolo"
+    ? { ...prefs, modes: (prefs.modes.length ? prefs.modes : TRAVEL_PREFS).filter((m) => m !== "aereo") }
+    : prefs;
 
   let out;
   try {
     out = await searchDestinations({
       household, year: t.year, from: t.from, to: t.to, days, tripType: t.type,
-      previous: b.cards, discarded: [...b.discarded, ...b.saved!], messages: b.messages, tweak, text,
+      previous: b.cards, discarded: [...b.discarded, ...b.saved!], messages: b.messages, tweak, text, prefs: effective,
     });
   } catch (e) {
     // A failed run never consumes quota.
@@ -84,9 +101,11 @@ export async function findIdeasAction(t: IdeaTarget, input: { tweak?: TweakId; t
 
   const visited = household.visited.map((v) => v.toLowerCase());
   const photo = photoForType(t.type);
-  const cards: DestinationCard[] = out.destinations.map((d) => {
+  const all: DestinationCard[] = out.destinations.map((d) => {
     const car = d.travel.find((x) => x.mode === "auto");
-    const useCar = !!car && (car.hours <= 9 || t.type === "roadtrip" || t.type === "campeggio");
+    const modes = allowedModes(effective);
+    const carOnly = modes.size === 1 && modes.has("auto");
+    const useCar = modes.has("auto") && !!car && (carOnly || effective.modes.includes("auto_soste") || car.hours <= 9 || t.type === "roadtrip" || t.type === "campeggio");
     const km = useCar ? Math.round((car?.km ?? 0) * 2) : 0;
     const transport = useCar ? 0 : Math.round(d.transportCost);
     const budget = estimateVariantBudget(household.budgetRules, { days, transport, useCar, km, lodging: true }).total;
@@ -98,15 +117,26 @@ export async function findIdeasAction(t: IdeaTarget, input: { tweak?: TweakId; t
     };
   });
 
+  const { kept: cards, dropped } = applyPrefs(all, effective);
   const now = new Date().toISOString();
   const label = tweak ? TWEAKS.find((x) => x.id === tweak)!.label : text;
   b.discarded = [...b.discarded, ...b.cards.filter((c) => !b.saved!.some((s) => s.id === c.id))];
   b.cards = cards;
   b.messages = [...b.messages, ...(label ? [{ role: "user" as const, text: label, at: now }] : []), { role: "agent" as const, text: out.reply, at: now }];
-  if (first) await store.incrementSearches(household.id, t.year);
-  else b.turns += 1;
+  // Dropped proposals are never offered again.
+  b.discarded = [...b.discarded, ...all.filter((c) => !cards.some((k) => k.id === c.id))];
+  b.lastDropped = dropped;
+  // A run where every proposal was over the limits is not counted: the family only has to relax them.
+  if (cards.length > 0) {
+    if (first) await store.incrementSearches(household.id, t.year);
+    else b.turns += 1;
+  }
   await save(store, b);
-  return { ok: true, board: b };
+  if (input.prefs) {
+    household.searchPrefs = prefs;
+    await store.saveHousehold(household);
+  }
+  return { ok: true, board: b, dropped };
 }
 
 /** Keeps a proposal (current or earlier) as an idea for the period. */

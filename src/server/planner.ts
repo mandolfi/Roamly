@@ -8,7 +8,7 @@ import { yearSummary, type YearSummary } from "@/domain/planner/summary";
 import { buildVariants, type Variant } from "@/domain/planner/variants";
 import { tripTotals } from "@/domain/trips/totals";
 import type { Trip } from "@/domain/trips/types";
-import { boardFor, type DestinationSearch } from "@/domain/search";
+import { boardFor, type DestinationSearch, type SearchPrefs } from "@/domain/search";
 
 export type DayCell = { d: ISODate; we: boolean; hol?: string; school: boolean; trip?: string; leave: boolean };
 
@@ -25,6 +25,8 @@ export type PlannerData = {
   /** Searches the free plan has left this year; null with the pass. */
   searchesLeft: number | null;
   agent: boolean;
+  /** Preferences of the family's last search. */
+  searchPrefs?: SearchPrefs;
   summary: YearSummary;
   school: { missing: boolean; coveredUntil: string | null; unverified: boolean; sources: string[] };
   deadlines: Array<{ tripId: string; tripTitle: string; title: string; cancelBy: string }>;
@@ -76,6 +78,7 @@ export function plannerData(
       return b ? [[p.id, b]] : [];
     })),
     ...opts,
+    searchPrefs: h.searchPrefs,
     summary: yearSummary(h, year, trips, ctx),
     school: ctx.schoolInfo[year],
     deadlines,
