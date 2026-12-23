@@ -2,6 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import type { z } from "zod";
 import { demoMode } from "@/lib/supabase/env";
+import { meter } from "./meter";
 
 export const MODEL = "claude-opus-5-5";
 
@@ -26,14 +27,30 @@ export async function runAgent<T>(opts: {
   schema: z.ZodType<T>;
   maxSearches?: number;
   effort?: "low" | "medium" | "high";
+  /** An untrusted document to read; sent as a document block, never as part of the instructions. */
+  document?: { pdf: Buffer } | { text: string };
+  /** Only the submit tool: nothing in a document can make the agent go elsewhere. */
+  noSearch?: boolean;
 }): Promise<T> {
   if (!process.env.ANTHROPIC_API_KEY) throw new AgentError("Agente non configurato");
   const client = new Anthropic();
-  const tools = [
-    { type: "web_search_20260318" as const, name: "web_search" as const, max_uses: opts.maxSearches ?? 5 },
-    { ...opts.tool, strict: true },
-  ];
-  const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: opts.prompt }];
+  const submit = { ...opts.tool, strict: true };
+  const tools = opts.noSearch ? [submit] : [{ type: "web_search_20260318" as const, name: "web_search" as const, max_uses: opts.maxSearches ?? 5 }, submit];
+  const doc = opts.document;
+  const messages: Anthropic.Beta.BetaMessageParam[] = [{
+    role: "user",
+    content: doc
+      ? [
+        {
+          type: "document",
+          source: "pdf" in doc
+            ? { type: "base64", media_type: "application/pdf", data: doc.pdf.toString("base64") }
+            : { type: "text", media_type: "text/plain", data: doc.text },
+        },
+        { type: "text", text: opts.prompt },
+      ]
+      : opts.prompt,
+  }];
   let container: string | undefined;
   let nudged = false;
 
@@ -50,6 +67,14 @@ export async function runAgent<T>(opts: {
       ...(container ? { container } : {}),
     });
     container = res.container?.id ?? container;
+    const used = meter.getStore();
+    if (used) {
+      used.input += res.usage.input_tokens;
+      used.output += res.usage.output_tokens;
+      used.cacheRead += res.usage.cache_read_input_tokens ?? 0;
+      used.cacheWrite += res.usage.cache_creation_input_tokens ?? 0;
+      used.searches += res.usage.server_tool_use?.web_search_requests ?? 0;
+    }
     if (res.stop_reason === "refusal") throw new AgentError("Richiesta rifiutata");
 
     const call = res.content.find((b) => b.type === "tool_use" && b.name === opts.tool.name);

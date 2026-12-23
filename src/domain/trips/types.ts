@@ -77,9 +77,14 @@ export type BookingKind = "volo" | "treno" | "auto" | "alloggio" | "biglietti" |
 
 export type Booking = {
   id: string;
+  /** The base this lodging row belongs to. */
+  baseId?: string;
   kind: BookingKind;
   title: string;
   dates?: string;
+  /** First and last day of the booked thing, when they differ from what the trip suggests. */
+  on?: ISODate;
+  until?: ISODate;
   url?: string;
   seenPrice?: number;
   realPrice?: number;
@@ -88,6 +93,11 @@ export type Booking = {
   cancelBy?: ISODate;
   /** When tickets go on sale: a reminder to book as soon as they do. */
   bookFrom?: ISODate;
+  /** Booking one at a time: when it was skipped, and until when it was put off. */
+  skipped?: number;
+  later?: ISODate;
+  /** The kept original of the confirmation: the uploaded PDF or the pasted text. */
+  original?: "pdf" | "text";
   note?: string;
 };
 
@@ -122,6 +132,10 @@ export type Trip = {
   photoUrl?: string;
   photoCredit?: string;
   kidsMission?: unknown;
+  /** What the trip planner was asked and which steps it has finished. */
+  plan?: import("./plan").TripPlan;
+  /** Events on the trip's dates, each with its source. */
+  events?: import("./plan").TripEvent[];
   createdAt: string;
   updatedAt: string;
 };

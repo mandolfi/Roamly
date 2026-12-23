@@ -4,6 +4,8 @@ import { Button, Card, inputCls, LinkButton, Notice, Pill } from "@/components/u
 import { FREE_SEARCHES } from "@/domain/billing";
 import { getT } from "@/i18n";
 import { rich } from "@/i18n/rich";
+import { totalUsd } from "@/domain/agent-cost";
+import { monthRuns } from "@/server/agent/meter";
 import { requireHousehold } from "@/server/session";
 import { deleteAccountAction } from "./actions";
 import { InviteBox } from "./invite-box";
@@ -13,6 +15,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const { user, household, store } = await requireHousehold("/account");
   const [purchases, members, trips] = await Promise.all([store.listPurchases(household.id), store.members(household.id), store.listTrips(household.id)]);
   const { t, f } = await getT();
+  const runs = await monthRuns(store, household.id);
   const year = new Date().getFullYear();
   const used = await store.searchesUsed(household.id, year + (new Date().getMonth() >= 9 ? 1 : 0));
   return (
@@ -41,6 +44,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
               ))}
             </ul>
           )}
+          {runs.length > 0 && <p className="mt-2 text-muted">{t("Agent use this month: {n} runs, about {amount} $.", { n: runs.length, amount: totalUsd(runs).toFixed(2) })}</p>}
           <Link className="mt-2 inline-block text-blue2 underline" href="/pricing">{t("See the prices")}</Link>
         </Card>
         <Card className="p-5 text-[13px]">

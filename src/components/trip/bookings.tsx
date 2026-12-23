@@ -1,10 +1,13 @@
 "use client";
 import clsx from "clsx";
+import Link from "next/link";
 import { Button, Card, inputCls } from "@/components/ui";
 import { useT } from "@/i18n/client";
 import { addDays } from "@/domain/calendar/dates";
 import type { Booking, BookingKind } from "@/domain/trips/types";
 import { DateIn, NumIn, TextIn, uid } from "./fields";
+import { ReadConfirmation } from "./confirmation";
+import { CalendarButtons } from "./calendar-buttons";
 import { BOOKING_KIND } from "./meta";
 import type { TripCtx } from "./trip-view";
 
@@ -31,6 +34,8 @@ export function BookingsTab({ c }: { c: TripCtx }) {
         <h3 className="text-sm font-bold">{tr("Booking checklist")}</h3>
         <span className="text-xs text-muted">{tr("{done} of {n} booked", { done: t.bookings.filter((b) => b.status === "prenotato").length, n: t.bookings.length })}</span>
         <div className="ml-auto flex gap-2">
+          {t.bookings.some((b) => b.status !== "prenotato") && <Link className="rounded-md border border-blue bg-blue px-3 py-1.5 text-[13px] font-semibold !text-white" href={`/trips/${t.id}/book`}>{tr("Book one at a time")}</Link>}
+          {t.bookings.some((b) => b.status === "prenotato") && <a className="rounded-md border border-line px-3 py-1.5 text-[13px] font-semibold text-blue2" href={`/trips/${t.id}/confirmations`}>{tr("Download confirmations")}</a>}
           <Button onClick={standard}>{tr("Add the standard items")}</Button>
           <Button onClick={() => c.update({ bookings: [...t.bookings, { id: uid(), kind: "altro", title: tr("New item"), status: "da_prenotare" }] })}>+ {tr("Item")}</Button>
         </div>
@@ -52,6 +57,8 @@ export function BookingsTab({ c }: { c: TripCtx }) {
                 <label className="text-xs text-muted">{tr("Real price")}<NumIn value={b.realPrice} onCommit={(v) => set(b.id, { realPrice: v })} /></label>
                 <label className="text-xs text-muted">{tr("Confirmation no.")}<TextIn value={b.confirmation} onCommit={(v) => set(b.id, { confirmation: v || undefined })} /></label>
                 <label className={clsx("text-xs", soon ? "font-bold text-hol" : "text-muted")}>{tr("Cancel by")}<DateIn value={b.cancelBy} onCommit={(v) => set(b.id, { cancelBy: v })} /></label>
+                <label className="text-xs text-muted">{tr("From")}<DateIn value={b.on} onCommit={(v) => set(b.id, { on: v })} /></label>
+                <label className="text-xs text-muted">{tr("To")}<DateIn value={b.until} onCommit={(v) => set(b.id, { until: v })} /></label>
                 <label className="text-xs text-muted sm:col-span-2">{tr("Link")}<TextIn value={b.url} placeholder="https://…" onCommit={(v) => (v === "" || /^https?:\/\//.test(v)) && set(b.id, { url: v || undefined })} /></label>
                 <label className="text-xs text-muted sm:col-span-2">{tr("Notes")}<TextIn value={b.note} placeholder={tr("e.g. ask the host…")} onCommit={(v) => set(b.id, { note: v || undefined })} /></label>
               </div>
@@ -59,6 +66,13 @@ export function BookingsTab({ c }: { c: TripCtx }) {
                 <p className={clsx("md:col-start-2 rounded px-2 py-1 text-xs", b.bookFrom <= today ? "bg-green-soft font-semibold text-[#1d5e4a]" : "bg-[#fff4d6] text-[#8a6500]")}>
                   {b.bookFrom <= today ? tr("Tickets are on sale: book now, the cheapest fares go first.") : tr("Tickets go on sale around {date}: book then for the best fares.", { date: f.date(b.bookFrom) })}
                 </p>
+              )}
+              {b.status === "prenotato" && <div className="md:col-start-2"><CalendarButtons trip={t} booking={b} /></div>}
+              {!b.confirmation && c.agentOn && (
+                <details className="md:col-start-2">
+                  <summary className="cursor-pointer text-xs font-semibold text-blue2">{tr("I have the confirmation: read it")}</summary>
+                  <div className="mt-2"><ReadConfirmation tripId={t.id} bookingId={b.id} onSaved={c.replace} /></div>
+                </details>
               )}
               <div className="md:col-start-2 flex justify-between text-xs">
                 {b.url ? <a href={b.url} target="_blank" rel="noreferrer" className="text-blue2 underline">{tr("Open the link")}</a> : <span />}

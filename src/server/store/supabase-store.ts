@@ -6,6 +6,9 @@ import type { DestinationSearch } from "@/domain/search";
 import type { Trip } from "@/domain/trips/types";
 import type { Store } from "./types";
 
+/** Private bucket, created on first use. Only the server (service role) reaches it, after checking membership. */
+const BUCKET = "confirmations";
+
 function must<T>(r: { data: T; error: { message: string } | null }): T {
   if (r.error) throw new Error(r.error.message);
   return r.data;
@@ -94,6 +97,48 @@ export class SupabaseStore implements Store {
     must(await this.admin().from("agent_cache").upsert({ key, value, created_at: new Date().toISOString() }));
   }
 
+  async kvGet<T>(key: string) {
+    const r = must(await this.admin().from("agent_cache").select("value").eq("key", key).maybeSingle()) as { value: T } | null;
+    return r?.value ?? null;
+  }
+  async kvSet(key: string, value: unknown) {
+    await this.cacheSet(key, value);
+  }
+
+  private files() {
+    return this.admin().storage.from(BUCKET);
+  }
+  async putFile(hid: string, path: string, data: Buffer, contentType: string) {
+    const put = () => this.files().upload(`${hid}/${path}`, data, { contentType, upsert: true });
+    let r = await put();
+    if (r.error && /bucket not found/i.test(r.error.message)) {
+      const made = await this.admin().storage.createBucket(BUCKET, { public: false });
+      if (made.error && !/already exists/i.test(made.error.message)) throw new Error(made.error.message);
+      r = await put();
+    }
+    if (r.error) throw new Error(r.error.message);
+  }
+  async getFile(hid: string, path: string) {
+    const r = await this.files().download(`${hid}/${path}`);
+    return r.data ? Buffer.from(await r.data.arrayBuffer()) : null;
+  }
+  async listFiles(hid: string) {
+    const names = async (dir: string) => {
+      const r = await this.files().list(dir, { limit: 1000 });
+      if (r.error && !/bucket not found/i.test(r.error.message)) throw new Error(r.error.message);
+      return r.data ?? [];
+    };
+    const out: string[] = [];
+    for (const folder of await names(hid)) for (const f of await names(`${hid}/${folder.name}`)) out.push(`${folder.name}/${f.name}`);
+    return out;
+  }
+  async removeFiles(hid: string, tripId?: string) {
+    const paths = (await this.listFiles(hid)).filter((p) => !tripId || p.startsWith(`${tripId}/`)).map((p) => `${hid}/${p}`);
+    if (!paths.length) return;
+    const r = await this.files().remove(paths);
+    if (r.error) throw new Error(r.error.message);
+  }
+
   async createInvite(hid: string, userId: string, tokenHash: string, expiresAt: string) {
     must(await this.admin().from("invites").insert({ token_hash: tokenHash, household_id: hid, created_by: userId, expires_at: expiresAt }));
   }
@@ -122,7 +167,11 @@ export class SupabaseStore implements Store {
     must(await admin.from("members").delete().eq("user_id", userId));
     for (const { household_id } of mine) {
       const left = must(await admin.from("members").select("user_id").eq("household_id", household_id)) as unknown[];
-      if (!left.length) must(await admin.from("households").delete().eq("id", household_id));
+      if (!left.length) {
+        await this.removeFiles(household_id);
+        for (const prefix of ["cost", "yearplan"]) must(await admin.from("agent_cache").delete().like("key", `${prefix}:${household_id}:%`));
+        must(await admin.from("households").delete().eq("id", household_id));
+      }
     }
     const r = await admin.auth.admin.deleteUser(userId);
     if (r.error) throw new Error(r.error.message);

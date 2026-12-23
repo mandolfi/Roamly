@@ -2,13 +2,22 @@ import Link from "next/link";
 import { getT } from "@/i18n";
 import { demoMode } from "@/lib/supabase/env";
 import { fakeAgent } from "@/server/agent/core";
+import { pendingNotices } from "@/server/notifications";
 import { getUser } from "@/server/session";
+import { getStore } from "@/server/store";
 import { Logo } from "./logo";
 import { LocaleSwitch } from "./locale-switch";
 
 export async function Shell({ children }: { children: React.ReactNode }) {
   const { t, locale } = await getT();
   const user = await getUser();
+  let pending = 0;
+  if (user) {
+    const store = await getStore();
+    const hid = await store.householdIdForUser(user.id);
+    const household = hid ? await store.getHousehold(hid) : null;
+    if (household) pending = (await pendingNotices(store, household)).length;
+  }
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-40 border-b border-line bg-white/90 backdrop-blur print:hidden">
@@ -19,6 +28,9 @@ export async function Shell({ children }: { children: React.ReactNode }) {
               <>
                 <Link className="rounded-md px-2.5 py-1.5 hover:bg-weekend" href="/year">{t("nav.year")}</Link>
                 <Link className="rounded-md px-2.5 py-1.5 hover:bg-weekend" href="/trips">{t("nav.trips")}</Link>
+                <Link className="relative rounded-md px-2 py-1.5 hover:bg-weekend" href="/notifications" aria-label={pending ? t("{n} notifications", { n: pending }) : t("Notifications")} title={t("Notifications")}>
+                  🔔{pending > 0 && <span className="absolute -right-0.5 -top-0.5 rounded-full bg-hol px-1 text-[10px] leading-4 text-white">{pending}</span>}
+                </Link>
               </>
             )}
             <Link className="rounded-md px-2.5 py-1.5 hover:bg-weekend" href="/pricing">{t("nav.pricing")}</Link>

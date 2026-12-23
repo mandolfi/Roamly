@@ -1,0 +1,171 @@
+import { expect, test } from "@playwright/test";
+import { buyYearPass, newFamily, newTrip, tab } from "./helpers";
+
+test("year plan, trip and booking checklist", async ({ page }) => {
+  const year = await newFamily(page);
+  await buyYearPass(page, year);
+  await newTrip(page, year);
+  await tab(page, "Bookings");
+  await page.click('button:has-text("Add the standard items")');
+  await expect(page.getByText(/0 of [1-9]\d* booked/)).toBeVisible();
+});
+
+test("language switch is kept, old Italian paths redirect", async ({ page }) => {
+  const year = await newFamily(page);
+  await page.click('form button[value="it"]');
+  await expect(page.getByRole("link", { name: "Il nostro anno" })).toBeVisible();
+  await page.goto(`/anno/${year}`);
+  await expect(page).toHaveURL(new RegExp(`/year/${year}$`));
+  await expect(page.getByRole("link", { name: "Il nostro anno" })).toBeVisible();
+});
+
+test("a booked item offers the calendar appointments", async ({ page }) => {
+  const year = await newFamily(page);
+  await buyYearPass(page, year);
+  await newTrip(page, year);
+  await tab(page, "Bookings");
+  await page.click('button:has-text("Add the standard items")');
+  // Insurance covers the whole trip, so it always has a date.
+  await page.locator("li", { has: page.locator('input[value="Travel insurance"]') }).getByRole("checkbox", { name: "Booked" }).check();
+  await expect(page.getByText("Save the event")).toBeVisible();
+  const href = await page.getByRole("link", { name: "Calendar file" }).first().getAttribute("href");
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  const res = await page.request.get(href!);
+  expect(res.headers()["content-type"]).toContain("text/calendar");
+  expect(await res.text()).toContain("BEGIN:VEVENT");
+});
+
+test("a cancellation deadline shows as a notification until dismissed", async ({ page }) => {
+  const year = await newFamily(page);
+  await buyYearPass(page, year);
+  await newTrip(page, year);
+  await tab(page, "Bookings");
+  await page.click('button:has-text("Add the standard items")');
+  const row = page.locator("li", { has: page.locator('input[value="Travel insurance"]') });
+  await row.getByRole("checkbox", { name: "Booked" }).check();
+  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  await row.getByLabel("Cancel by").fill(tomorrow);
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await page.goto("/notifications");
+  const notice = page.getByText("Free cancellation of Travel insurance ends on");
+  await expect(notice).toBeVisible();
+  // The trip may be close enough for a second notice, so dismiss this card only.
+  await page.locator("div.flex-wrap", { has: notice }).getByRole("button", { name: "Dismiss" }).click();
+  await expect(notice).toHaveCount(0);
+});
+
+test("agent use is shown on the account", async ({ page }) => {
+  const year = await newFamily(page);
+  await newTrip(page, year);
+  await page.goto("/account");
+  await expect(page.getByText(/Agent use this month: 1 runs/)).toBeVisible();
+});
+
+test("propose my year: nothing exists until the family accepts", async ({ page }) => {
+  const year = await newFamily(page);
+  await buyYearPass(page, year);
+  await page.goto(`/year/${year}/plan`);
+  await page.getByRole("button", { name: "Propose my year" }).click();
+  await expect(page.getByRole("button", { name: "Accept the plan" })).toBeVisible();
+  await page.goto("/trips");
+  await expect(page.locator('a[href^="/trips/"]')).toHaveCount(0);
+  await page.goto(`/year/${year}/plan`);
+  await page.getByRole("button", { name: "Accept the plan" }).click();
+  await page.waitForURL("**/trips");
+  await expect(page.locator('a[href^="/trips/"]').first()).toBeVisible();
+});
+
+test("the trip planner fills the trip step by step and keeps it", async ({ page }) => {
+  const year = await newFamily(page);
+  await buyYearPass(page, year);
+  await newTrip(page, year);
+  await tab(page, "Trip planner");
+  await page.getByRole("button", { name: "Plan my trip" }).click();
+  await expect(page.getByText("The plan is ready.")).toBeVisible();
+  await page.reload();
+  await tab(page, "Trip planner");
+  await expect(page.getByText("The plan is ready.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Festa di paese" })).toBeVisible();
+  await tab(page, "Lodging");
+  await expect(page.locator('[id^="lodg-"]')).toHaveCount(3);
+});
+
+test("accepting the reviewed plan creates the booking list", async ({ page }) => {
+  const year = await newFamily(page);
+  await buyYearPass(page, year);
+  await newTrip(page, year);
+  await tab(page, "Trip planner");
+  await page.getByRole("button", { name: "Plan my trip" }).click();
+  await page.getByRole("link", { name: "Review and accept" }).click();
+  await expect(page.getByRole("radio")).toHaveCount(3);
+  await page.getByRole("button", { name: "Show 3 others" }).click();
+  await expect(page.getByRole("button", { name: "Show 3 others" })).toBeEnabled();
+  await page.getByRole("button", { name: "Accept the plan" }).click();
+  await page.waitForURL("**tab=bookings");
+  await expect(page.locator('input[value^="Lodging "]')).toHaveCount(1);
+  await expect(page.locator('input[value="Travel insurance"]')).toHaveCount(1);
+});
+
+test("assisted booking keeps its progress", async ({ page }) => {
+  const year = await newFamily(page);
+  await buyYearPass(page, year);
+  await newTrip(page, year);
+  await tab(page, "Bookings");
+  await page.click('button:has-text("Add the standard items")');
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Book one at a time" }).click();
+  await expect(page.getByText(/^0 of \d+ booked$/)).toBeVisible();
+  const first = await page.getByRole("heading", { level: 2 }).textContent();
+  await page.getByRole("button", { name: "Skip" }).click();
+  await expect(page.getByRole("heading", { level: 2 })).not.toHaveText(first!);
+  await page.getByRole("button", { name: "I booked it" }).click();
+  await expect(page.getByText(/^1 of \d+ booked$/)).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await page.reload();
+  await expect(page.getByText(/^1 of \d+ booked$/)).toBeVisible();
+});
+
+test("a pasted confirmation is checked before anything is saved", async ({ page }) => {
+  const year = await newFamily(page);
+  await buyYearPass(page, year);
+  await newTrip(page, year);
+  await tab(page, "Bookings");
+  await page.click('button:has-text("Add the standard items")');
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Book one at a time" }).click();
+  await page.waitForURL("**/book");
+  await page.getByText("I have the confirmation: read it").click();
+  await page.getByLabel("Confirmation text").fill("Shopping list: bread");
+  await page.getByRole("button", { name: "Read it" }).click();
+  await expect(page.getByText("This does not look like a booking confirmation.")).toBeVisible();
+  await page.getByLabel("Confirmation text").fill(`Booking confirmation. Number: AB12345. Date ${year}-12-20. Total 80 EUR`);
+  await page.getByRole("button", { name: "Read it" }).click();
+  await expect(page.getByText(/does not fit this booking/)).toBeVisible();
+  await expect(page.getByText(/^0 of \d+ booked$/)).toBeVisible();
+  await page.getByRole("button", { name: "Save as booked" }).click();
+  await expect(page.getByText(/^1 of \d+ booked$/)).toBeVisible();
+});
+
+test("the confirmations come as one PDF, only for the family", async ({ page, browser }) => {
+  const year = await newFamily(page);
+  await buyYearPass(page, year);
+  await newTrip(page, year);
+  await tab(page, "Bookings");
+  await page.click('button:has-text("Add the standard items")');
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Book one at a time" }).click();
+  await page.waitForURL("**/book");
+  await page.getByText("I have the confirmation: read it").click();
+  await page.getByLabel("Confirmation text").fill("Booking confirmation. Number: ZZ999999. 80 EUR");
+  await page.getByRole("button", { name: "Read it" }).click();
+  await page.getByRole("button", { name: "Save as booked" }).click();
+  await expect(page.getByText(/^1 of \d+ booked$/)).toBeVisible();
+  const url = page.url().replace(/book$/, "confirmations");
+  const pdf = await page.request.get(url);
+  expect(pdf.headers()["content-type"]).toBe("application/pdf");
+  expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
+  const other = await browser.newPage();
+  await newFamily(other);
+  expect((await other.request.get(url)).status()).toBe(404);
+  await other.close();
+});

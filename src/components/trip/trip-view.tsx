@@ -17,6 +17,8 @@ import { POI_CAT } from "./meta";
 import { NotesTab } from "./notes";
 import { Overview } from "./overview";
 import { PlacesTab } from "./places";
+import { PlannerTab } from "./planner";
+import { usePlanner, type Planner } from "./use-planner";
 import { RouteTab } from "./route";
 
 export type Home = { lat: number; lng: number; name: string } | null;
@@ -37,12 +39,14 @@ export type TripCtx = {
   party: Party;
   /** ISO country code of home, for vignettes and tolls. */
   homeCountry: string;
+  planner: Planner;
   selected: string | null;
   select: (id: string | null) => void;
 };
 
 const TABS = [
   { id: "overview", label: msg("Overview") },
+  { id: "planner", label: msg("Trip planner") },
   { id: "route", label: msg("Route and days") },
   { id: "places", label: msg("What to see") },
   { id: "lodging", label: msg("Lodging") },
@@ -51,10 +55,10 @@ const TABS = [
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
-export function TripView(p: { trip: Trip; rules: BudgetRules; home: Home; pass: boolean; agentOn: boolean; people: number; party: Party; homeCountry: string }) {
+export function TripView(p: { trip: Trip; initialTab?: string; rules: BudgetRules; home: Home; pass: boolean; agentOn: boolean; people: number; party: Party; homeCountry: string }) {
   const { t: tr } = useT();
   const [trip, setTrip] = useState(p.trip);
-  const [tab, setTab] = useState<TabId>("overview");
+  const [tab, setTab] = useState<TabId>(TABS.find((x) => x.id === p.initialTab)?.id ?? "overview");
   const [selected, select] = useState<string | null>(null);
   const [saving, startSave] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -82,6 +86,8 @@ export function TripView(p: { trip: Trip; rules: BudgetRules; home: Home; pass: 
     }
   }, [p.trip.id]);
 
+  const planner = usePlanner(trip, setTrip);
+
   const isTour = trip.type === "roadtrip" || trip.stops.length > 0;
   const { markers, route } = useMemo(() => {
     const m: MapMarker[] = [];
@@ -102,7 +108,7 @@ export function TripView(p: { trip: Trip; rules: BudgetRules; home: Home; pass: 
     return { markers: m, route: r };
   }, [trip, p.home, cats, isTour, tab, tr]);
 
-  const ctx: TripCtx = { trip, update, replace: setTrip, runAgent, agentBusy, pass: p.pass, agentOn: p.agentOn, rules: p.rules, home: p.home, people: p.people, party: p.party, homeCountry: p.homeCountry, selected, select };
+  const ctx: TripCtx = { trip, update, replace: setTrip, runAgent, agentBusy, pass: p.pass, agentOn: p.agentOn, rules: p.rules, home: p.home, people: p.people, party: p.party, homeCountry: p.homeCountry, planner, selected, select };
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-4">
@@ -116,6 +122,7 @@ export function TripView(p: { trip: Trip; rules: BudgetRules; home: Home; pass: 
       <div className="grid gap-4 lg:grid-cols-[1fr_420px]">
         <div className="min-w-0">
           {tab === "overview" && <Overview c={ctx} />}
+          {tab === "planner" && <PlannerTab c={ctx} />}
           {tab === "route" && <RouteTab c={ctx} />}
           {tab === "places" && <PlacesTab c={ctx} />}
           {tab === "lodging" && <LodgingTab c={ctx} />}

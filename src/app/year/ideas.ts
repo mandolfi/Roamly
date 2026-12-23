@@ -9,11 +9,12 @@ import { buildContext } from "@/domain/household/context";
 import type { TripType } from "@/domain/household/types";
 import { findPeriods } from "@/domain/planner/periods";
 import { CUSTOM_OVERFLOW_DAYS } from "@/domain/planner/variants";
-import { allowedModes, applyPrefs, boardFor, MAX_HOURS, TRAVEL_PREFS, TWEAKS, type DestinationCard, type DestinationSearch, type SearchPrefs, type TweakId } from "@/domain/search";
-import { newTrip } from "@/domain/trips/factory";
+import { applyPrefs, boardFor, MAX_HOURS, TRAVEL_PREFS, TWEAKS, type DestinationCard, type DestinationSearch, type SearchPrefs, type TweakId } from "@/domain/search";
 import { photoForPlace } from "@/lib/photos";
 import { agentEnabled } from "@/server/agent/core";
+import { BudgetError, metered } from "@/server/agent/meter";
 import { searchDestinations } from "@/server/agent/tasks";
+import { toCard, tripFromCard } from "@/server/cards";
 import { check } from "@/server/billing";
 import { geocode, roadKmEstimate } from "@/server/geo/geocode";
 import { requireHousehold } from "@/server/session";
@@ -90,33 +91,18 @@ export async function findIdeasAction(t: IdeaTarget, input: { tweak?: TweakId; t
 
   let out;
   try {
-    out = await searchDestinations({
+    out = await metered({ store, householdId: household.id, task: "destinations" }, () => searchDestinations({
       household, year: t.year, from: t.from, to: t.to, days, tripType: t.type,
       previous: b.cards, discarded: [...b.discarded, ...b.saved!], messages: b.messages, tweak, text, prefs: effective,
-    });
+    }));
   } catch (e) {
     // A failed run never consumes quota.
     console.error("searchDestinations", e);
+    if (e instanceof BudgetError) return { ok: false, error: "agent", message: (await getT()).t("The agent has reached this month’s limit for your family. It starts again next month.") };
     return { ok: false, error: "agent", message: (await getT()).t("The agent did not answer. Try again in a moment: this search was not counted.") };
   }
 
-  const visited = household.visited.map((v) => v.toLowerCase());
-  const all: DestinationCard[] = out.destinations.map((d) => {
-    const photo = photoForPlace({ lat: d.lat, lng: d.lng, country: d.country, type: t.type }, 800);
-    const car = d.travel.find((x) => x.mode === "auto");
-    const modes = allowedModes(effective);
-    const carOnly = modes.size === 1 && modes.has("auto");
-    const useCar = modes.has("auto") && !!car && (carOnly || effective.modes.includes("auto_soste") || car.hours <= 9 || t.type === "roadtrip" || t.type === "campeggio");
-    const km = useCar ? Math.round((car?.km ?? 0) * 2) : 0;
-    const transport = useCar ? 0 : Math.round(d.transportCost);
-    const budget = estimateVariantBudget(household.budgetRules, { days, transport, useCar, km, lodging: true }).total;
-    return {
-      id: randomUUID().slice(0, 8), name: d.name, country: d.country, lat: d.lat, lng: d.lng, why: d.why,
-      travel: d.travel.map((x) => ({ mode: x.mode, hours: x.hours, km: x.km || undefined })),
-      budget, budgetInput: { transport, useCar, km }, visited: visited.some((v) => d.name.toLowerCase().includes(v)),
-      photoUrl: photo.url, photoCredit: photo.credit, sources: d.sources.filter((u) => /^https?:\/\//.test(u)).slice(0, 4),
-    };
-  });
+  const all = out.destinations.map((d) => toCard(household, d, t.type, days, effective));
 
   const { kept: cards, dropped } = applyPrefs(all, effective);
   const now = new Date().toISOString();
@@ -197,16 +183,9 @@ export async function chooseIdeaAction(t: IdeaTarget, cardId: string): Promise<I
   if (b.tripId) return { ok: true, board: b, tripId: b.tripId };
   const card = [...b.saved!, ...b.cards].find((c) => c.id === cardId);
   if (!card) return { ok: false, error: "invalid" };
-  const photo = photoForPlace({ lat: card.lat, lng: card.lng, country: card.country, type: t.type });
-  const trip = newTrip({ id: randomUUID(), householdId: household.id, year: t.year, periodId: t.periodId, from: t.from, to: t.to, title: card.name, type: t.type, now: new Date().toISOString() });
-  if (card.lat != null && card.lng != null) trip.destination = { name: card.name, country: card.country || undefined, lat: card.lat, lng: card.lng };
-  trip.budget = { ...card.budgetInput, lodging: true };
-  if (card.travel.length) trip.travel = card.travel;
-  // The trip hero is wide: take the large version of the place photo, not the card's thumbnail.
-  trip.photoUrl = photo.url;
-  trip.photoCredit = photo.credit;
   const { t: tr } = await getT();
-  trip.decisions = [card.own ? tr("Destination chosen by the family: {name}", { name: card.name }) : tr("Destination chosen with the agent: {name}", { name: card.name })];
+  const decision = card.own ? tr("Destination chosen by the family: {name}", { name: card.name }) : tr("Destination chosen with the agent: {name}", { name: card.name });
+  const trip = tripFromCard(card, { householdId: household.id, year: t.year, periodId: t.periodId, from: t.from, to: t.to, type: t.type, decision });
   await store.saveTrip(trip);
   b.chosenId = card.id;
   b.tripId = trip.id;

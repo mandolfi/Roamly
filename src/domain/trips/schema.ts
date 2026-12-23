@@ -24,7 +24,7 @@ export const LodgingZ = z.object({
   lat: coord.lat.optional(), lng: coord.lng.optional(), chosen: z.boolean().optional(),
 });
 
-export const BaseZ = z.object({ id: txt(40), place: PlaceZ, from: date, to: date, lodgings: z.array(LodgingZ).max(20) });
+export const BaseZ = z.object({ id: txt(40), place: PlaceZ, from: date, to: date, lodgings: z.array(LodgingZ).max(30) });
 
 const cost = money.optional();
 export const DayZ = z.object({
@@ -34,9 +34,9 @@ export const DayZ = z.object({
 });
 
 export const BookingZ = z.object({
-  id: txt(40), kind: z.enum(["volo", "treno", "auto", "alloggio", "biglietti", "assicurazione", "altro"]), title: txt(),
-  dates: txt(80).optional(), url: url.optional(), seenPrice: money.optional(), realPrice: money.optional(),
-  status: z.enum(["da_prenotare", "prenotato"]), confirmation: txt(80).optional(), cancelBy: date.optional(), bookFrom: date.optional(), note: txt(600).optional(),
+  id: txt(40), baseId: txt(40).optional(), kind: z.enum(["volo", "treno", "auto", "alloggio", "biglietti", "assicurazione", "altro"]), title: txt(),
+  dates: txt(80).optional(), on: date.optional(), until: date.optional(), url: url.optional(), seenPrice: money.optional(), realPrice: money.optional(),
+  status: z.enum(["da_prenotare", "prenotato"]), confirmation: txt(80).optional(), cancelBy: date.optional(), bookFrom: date.optional(), skipped: z.number().min(0).optional(), later: date.optional(), original: z.enum(["pdf", "text"]).optional(), note: txt(600).optional(),
 });
 
 /** Fields of a trip the client may change. Ids, household and year never come from the client. */
@@ -52,6 +52,7 @@ export const TripPatchZ = z.object({
   pois: z.array(PoiZ).max(200),
   days: z.array(DayZ).max(62),
   bookings: z.array(BookingZ).max(100),
+  events: z.array(z.object({ id: txt(40), name: txt(), date, url, note: txt(600).optional() })).max(30),
   decisions: z.array(txt(300)).max(50),
   openQuestions: z.array(txt(300)).max(50),
   budget: z.object({ transport: money, useCar: z.boolean(), km: z.number().min(0).max(50000), lodging: z.boolean() }),
