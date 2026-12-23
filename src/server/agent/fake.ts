@@ -1,6 +1,6 @@
 import "server-only";
 import type { Lodging, Poi, Trip } from "@/domain/trips/types";
-import type { KidsMission, SearchInput, SearchOut, StopsOut } from "./tasks";
+import type { KidsMission, SearchInput, SearchOut, StopsOut, YearOut, YearSlotInput } from "./tasks";
 
 /** Deterministic answers used only in local development (ROAMLY_FAKE_AGENT=1). */
 const POOL = [
@@ -30,6 +30,21 @@ export function destinations(i: SearchInput): SearchOut {
       ],
       transportCost: 0, sources: [],
     })),
+  };
+}
+
+export function year(slots: YearSlotInput[], avoid: string[]): YearOut {
+  const free = POOL.filter((p) => !avoid.includes(p.name));
+  const types = ["citta", "montagna", "mare"] as const;
+  return {
+    items: slots.map((s, i) => {
+      const p = free[i % Math.max(1, free.length)] ?? POOL[0];
+      return {
+        periodId: s.periodId, type: types[i % types.length], name: p.name, country: p.country, lat: p.lat, lng: p.lng,
+        why: `Adatta a ${s.days} giorni in questa stagione.`,
+        travel: [{ mode: "auto" as const, hours: Math.round((p.km / 85) * 10) / 10, km: p.km }], transportCost: 0, sources: [],
+      };
+    }),
   };
 }
 

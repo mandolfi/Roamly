@@ -47,6 +47,9 @@ export default async function YearPage({ params, searchParams }: { params: Promi
       <div className="mx-auto max-w-7xl px-0 sm:px-4 sm:py-4">
         <Card className="overflow-hidden rounded-none sm:rounded-lg">
           <SummaryBar s={data.summary} annualBudget={household.annualBudget} />
+          <div className="border-b border-line p-3">
+            <Link className="inline-block rounded-md bg-blue px-3 py-1.5 text-[13px] font-semibold !text-white" href={`/year/${year}/plan`}>✨ {t("Propose my year")}</Link>
+          </div>
           {(data.school?.missing || data.school?.unverified || data.deadlines.length > 0) && (
             <div className="space-y-2 border-b border-line p-3">
               {data.deadlines.map((d) => (
