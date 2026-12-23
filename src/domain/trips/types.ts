@@ -96,6 +96,8 @@ export type Booking = {
   /** Booking one at a time: when it was skipped, and until when it was put off. */
   skipped?: number;
   later?: ISODate;
+  /** The kept original of the confirmation: the uploaded PDF or the pasted text. */
+  original?: "pdf" | "text";
   note?: string;
 };
 

@@ -8,6 +8,7 @@ import { agentEnabled } from "@/server/agent/core";
 import { readConfirmation, type DocumentInput } from "@/server/agent/confirmation";
 import { BudgetError, metered } from "@/server/agent/meter";
 import { check } from "@/server/billing";
+import { fileName } from "@/server/confirmation-files";
 import { requireHousehold } from "@/server/session";
 
 async function load(tripId: string, bookingId: string) {
@@ -61,14 +62,26 @@ const FieldsZ = z.object({
 export type ConfirmedFields = z.infer<typeof FieldsZ>;
 
 /** The family checked the fields: the booking is done. */
-export async function saveConfirmationAction(tripId: string, bookingId: string, raw: ConfirmedFields): Promise<{ ok: true; trip: Trip } | { ok: false; message: string }> {
-  const { store, trip } = await load(tripId, bookingId);
+export async function saveConfirmationAction(tripId: string, bookingId: string, raw: ConfirmedFields, form: FormData): Promise<{ ok: true; trip: Trip } | { ok: false; message: string }> {
+  const { store, household, trip } = await load(tripId, bookingId);
   const { t } = await getT();
   const p = FieldsZ.safeParse(raw);
   if (!p.success) return { ok: false, message: t("Invalid data") };
   const f = p.data;
+  // Keep the original, now that the family confirmed it belongs to this booking.
+  const doc = await document(form);
+  let original: "pdf" | "text" | undefined;
+  if (doc && typeof doc === "object") {
+    original = "pdf" in doc ? "pdf" : "text";
+    try {
+      await store.putFile(household.id, `${trip.id}/${fileName(bookingId, original)}`, "pdf" in doc ? doc.pdf : Buffer.from(doc.text), original === "pdf" ? "application/pdf" : "text/plain; charset=utf-8");
+    } catch (e) {
+      console.error("saveConfirmation", e);
+      return { ok: false, message: t("The confirmation could not be stored. Try again.") };
+    }
+  }
   trip.bookings = trip.bookings.map((b) => (b.id === bookingId ? {
-    ...b, status: "prenotato", skipped: undefined, later: undefined,
+    ...b, status: "prenotato", skipped: undefined, later: undefined, original: original ?? b.original,
     confirmation: f.confirmation.trim() || b.confirmation, realPrice: f.realPrice ?? b.realPrice,
     cancelBy: f.cancelBy || b.cancelBy, on: f.on || b.on, until: f.until || b.until,
   } : b));

@@ -707,4 +707,12 @@ export const de: Record<string, string> = {
   "Save as booked": "Als gebucht speichern",
   "Discard": "Verwerfen",
   "I have the confirmation: read it": "Ich habe die Bestätigung: einlesen",
+  "The confirmation could not be stored. Try again.": "Die Bestätigung konnte nicht gespeichert werden. Versucht es noch einmal.",
+  "Download confirmations": "Bestätigungen herunterladen",
+  "Confirmations": "Bestätigungen",
+  "What": "Was",
+  "When": "Wann",
+  "Number": "Nummer",
+  "Paid": "Bezahlt",
+  "This file could not be read: open the original from your mail.": "Diese Datei ließ sich nicht lesen: Öffnet das Original aus eurer Mail.",
 };

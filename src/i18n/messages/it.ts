@@ -707,4 +707,12 @@ export const it: Record<string, string> = {
   "Save as booked": "Salva come prenotato",
   "Discard": "Scarta",
   "I have the confirmation: read it": "Ho la conferma: leggila",
+  "The confirmation could not be stored. Try again.": "Non è stato possibile salvare la conferma. Riprovate.",
+  "Download confirmations": "Scarica le conferme",
+  "Confirmations": "Conferme",
+  "What": "Cosa",
+  "When": "Quando",
+  "Number": "Numero",
+  "Paid": "Pagato",
+  "This file could not be read: open the original from your mail.": "Questo file non si è potuto leggere: apritelo dalla vostra mail.",
 };

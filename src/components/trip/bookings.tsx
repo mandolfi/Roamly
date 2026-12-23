@@ -35,6 +35,7 @@ export function BookingsTab({ c }: { c: TripCtx }) {
         <span className="text-xs text-muted">{tr("{done} of {n} booked", { done: t.bookings.filter((b) => b.status === "prenotato").length, n: t.bookings.length })}</span>
         <div className="ml-auto flex gap-2">
           {t.bookings.some((b) => b.status !== "prenotato") && <Link className="rounded-md border border-blue bg-blue px-3 py-1.5 text-[13px] font-semibold !text-white" href={`/trips/${t.id}/book`}>{tr("Book one at a time")}</Link>}
+          {t.bookings.some((b) => b.status === "prenotato") && <a className="rounded-md border border-line px-3 py-1.5 text-[13px] font-semibold text-blue2" href={`/trips/${t.id}/confirmations`}>{tr("Download confirmations")}</a>}
           <Button onClick={standard}>{tr("Add the standard items")}</Button>
           <Button onClick={() => c.update({ bookings: [...t.bookings, { id: uid(), kind: "altro", title: tr("New item"), status: "da_prenotare" }] })}>+ {tr("Item")}</Button>
         </div>

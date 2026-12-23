@@ -32,7 +32,7 @@ Goal: accept a year plan, let the agent build each trip, then book it step by st
 | 7 | CR-15 Review and accept the plan | M | nothing | done |
 | 8 | CR-16 Assisted booking, one link at a time | M | nothing | done |
 | 9 | CR-17 Read a confirmation | M | nothing | done |
-| 10 | CR-18 All confirmations in one PDF | M | private storage bucket (one SQL script) | todo |
+| 10 | CR-18 All confirmations in one PDF | M | private storage bucket (one SQL script) | done |
 
 ## CR-09 · Browser tests in the repository
 **Why:** the end-to-end checks of phase 1 were temporary scripts, now not reusable.

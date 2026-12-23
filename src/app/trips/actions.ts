@@ -48,6 +48,7 @@ export async function saveTripAction(id: string, patch: TripPatch): Promise<{ ok
 
 export async function deleteTripAction(id: string) {
   const { store, household, trip } = await load(id);
+  await store.removeFiles(household.id, id);
   await store.deleteTrip(household.id, id);
   revalidatePath(`/year/${trip.year}`);
   redirect("/trips");

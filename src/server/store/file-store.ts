@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Purchase } from "@/domain/billing";
 import type { Household } from "@/domain/household/types";
@@ -93,6 +93,32 @@ export class FileStore implements Store {
   async kvGet<T>(key: string) { return this.cacheGet<T>(key); }
   async kvSet(key: string, value: unknown) { await this.cacheSet(key, value); }
 
+  /** Ids and file names come from the server; anything else is refused. */
+  private at(...parts: string[]) {
+    if (!parts.every((p) => /^[\w-]+(\.\w+)?$/.test(p))) throw new Error("Invalid file path");
+    return path.join(path.dirname(this.file), "files", ...parts);
+  }
+  async putFile(hid: string, p: string, data: Buffer) {
+    const to = this.at(hid, ...p.split("/"));
+    await mkdir(path.dirname(to), { recursive: true });
+    await writeFile(to, data);
+  }
+  async getFile(hid: string, p: string) {
+    try {
+      return await readFile(this.at(hid, ...p.split("/")));
+    } catch {
+      return null;
+    }
+  }
+  async removeFiles(hid: string, tripId?: string) {
+    await rm(tripId ? this.at(hid, tripId) : this.at(hid), { recursive: true, force: true });
+  }
+  async listFiles(hid: string) {
+    const root = this.at(hid);
+    const trips = await readdir(root).catch(() => [] as string[]);
+    return (await Promise.all(trips.map(async (t) => (await readdir(path.join(root, t))).map((n) => `${t}/${n}`)))).flat();
+  }
+
   async createInvite(householdId: string, _userId: string, tokenHash: string, expiresAt: string) {
     await this.update((db) => { db.invites[tokenHash] = { householdId, expiresAt }; });
   }
@@ -120,16 +146,19 @@ export class FileStore implements Store {
     };
   }
   async deleteUser(userId: string) {
+    const removed: string[] = [];
     await this.update((db) => {
       const mine = db.members.filter((m) => m.userId === userId).map((m) => m.householdId);
       db.members = db.members.filter((m) => m.userId !== userId);
       for (const hid of mine) {
         if (db.members.some((m) => m.householdId === hid)) continue;
         delete db.households[hid];
+        removed.push(hid);
         for (const [k, t] of Object.entries(db.trips)) if (t.householdId === hid) delete db.trips[k];
         for (const [k, s] of Object.entries(db.searches)) if (s.householdId === hid) delete db.searches[k];
         db.purchases = db.purchases.filter((p) => p.householdId !== hid);
       }
     });
+    for (const hid of removed) await this.removeFiles(hid);
   }
 }
