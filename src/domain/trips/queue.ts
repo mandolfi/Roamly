@@ -29,3 +29,9 @@ export function bookingQueue(trip: Trip, today: ISODate): Queue {
 }
 
 export const later = (today: ISODate) => addDays(today, LATER_DAYS);
+
+/** The booked items in the order the family meets them: by date, transport before the rest on the same day. */
+export function travelOrder(trip: Trip): Booking[] {
+  return trip.bookings.filter((b) => b.status === "prenotato")
+    .sort((a, b) => (a.on ?? trip.from).localeCompare(b.on ?? trip.from) || ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
+}

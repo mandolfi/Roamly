@@ -34,7 +34,7 @@ export function ReadConfirmation({ tripId, bookingId, onSaved }: { tripId: strin
     });
   };
   const save = () => start(async () => {
-    const r = await saveConfirmationAction(tripId, bookingId, fields!);
+    const r = await saveConfirmationAction(tripId, bookingId, fields!, form());
     if (r.ok) onSaved(r.trip);
     else setError(r.message);
   });

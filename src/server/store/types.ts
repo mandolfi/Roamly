@@ -37,6 +37,13 @@ export interface Store {
   kvGet<T>(key: string): Promise<T | null>;
   kvSet(key: string, value: unknown): Promise<void>;
 
+  /** Private files of a household (confirmation originals). Paths are "tripId/name". */
+  putFile(householdId: string, path: string, data: Buffer, contentType: string): Promise<void>;
+  getFile(householdId: string, path: string): Promise<Buffer | null>;
+  /** Removes one trip's files, or all of the household's. */
+  removeFiles(householdId: string, tripId?: string): Promise<void>;
+  listFiles(householdId: string): Promise<string[]>;
+
   createInvite(householdId: string, userId: string, tokenHash: string, expiresAt: string): Promise<void>;
   acceptInvite(tokenHash: string, userId: string): Promise<string | null>;
 
