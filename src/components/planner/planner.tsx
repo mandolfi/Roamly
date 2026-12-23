@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { STATUS_ORDER } from "@/domain/trips/types";
 import type { Variant } from "@/domain/planner/variants";
-import { addManualPeriodAction, removeManualPeriod, shiftVariantAction } from "@/app/anno/actions";
+import { addManualPeriodAction, customVariantAction, removeManualPeriod, shiftVariantAction } from "@/app/anno/actions";
+import { addDays, rangeDays } from "@/domain/calendar/dates";
 import { IdeasBoard } from "./ideas";
 import { Button, euro, inputCls, Notice, Pill } from "@/components/ui";
 import { fmtRange, MONTHS_LONG, STATUS_LABEL, TYPE_LABEL } from "@/lib/format";
@@ -30,6 +31,27 @@ export function Planner({ data, initialPeriod }: { data: PlannerData; initialPer
   const [preChosen, setPreChosen] = useState<string | undefined>();
   const period = data.periods.find((p) => p.id === selected);
   const [draft, setDraft] = useState<Draft>();
+  const [custom, setCustom] = useState<Custom>();
+  const [, startCustom] = useTransition();
+
+  /** Custom dates for a period: computed on the server (leave per adult needs each adult's working days). */
+  const loadCustom = (periodId: string, from: string, to: string) => {
+    setCustom((c) => ({ periodId, from, to, v: c?.periodId === periodId ? c.v : undefined, budget: c?.periodId === periodId ? c.budget : undefined }));
+    startCustom(async () => {
+      const r = await customVariantAction(data.year, periodId, from, to);
+      setCustom((c) => {
+        if (!c || c.periodId !== periodId || c.from !== from || c.to !== to) return c;
+        // On error, go back to the last valid dates and say why.
+        return "error" in r ? { ...c, from: c.v?.from ?? c.from, to: c.v?.to ?? c.to, error: r.error } : { ...c, v: r.variant, budget: r.budget, error: undefined };
+      });
+    });
+  };
+
+  /** Inside the selected period, clicks pick custom dates: departure, then return day. */
+  const pickInPeriod = (pid: string, d: string) => {
+    if (!custom || custom.periodId !== pid || custom.to || d <= custom.from) { setCustom({ periodId: pid, from: d, v: custom?.periodId === pid ? custom.v : undefined }); return; }
+    loadCustom(pid, custom.from, d);
+  };
   const [draftError, setDraftError] = useState<string>();
 
   /** First click on a free day starts new holidays, second click sets the last day. */
@@ -70,7 +92,11 @@ export function Planner({ data, initialPeriod }: { data: PlannerData; initialPer
             </p>
             <YearCalendar
               data={data} selected={draft ? undefined : period} draft={draft} dayToPeriod={dayToPeriod}
-              onSelect={(id) => { setSelected(id); setPreChosen(undefined); setDraft(undefined); setDraftError(undefined); }}
+              custom={custom?.periodId === selected ? custom : undefined}
+              onSelect={(id, d) => {
+                if (id === selected && !draft) { pickInPeriod(id, d); return; }
+                setSelected(id); setPreChosen(undefined); setDraft(undefined); setDraftError(undefined); setCustom(undefined);
+              }}
               onFree={pickFree}
             />
           </div>
@@ -82,7 +108,12 @@ export function Planner({ data, initialPeriod }: { data: PlannerData; initialPer
                 onAdded={(id) => { setDraft(undefined); setSelected(id); }}
               />
             ) : period ? (
-              <PeriodPanel key={period.id + (preChosen ?? "")} p={period} data={data} initialChosen={preChosen} onRemoved={() => setSelected(undefined)} />
+              <PeriodPanel
+                key={period.id + (preChosen ?? "")} p={period} data={data} initialChosen={preChosen} onRemoved={() => setSelected(undefined)}
+                custom={custom?.periodId === period.id ? custom : undefined}
+                onCustom={(from, to) => loadCustom(period.id, from, to)}
+                onClearCustom={() => setCustom(undefined)}
+              />
             ) : (
               <p className="text-muted">Clicca un periodo colorato nel calendario, oppure un giorno libero per aggiungere vacanze vostre.</p>
             )}
@@ -96,9 +127,11 @@ export function Planner({ data, initialPeriod }: { data: PlannerData; initialPer
 }
 
 type Draft = { from: string; to?: string };
+/** Dates the family set by hand for a period; `v` is the last computed result (may lag behind from/to while loading). */
+type Custom = { periodId: string; from: string; to?: string; v?: Variant; budget?: number; error?: string };
 
-function YearCalendar({ data, selected, draft, dayToPeriod, onSelect, onFree }: {
-  data: PlannerData; selected?: P; draft?: Draft; dayToPeriod: Map<string, string>; onSelect: (id: string) => void; onFree: (d: string) => void;
+function YearCalendar({ data, selected, draft, custom, dayToPeriod, onSelect, onFree }: {
+  data: PlannerData; selected?: P; draft?: Draft; custom?: Custom; dayToPeriod: Map<string, string>; onSelect: (id: string, d: string) => void; onFree: (d: string) => void;
 }) {
   // A small star on the first day of each period that has saved ideas.
   const ideaStarts = new Map(data.periods.flatMap((p) => {
@@ -120,12 +153,12 @@ function YearCalendar({ data, selected, draft, dayToPeriod, onSelect, onFree }: 
                 const pid = dayToPeriod.get(c.d);
                 const ideas = ideaStarts.get(c.d);
                 const inSel = selected && c.d >= selected.from && c.d <= selected.to;
-                const inDraft = draft && c.d >= draft.from && c.d <= (draft.to ?? draft.from);
+                const inDraft = (draft && c.d >= draft.from && c.d <= (draft.to ?? draft.from)) || (custom && c.d >= custom.from && c.d <= (custom.to ?? custom.from));
                 return (
                   <button
                     key={c.d}
                     title={c.hol ?? undefined}
-                    onClick={() => (pid ? onSelect(pid) : onFree(c.d))}
+                    onClick={() => (pid ? onSelect(pid, c.d) : onFree(c.d))}
                     className={clsx(
                       "relative cursor-pointer rounded-[3px] py-[3px] hover:outline hover:outline-1 hover:outline-blue2",
                       c.we && "bg-weekend",
@@ -190,7 +223,10 @@ function NewPeriodPanel({ draft, error, data, onCancel, onAdded }: {
   );
 }
 
-function PeriodPanel({ p, data, initialChosen, onRemoved }: { p: P; data: PlannerData; initialChosen?: string; onRemoved: () => void }) {
+function PeriodPanel({ p, data, initialChosen, onRemoved, custom, onCustom, onClearCustom }: {
+  p: P; data: PlannerData; initialChosen?: string; onRemoved: () => void;
+  custom?: Custom; onCustom: (from: string, to: string) => void; onClearCustom: () => void;
+}) {
   const [variants, setVariants] = useState<Variant[]>(p.variants);
   const [chosen, setChosen] = useState<string | undefined>(initialChosen ?? (p.variants.find((v) => v.best) ?? p.variants[0])?.id);
   const [pending, start] = useTransition();
@@ -202,7 +238,9 @@ function PeriodPanel({ p, data, initialChosen, onRemoved }: { p: P; data: Planne
     onRemoved();
   });
   const status = periodStatus(p, data);
-  const v = variants.find((x) => x.id === chosen) ?? variants[0];
+  const picked = variants.find((x) => x.id === chosen) ?? variants[0];
+  const customReady = custom?.v && custom.to && custom.v.from === custom.from && custom.v.to === custom.to ? custom.v : undefined;
+  const v = custom ? (customReady ?? custom.v ?? picked) : picked;
   const fixed = trips.find((t) => t.status !== "idea");
   const canShift = p.kind === "school" && (new Date(p.to).getTime() - new Date(p.from).getTime()) / 86_400_000 > 17;
 
@@ -227,8 +265,8 @@ function PeriodPanel({ p, data, initialChosen, onRemoved }: { p: P; data: Planne
       <div className="mt-3 text-xs text-muted">Pick the dates that suit you best. Ideas below use these dates.</div>
       <div className="mt-1.5 space-y-2">
         {variants.map((v, i) => (
-          <div key={v.id} className={clsx("rounded-md border bg-white p-3", chosen === v.id ? "border-green bg-[#f2faf6]" : "border-line")}>
-            <button className="w-full text-left" onClick={() => setChosen(v.id)}>
+          <div key={v.id} className={clsx("rounded-md border bg-white p-3", !custom && chosen === v.id ? "border-green bg-[#f2faf6]" : "border-line")}>
+            <button className="w-full text-left" onClick={() => { setChosen(v.id); onClearCustom(); }}>
               <div className="flex items-center justify-between gap-2">
                 <span className="font-bold">{v.label}</span>
                 {v.best ? <Pill>migliore resa</Pill> : <Pill tone="muted">0 gg scuola persi</Pill>}
@@ -247,6 +285,7 @@ function PeriodPanel({ p, data, initialChosen, onRemoved }: { p: P; data: Planne
           </div>
         ))}
         {variants.length === 0 && <Notice>Nessuna variante possibile senza far perdere giorni di scuola.</Notice>}
+        <CustomDates p={p} data={data} custom={custom} base={picked ?? { from: p.from, to: p.to }} onCustom={onCustom} />
       </div>
 
       {v && (
@@ -273,6 +312,55 @@ function PeriodPanel({ p, data, initialChosen, onRemoved }: { p: P; data: Planne
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+function CustomDates({ p, data, custom, base, onCustom }: {
+  p: P; data: PlannerData; custom?: Custom; base: { from: string; to: string }; onCustom: (from: string, to: string) => void;
+}) {
+  if (!custom) {
+    return (
+      <div className="rounded-md border border-dashed border-line bg-white p-3">
+        <button className="w-full text-left text-[13px] font-semibold text-blue2" onClick={() => onCustom(base.from, base.to)}>+ Custom dates</button>
+        <p className="mt-0.5 text-xs text-muted">Choose how many nights and when to leave, or click the departure and the return day in the calendar.</p>
+      </div>
+    );
+  }
+  if (!custom.to) {
+    return (
+      <div className="rounded-md border border-green bg-[#f2faf6] p-3 text-[13px]">
+        <b>Custom dates</b>
+        <p className="mt-1">Departure <b>{fmtRange(custom.from, custom.from)}</b>. Now click the return day.</p>
+      </div>
+    );
+  }
+  const to = custom.to;
+  const nights = rangeDays({ from: custom.from, to }) - 1;
+  const v = custom.v;
+  const fresh = v && v.from === custom.from && v.to === to;
+  return (
+    <div className="rounded-md border border-green bg-[#f2faf6] p-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-bold">Custom dates</span>
+        {v && v.schoolDaysMissed > 0 ? <Pill tone="warn">⚠ {v.schoolDaysMissed} school day{v.schoolDaysMissed > 1 ? "s" : ""} lost</Pill> : <Pill tone="muted">0 school days lost</Pill>}
+      </div>
+      <div className={clsx("mt-1 text-xs text-muted", !fresh && "opacity-50")}>
+        {fmtRange(custom.from, to)} · <b className="text-ink">{nights} night{nights === 1 ? "" : "s"}</b>
+        {v && <> · {leaveText(v, data.household.adults)}</>}
+      </div>
+      {custom.budget != null && <div className={clsx("mt-0.5 text-xs text-muted", !fresh && "opacity-50")}>Lodging and spending: from ~{euro(custom.budget)} (travel excluded)</div>}
+      {(custom.from < p.from || to > p.to) && <p className="mt-1 text-xs text-[#8a6500]">Outside the {p.name} dates: check leave and school above.</p>}
+      <div className="mt-2 flex flex-wrap items-center gap-1 text-xs">
+        <span className="mr-1 font-semibold">Nights</span>
+        <Button className="!px-2 !py-0.5" disabled={nights <= 1} onClick={() => onCustom(custom.from, addDays(to, -1))} aria-label="One night less">−</Button>
+        <span className="w-6 text-center font-bold">{nights}</span>
+        <Button className="!px-2 !py-0.5" onClick={() => onCustom(custom.from, addDays(to, 1))} aria-label="One night more">+</Button>
+        <span className="ml-3 mr-1 font-semibold">Departure</span>
+        <Button className="!px-2 !py-0.5" onClick={() => onCustom(addDays(custom.from, -1), addDays(to, -1))} aria-label="One day earlier">◀</Button>
+        <Button className="!px-2 !py-0.5" onClick={() => onCustom(addDays(custom.from, 1), addDays(to, 1))} aria-label="One day later">▶</Button>
+      </div>
+      {custom.error && <div className="mt-2"><Notice>{custom.error}</Notice></div>}
     </div>
   );
 }

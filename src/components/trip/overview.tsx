@@ -6,6 +6,7 @@ import { roadKmEstimate } from "@/domain/geo";
 import { tripTotals } from "@/domain/trips/totals";
 import { STATUS_ORDER } from "@/domain/trips/types";
 import { fmtDate, STATUS_LABEL } from "@/lib/format";
+import { TripDates } from "./dates";
 import { NumIn } from "./fields";
 import type { TripCtx } from "./trip-view";
 
@@ -46,6 +47,8 @@ export function Overview({ c }: { c: TripCtx }) {
         <Num label="Budget di massima" v={euro(totals.planned)} />
         <Num label={totals.detailed != null ? "Budget dettagliato" : "Prenotato"} v={euro(totals.detailed ?? totals.booked)} />
       </div>
+
+      <TripDates key={`${t.from}:${t.to}`} c={c} />
 
       <Card className="p-4">
         <h3 className="mb-1 text-sm font-bold">Budget di massima</h3>
