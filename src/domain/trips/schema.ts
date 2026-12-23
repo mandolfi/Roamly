@@ -43,6 +43,7 @@ export const TripPatchZ = z.object({
   status: z.enum(["idea", "scelto", "in_pianificazione", "pianificato", "prenotato", "fatto"]),
   type: z.enum(["citta", "mare", "montagna", "roadtrip", "campeggio", "altro"]),
   destination: PlaceZ.optional(),
+  transportMode: z.enum(["aereo", "treno", "auto", "auto_soste"]).optional(),
   stops: z.array(PlaceZ).max(30),
   bases: z.array(BaseZ).max(30),
   pois: z.array(PoiZ).max(200),

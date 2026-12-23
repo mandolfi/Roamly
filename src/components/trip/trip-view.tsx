@@ -32,6 +32,8 @@ export type TripCtx = {
   people: number;
   /** Who travels, as booking platforms need it. */
   party: Party;
+  /** ISO country code of home, for vignettes and tolls. */
+  homeCountry: string;
   selected: string | null;
   select: (id: string | null) => void;
 };
@@ -46,7 +48,7 @@ const TABS = [
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
-export function TripView(p: { trip: Trip; rules: BudgetRules; home: Home; pass: boolean; agentOn: boolean; people: number; party: Party }) {
+export function TripView(p: { trip: Trip; rules: BudgetRules; home: Home; pass: boolean; agentOn: boolean; people: number; party: Party; homeCountry: string }) {
   const [trip, setTrip] = useState(p.trip);
   const [tab, setTab] = useState<TabId>("overview");
   const [selected, select] = useState<string | null>(null);
@@ -94,7 +96,7 @@ export function TripView(p: { trip: Trip; rules: BudgetRules; home: Home; pass: 
     return { markers: m, route: r };
   }, [trip, p.home, cats, isTour, tab]);
 
-  const ctx: TripCtx = { trip, update, replace: setTrip, runAgent, agentBusy, pass: p.pass, agentOn: p.agentOn, rules: p.rules, home: p.home, people: p.people, party: p.party, selected, select };
+  const ctx: TripCtx = { trip, update, replace: setTrip, runAgent, agentBusy, pass: p.pass, agentOn: p.agentOn, rules: p.rules, home: p.home, people: p.people, party: p.party, homeCountry: p.homeCountry, selected, select };
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-4">
