@@ -93,6 +93,9 @@ export type Booking = {
   cancelBy?: ISODate;
   /** When tickets go on sale: a reminder to book as soon as they do. */
   bookFrom?: ISODate;
+  /** Booking one at a time: when it was skipped, and until when it was put off. */
+  skipped?: number;
+  later?: ISODate;
   note?: string;
 };
 
