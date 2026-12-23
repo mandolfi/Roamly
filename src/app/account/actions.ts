@@ -19,7 +19,8 @@ export async function createInviteAction(): Promise<{ url: string }> {
 }
 
 export async function deleteAccountAction(form: FormData) {
-  if (String(form.get("confirm")).trim().toUpperCase() !== "ELIMINA") redirect("/account?errore=conferma");
+  // The confirmation word is shown in the family's language; any of them is accepted.
+  if (!["DELETE", "ELIMINA", "LÖSCHEN"].includes(String(form.get("confirm")).trim().toUpperCase())) redirect("/account?errore=conferma");
   const user = await requireUser("/account");
   await (await getStore()).deleteUser(user.id);
   if (supabaseEnv()) await (await supabaseServer()).auth.signOut();

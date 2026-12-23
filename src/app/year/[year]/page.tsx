@@ -6,7 +6,8 @@ import { Planner } from "@/components/planner/planner";
 import { SummaryBar } from "@/components/planner/summary-bar";
 import { Shell } from "@/components/shell";
 import { Card, Notice } from "@/components/ui";
-import { fmtDate } from "@/lib/format";
+import { getT } from "@/i18n";
+import { rich } from "@/i18n/rich";
 import { PHOTOS } from "@/lib/photos";
 import { plannerData } from "@/server/planner";
 import { requireHousehold } from "@/server/session";
@@ -25,16 +26,17 @@ export default async function YearPage({ params, searchParams }: { params: Promi
   const [trips, searches, access] = await Promise.all([
     store.listTrips(household.id), store.listSearches(household.id, year), check(store, household.id, "destinationSearch", year),
   ]);
+  const { t, f } = await getT();
   const data = plannerData(household, year, trips, searches, {
     searchesLeft: access.pass ? null : Math.max(0, FREE_SEARCHES - access.searchesUsed), agent: agentEnabled(),
-  });
+  }, t);
   const region = regionByCode(household.regionCode);
   return (
     <Shell>
       <PhotoHero photo={PHOTOS.lake.url}>
         <div>
-          <h1 className="text-2xl font-extrabold">Il nostro {year}</h1>
-          <p className="text-[13px] text-white/90">{household.name} · {region?.name} · {household.adults.length + household.children.length} persone</p>
+          <h1 className="text-2xl font-extrabold">{t("Our {year}", { year })}</h1>
+          <p className="text-[13px] text-white/90">{household.name} · {region?.name} · {t("{n} people", { n: household.adults.length + household.children.length })}</p>
         </div>
         <div className="flex gap-1.5">
           {[year - 1, year, year + 1].map((y) => (
@@ -49,19 +51,24 @@ export default async function YearPage({ params, searchParams }: { params: Promi
             <div className="space-y-2 border-b border-line p-3">
               {data.deadlines.map((d) => (
                 <Notice key={d.tripId + d.title}>
-                  Cancellazione gratuita fino al <b>{fmtDate(d.cancelBy)}</b>: {d.title} (<Link className="underline" href={`/trips/${d.tripId}`}>{d.tripTitle}</Link>)
+                  {t("Free cancellation until")} <b>{f.date(d.cancelBy)}</b>: {d.title} (<Link className="underline" href={`/trips/${d.tripId}`}>{d.tripTitle}</Link>)
                 </Notice>
               ))}
               {data.school?.missing && (
                 <Notice>
                   {data.school.coveredUntil
-                    ? <>Le vacanze scolastiche dopo il <b>{fmtDate(data.school.coveredUntil)}</b> non sono ancora pubblicate per la tua regione.</>
-                    : <>Le vacanze scolastiche {year} della tua regione non sono ancora disponibili.</>}{" "}
-                  Puoi aggiungere le vostre vacanze cliccando i giorni nel calendario, o correggere le date nelle <Link className="underline" href="/family">impostazioni della famiglia</Link>.
+                    ? t("School holidays after {date} are not published yet for your region.", { date: f.date(data.school.coveredUntil) })
+                    : t("The {year} school holidays for your region are not available yet.", { year })}{" "}
+                  {rich(t("You can add your holidays by clicking the days in the calendar, or correct the dates in the {link}."), {
+                    link: <Link className="underline" href="/family">{t("family settings")}</Link>,
+                  })}
                 </Notice>
               )}
               {data.school?.unverified && !data.school.missing && (
-                <Notice tone="info">Date scolastiche da verificare con la delibera ufficiale ({data.school.sources.join(", ")}). Se una data non torna, correggila nelle <Link className="underline" href="/family">impostazioni</Link>.</Notice>
+                <Notice tone="info">
+                  {t("School dates to check against the official calendar ({sources}).", { sources: data.school.sources.join(", ") })}{" "}
+                  {rich(t("If a date is wrong, correct it in the {link}."), { link: <Link className="underline" href="/family">{t("settings")}</Link> })}
+                </Notice>
               )}
             </div>
           )}

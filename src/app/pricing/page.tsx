@@ -2,34 +2,40 @@ import { PhotoHero } from "@/components/photo-hero";
 import { Shell } from "@/components/shell";
 import { Card, LinkButton } from "@/components/ui";
 import { FREE_SEARCHES, PRICES, TWEAKS_PER_SEARCH } from "@/domain/billing";
+import { getT } from "@/i18n";
 import { PHOTOS } from "@/lib/photos";
 import { getUser } from "@/server/session";
 
 export default async function PricingPage() {
   const user = await getUser();
+  const { t, f } = await getT();
   const year = new Date().getMonth() >= 9 ? new Date().getFullYear() + 1 : new Date().getFullYear();
   const go = (q: string) => (user ? `/checkout?${q}` : `/login?next=${encodeURIComponent(`/checkout?${q}`)}`);
   const plans = [
     {
-      name: "Gratis", price: "0 €", note: "per sempre",
-      items: ["Planner dell'anno con ferie, scuola e ponti", "Budget di massima per ogni variante", "Viaggi creati a mano, con mappa, stati e checklist delle prenotazioni", `${FREE_SEARCHES} ricerche di meta con l'agente all'anno (fino a ${TWEAKS_PER_SEARCH} ritocchi ciascuna)`],
-      cta: user ? null : { href: "/login", label: "Inizia" },
+      name: t("Free of charge"), price: f.euro(0), note: t("forever"),
+      items: [
+        t("Year planner with leave, school and long weekends"), t("Rough budget for each option"),
+        t("Trips made by hand, with map, status and booking checklist"),
+        t("{n} destination searches with the agent per year (up to {tweaks} tweaks each)", { n: FREE_SEARCHES, tweaks: TWEAKS_PER_SEARCH }),
+      ],
+      cta: user ? null : { href: "/login", label: t("Start") },
     },
     {
-      name: "Viaggio singolo", price: `${PRICES.trip} €`, note: "per un viaggio",
-      items: ["Agente per tappe, cose da vedere e alloggi", "PDF del viaggio", "Missione per i bambini", "Tutto per un solo viaggio"],
-      cta: { href: go("kind=trip"), label: "Sblocca un viaggio" },
+      name: t("Single trip"), price: f.euro(PRICES.trip), note: t("for one trip"),
+      items: [t("Agent for stops, things to see and lodging"), t("Trip PDF"), t("Kids’ Mission"), t("Everything for one trip")],
+      cta: { href: go("kind=trip"), label: t("Unlock a trip") },
     },
     {
-      name: "Pass Anno", price: `${PRICES.year} €`, note: `tutti i viaggi del ${year}`, best: true,
-      items: ["Ricerche di meta senza limiti pratici", "Agente per tappe, cose da vedere e alloggi", "PDF di ogni viaggio e Missione per i bambini", "Vale per tutta la famiglia"],
-      cta: { href: go(`kind=year&year=${year}`), label: `Prendi il Pass ${year}` },
+      name: t("Year Pass"), price: f.euro(PRICES.year), note: t("all trips in {year}", { year }), best: true,
+      items: [t("Destination searches without practical limits"), t("Agent for stops, things to see and lodging"), t("PDF of every trip and Kids’ Mission"), t("Valid for the whole family")],
+      cta: { href: go(`kind=year&year=${year}`), label: t("Get the {year} Pass", { year }) },
     },
   ];
   return (
     <Shell>
       <PhotoHero photo={PHOTOS.coast.url}>
-        <div><h1 className="text-2xl font-extrabold">Prezzi</h1><p className="text-[13px] text-white/90">Il planner è gratis. Paghi solo se vuoi l&apos;agente per pianificare i viaggi.</p></div>
+        <div><h1 className="text-2xl font-extrabold">{t("nav.pricing")}</h1><p className="text-[13px] text-white/90">{t("The planner is free. You pay only if you want the agent to plan the trips.")}</p></div>
       </PhotoHero>
       <div className="mx-auto grid max-w-5xl gap-4 px-4 py-6 md:grid-cols-3">
         {plans.map((p) => (
@@ -42,7 +48,7 @@ export default async function PricingPage() {
             {p.cta && <LinkButton className="mt-5" variant={p.best ? "primary" : "secondary"} href={p.cta.href}>{p.cta.label}</LinkButton>}
           </Card>
         ))}
-        <p className="text-xs text-muted md:col-span-3">Versione di prova: il pagamento è simulato, nessuna carta viene addebitata. Gli acquisti valgono per tutta la famiglia.</p>
+        <p className="text-xs text-muted md:col-span-3">{t("Trial version: payment is simulated, no card is charged. Purchases are valid for the whole family.")}</p>
       </div>
     </Shell>
   );

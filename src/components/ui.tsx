@@ -54,4 +54,7 @@ export function Notice({ tone = "warn", children }: { tone?: "warn" | "info"; ch
   );
 }
 
-export const euro = (n: number) => `${Math.round(n).toLocaleString("it-IT")} €`;
+import { formats, type Locale } from "@/i18n/core";
+
+/** Prefer f.euro from useT()/getT(): this one needs the locale passed. */
+export const euro = (n: number, loc: Locale = "en") => formats(loc).euro(n);

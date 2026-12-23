@@ -35,7 +35,7 @@ export function directOfferMail(q: {
   const to = fmtDay(q.to, lang);
   if (lang === "it") {
     return {
-      subject: `Richiesta disponibilità ${fmtRange(q.from, q.to)}: ${adults}${kids ? ` e ${kids} bambini` : ""}`,
+      subject: `Richiesta disponibilità ${fmtRange(q.from, q.to, "it")}: ${adults}${kids ? ` e ${kids} bambini` : ""}`,
       body: [
         `Buongiorno,`,
         ``,
@@ -50,7 +50,7 @@ export function directOfferMail(q: {
   }
   if (lang === "de") {
     return {
-      subject: `Anfrage ${fmtRange(q.from, q.to)}: ${adults}${kids ? `, ${kids} Kinder` : ""}`,
+      subject: `Anfrage ${fmtRange(q.from, q.to, "de")}: ${adults}${kids ? `, ${kids} Kinder` : ""}`,
       body: [
         `Guten Tag,`,
         ``,

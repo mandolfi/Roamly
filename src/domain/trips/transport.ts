@@ -2,6 +2,7 @@ import { addDays, diffDays, type ISODate } from "../calendar/dates";
 import { roadKmEstimate } from "../geo";
 import type { BudgetRules } from "../household/types";
 import type { TravelOption } from "../search";
+import { msg, translate, type T } from "@/i18n/core";
 import type { Party } from "./lodging";
 
 /** How the family gets there. "auto_soste" is the car as an adventure: stops and a night on the way. "notte" is a night train. */
@@ -13,7 +14,7 @@ export type Scenario = {
   hours: number;
   /** Return trip for the whole family. */
   cost: number;
-  lines: Array<{ label: string; amount: number }>;
+  lines: Line[];
   /** Holiday days spent travelling, both ways together, beyond the first and last day. */
   extraDays: number;
   notes: string[];
@@ -24,6 +25,10 @@ export type Scenario = {
 };
 
 type Pt = { lat: number; lng: number; name: string };
+/** A cost line; `kind` drives what choosing the scenario puts in budget and bookings. */
+export type Line = { label: string; amount: number; kind: "fuel" | "tolls" | "vignette" | "detour" | "nights" | "fare" };
+
+const EN: T = (k, v) => translate("en", k, v);
 
 const COUNTRY: Record<string, string> = {
   italia: "IT", italy: "IT", italien: "IT", germania: "DE", germany: "DE", deutschland: "DE", austria: "AT", österreich: "AT",
@@ -45,14 +50,15 @@ export function countryCode(name?: string): string | undefined {
 const TOLL_PER_KM: Record<string, number> = { IT: 0.075, FR: 0.09, ES: 0.08, PT: 0.08, HR: 0.07, GR: 0.06 };
 
 /** Vignettes a car from `home` to `dest` will most likely need (both ways, one purchase). */
-function vignettes(home: string, dest: string, days: number): Array<{ label: string; amount: number }> {
-  const out: Array<{ label: string; amount: number }> = [];
+function vignettes(home: string, dest: string, days: number, t: T): Line[] {
+  const out: Line[] = [];
+  const v = (label: string, amount: number) => out.push({ label, amount, kind: "vignette" });
   const viaAustria = (home === "DE" && ["IT", "SI", "HR", "HU", "GR"].includes(dest)) || (home === "IT" && ["DE", "CZ"].includes(dest)) || dest === "AT" || home === "AT";
-  if (viaAustria && home !== "AT") out.push({ label: "Vignette Austria", amount: days <= 10 ? 12.8 : 32 });
-  if (home === "DE" && dest === "IT") out.push({ label: "Brenner toll (both ways)", amount: 23 });
-  if (dest === "CH" && home !== "CH") out.push({ label: "Vignette Switzerland", amount: 40 });
-  if ((dest === "SI" || dest === "HR") && home !== "SI") out.push({ label: "Vignette Slovenia", amount: days <= 7 ? 16 : 32 });
-  if (dest === "CZ" && home !== "CZ") out.push({ label: "Vignette Czechia", amount: 12 });
+  if (viaAustria && home !== "AT") v(t("Vignette Austria"), days <= 10 ? 12.8 : 32);
+  if (home === "DE" && dest === "IT") v(t("Brenner toll (both ways)"), 23);
+  if (dest === "CH" && home !== "CH") v(t("Vignette Switzerland"), 40);
+  if ((dest === "SI" || dest === "HR") && home !== "SI") v(t("Vignette Slovenia"), days <= 7 ? 16 : 32);
+  if (dest === "CZ" && home !== "CZ") v(t("Vignette Czechia"), 12);
   return out;
 }
 
@@ -70,23 +76,23 @@ export function transportScenarios(q: {
   stops?: Pt[];
   /** Car adventure: stops on the way out only, straight home. */
   returnDirect?: boolean;
-}): Scenario[] {
+}, t: T = EN): Scenario[] {
   const road = roadKmEstimate(q.home, q.dest);
   const days = Math.max(1, diffDays(q.from, q.to) + 1);
   const dest = countryCode(q.destCountry) ?? q.homeCountry;
   const people = q.party.adults + q.party.childAges.length;
   const payingTrain = q.party.adults + q.party.childAges.filter((a) => a >= 15).length;
-  const seen = (m: TravelOption["mode"]) => q.agent?.find((t) => t.mode === m)?.hours;
+  const seen = (m: TravelOption["mode"]) => q.agent?.find((x) => x.mode === m)?.hours;
 
   // Car: about 95 km/h on motorways plus a 15-minute break every 2 hours.
   const drive = seen("auto") ?? r1(road / 95 + Math.floor(road / 190) * 0.25);
   const fuel = Math.round(((road * 2 * q.rules.litersPer100) / 100) * q.rules.fuelPrice);
   const tollShare = 0.7;
   const tolls = Math.round(road * 2 * tollShare * (TOLL_PER_KM[dest] ?? 0));
-  const vig = vignettes(q.homeCountry, dest, days);
-  const carLines = [
-    { label: `Fuel (~${road * 2} km)`, amount: fuel },
-    ...(tolls ? [{ label: "Motorway tolls (estimate)", amount: tolls }] : []),
+  const vig = vignettes(q.homeCountry, dest, days, t);
+  const carLines: Line[] = [
+    { label: t("Fuel (~{km} km)", { km: road * 2 }), amount: fuel, kind: "fuel" },
+    ...(tolls ? [{ label: t("Motorway tolls (estimate)"), amount: tolls, kind: "tolls" as const }] : []),
     ...vig,
   ];
   const carCost = carLines.reduce((s, l) => s + l.amount, 0);
@@ -118,33 +124,46 @@ export function transportScenarios(q: {
   return [
     {
       mode: "aereo", hours: plane, cost: round(tickets + bags + transfers), extraDays: 0, sensible: air >= 450,
-      lines: [{ label: `Tickets (${people} people, return)`, amount: tickets }, { label: "Two checked bags each way", amount: bags }, { label: "Airport transfers", amount: transfers }],
-      notes: air < 450 ? ["Too close for a flight to save time."] : ["Prices move a lot: check them early."],
+      lines: [
+        { label: t("Tickets ({n} people, return)", { n: people }), amount: tickets, kind: "fare" },
+        { label: t("Two checked bags each way"), amount: bags, kind: "fare" },
+        { label: t("Airport transfers"), amount: transfers, kind: "fare" },
+      ],
+      notes: air < 450 ? [t("Too close for a flight to save time.")] : [t("Prices move a lot: check them early.")],
     },
     {
       mode: "treno", hours: train, cost: round(trainFare), extraDays: train > 9 ? 1 : 0, sensible: true,
-      lines: [{ label: `Fares (${payingTrain} paying, return)`, amount: trainFare }],
+      lines: [{ label: t("Fares ({n} paying, return)", { n: payingTrain }), amount: trainFare, kind: "fare" }],
       notes: [
-        ...(q.party.childAges.some((a) => a < 15) ? ["Children under 15 travel free with their parents on DB and ÖBB; check the other railways."] : []),
-        ...(train > 8 ? ["Long journey: a night train saves a day and a hotel night."] : []),
+        ...(q.party.childAges.some((a) => a < 15) ? [t("Children under 15 travel free with their parents on DB and ÖBB; check the other railways.")] : []),
+        ...(train > 8 ? [t("Long journey: a night train saves a day and a hotel night.")] : []),
       ],
     },
     ...(night ? [{
       mode: "notte" as const, hours: r1(train + 2), cost: round(nightFare), extraDays: 0, sensible: true,
-      lines: [{ label: "Family couchette compartment, both ways (estimate)", amount: nightFare }],
-      notes: [`A night train runs ${night.from} – ${night.to} (${night.operator}): you sleep on board and arrive in the morning, saving a hotel night.`, "Seasonal or not every day: check the timetable for your dates."],
+      lines: [{ label: t("Family couchette compartment, both ways (estimate)"), amount: nightFare, kind: "fare" as const }],
+      notes: [
+        t("A night train runs {from} – {to} ({operator}): you sleep on board and arrive in the morning, saving a hotel night.", { from: night.from, to: night.to, operator: night.operator }),
+        t("Seasonal or not every day: check the timetable for your dates."),
+      ],
     }] : []),
-    { mode: "auto", hours: drive, cost: round(carCost), km: road * 2, lines: carLines, extraDays: drive > 8 ? 2 : 0, sensible: true, notes: drive > 8 ? ["Over 8 hours with children: consider a night on the way."] : [] },
+    { mode: "auto", hours: drive, cost: round(carCost), km: road * 2, lines: carLines, extraDays: drive > 8 ? 2 : 0, sensible: true, notes: drive > 8 ? [t("Over 8 hours with children: consider a night on the way.")] : [] },
     {
       mode: "auto_soste", hours: r1(drive + detour / 95), cost: round(carCost + stopLodging + (detour * 2 * q.rules.litersPer100 * q.rules.fuelPrice) / 100),
       km: road * 2 + Math.round(detour) * (q.returnDirect ? 1 : 2), extraDays: nightsOnTheWay, sensible: drive >= 4,
       lines: [
         ...carLines,
-        ...(detour > 5 ? [{ label: `Detours for the stops (~${Math.round(detour)} km${q.returnDirect ? "" : " each way"})`, amount: Math.round((detour * (q.returnDirect ? 1 : 2) * q.rules.litersPer100 * q.rules.fuelPrice) / 100) }] : []),
-        { label: `${nightsOnTheWay} night${nightsOnTheWay > 1 ? "s" : ""} on the way${q.returnDirect ? " (outbound only)" : ""}`, amount: stopLodging },
+        ...(detour > 5 ? [{
+          label: q.returnDirect ? t("Detours for the stops (~{km} km)", { km: Math.round(detour) }) : t("Detours for the stops (~{km} km each way)", { km: Math.round(detour) }),
+          amount: Math.round((detour * (q.returnDirect ? 1 : 2) * q.rules.litersPer100 * q.rules.fuelPrice) / 100), kind: "detour" as const,
+        }] : []),
+        {
+          label: (nightsOnTheWay === 1 ? t("1 night on the way") : t("{n} nights on the way", { n: nightsOnTheWay })) + (q.returnDirect ? ` ${t("(outbound only)")}` : ""),
+          amount: stopLodging, kind: "nights",
+        },
       ],
       notes: [
-        q.stops?.length ? `Stops: ${q.stops.map((x) => x.name).join(" → ")}.` : "Ask the agent for stopovers in Route: towns and sights on the way become part of the holiday.",
+        q.stops?.length ? t("Stops: {list}.", { list: q.stops.map((x) => x.name).join(" → ") }) : t("Ask the agent for stopovers in Route: towns and sights on the way become part of the holiday."),
       ],
     },
   ];
@@ -168,12 +187,12 @@ export function transportLinks(mode: TransportMode, q: { from: string; to: strin
   }
   if (mode === "treno") {
     return [
-      { label: "Connections (Google Maps)", url: maps("transit") },
+      { label: "Google Maps", url: maps("transit") },
       { label: "Trainline", url: "https://www.thetrainline.com/" },
       { label: "DB", url: "https://int.bahn.de/en" },
     ];
   }
-  return [{ label: "Route (Google Maps)", url: maps("driving") }];
+  return [{ label: "Google Maps", url: maps("driving") }];
 }
 
 /** Night-train hubs and the routes between them (Nightjet, EuroNight, European Sleeper; some seasonal). */
@@ -216,9 +235,9 @@ export function nightTrain(home: Pt, dest: Pt): { from: string; to: string; oper
 
 /** When tickets usually go on sale, counted back from departure. */
 const SALE_DAYS: Partial<Record<TransportMode, { days: number; what: string }>> = {
-  treno: { days: 180, what: "DB and ÖBB saver fares open about 6 months ahead; Trenitalia and Italo about 4" },
-  notte: { days: 180, what: "Nightjet sells about 6 months ahead; family compartments go first" },
-  aereo: { days: 90, what: "European flights are usually cheapest 2-3 months ahead" },
+  treno: { days: 180, what: msg("DB and ÖBB saver fares open about 6 months ahead; Trenitalia and Italo about 4") },
+  notte: { days: 180, what: msg("Nightjet sells about 6 months ahead; family compartments go first") },
+  aereo: { days: 90, what: msg("European flights are usually cheapest 2-3 months ahead") },
 };
 
 export function bookingWindow(mode: TransportMode, departure: ISODate, today: ISODate): { opens: ISODate; open: boolean; note: string } | null {

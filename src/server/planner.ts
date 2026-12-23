@@ -3,6 +3,8 @@ import { eachDay, isWeekend, type ISODate } from "@/domain/calendar/dates";
 import { estimateVariantBudget } from "@/domain/budget";
 import { buildContext, isHoliday, isSchoolClosed, isWorkDay } from "@/domain/household/context";
 import type { Household } from "@/domain/household/types";
+import type { T } from "@/i18n/core";
+import { calName } from "@/i18n/names";
 import { findPeriods, type Period } from "@/domain/planner/periods";
 import { yearSummary, type YearSummary } from "@/domain/planner/summary";
 import { buildVariants, type Variant } from "@/domain/planner/variants";
@@ -35,13 +37,17 @@ export type PlannerData = {
 export function plannerData(
   h: Household, year: number, trips: Trip[], searches: DestinationSearch[] = [],
   opts: { searchesLeft: number | null; agent: boolean } = { searchesLeft: null, agent: false },
+  t: T = (k) => k,
 ): PlannerData {
   const ctx = buildContext(h, [year - 1, year, year + 1]);
   const periods = findPeriods(h, year, ctx).map((p) => {
     const variants = buildVariants(p, h, ctx);
     const roughBudget: Record<string, number> = {};
     for (const v of variants) roughBudget[v.id] = estimateVariantBudget(h.budgetRules, { days: v.days, transport: 0, useCar: false, km: 0, lodging: true }).total;
-    return { ...p, variants, roughBudget };
+    return {
+      ...p, name: p.kind === "manual" ? p.name : calName(p.name, t),
+      variants: variants.map((v) => ({ ...v, label: calName(v.label, t) })), roughBudget,
+    };
   });
   const yearTrips = trips.filter((t) => t.from <= `${year}-12-31` && t.to >= `${year}-01-01`);
   const firstAdult = h.adults[0];
@@ -51,7 +57,7 @@ export function plannerData(
     return {
       d,
       we: isWeekend(d),
-      hol: isHoliday(d, ctx) ? ctx.holidays.get(d)!.name : undefined,
+      hol: isHoliday(d, ctx) ? calName(ctx.holidays.get(d)!.name, t) : undefined,
       school: schoolKids && isSchoolClosed(d, ctx),
       trip: trip?.id,
       leave: !!trip && !!firstAdult && isWorkDay(firstAdult, d, ctx),

@@ -10,5 +10,5 @@ export type { AppUser, Store } from "./types";
 export async function getStore(): Promise<Store> {
   if (supabaseEnv()) return new SupabaseStore(await supabaseServer(), supabaseAdmin);
   if (devMode()) return new FileStore(demoMode() ? "/tmp/roamly-demo/db.json" : undefined);
-  throw new Error("Database non configurato");
+  throw new Error("Database not configured");
 }

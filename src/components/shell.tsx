@@ -33,7 +33,7 @@ export async function Shell({ children }: { children: React.ReactNode }) {
       </header>
       {demoMode() && (
         <div className="bg-leave/30 px-4 py-1 text-center text-xs print:hidden">
-          Versione demo: i dati sono temporanei e possono sparire{fakeAgent() ? "; l'agente dà risposte di esempio, non ricerche vere" : ""}.
+          {fakeAgent() ? t("Demo version: data is temporary and may disappear; the agent gives sample answers, not real searches.") : t("Demo version: data is temporary and may disappear.")}
         </div>
       )}
       {children}

@@ -13,7 +13,7 @@ Each CR is merged into `claude/cr-batch`; one production deploy at the end (main
 | 6 | CR-02 Destination photos | M | done |
 | 7 | CR-01b More platforms and "search this area" | M | done |
 | 8 | CR-05b/c Car as adventure, booking reminders, night trains | L | done |
-| 9 | CR-04 Three languages: English (default), Italian, German | L | todo |
+| 9 | CR-04 Three languages: English (default), Italian, German | L | done |
 | 10 | CR-08 Verify Italian 2027 school calendars | S | todo |
 
 ## CR-06 · Custom dates inside a period

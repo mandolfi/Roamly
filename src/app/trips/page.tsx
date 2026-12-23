@@ -1,25 +1,28 @@
 import Link from "next/link";
 import { PhotoHero } from "@/components/photo-hero";
 import { Shell } from "@/components/shell";
-import { Card, euro, LinkButton, Pill } from "@/components/ui";
+import { Card, LinkButton, Pill } from "@/components/ui";
+import { getT } from "@/i18n";
+import { rich } from "@/i18n/rich";
 import { tripTotals } from "@/domain/trips/totals";
-import { fmtRange, STATUS_LABEL, TYPE_LABEL } from "@/lib/format";
+import { STATUS_LABEL, TYPE_LABEL } from "@/lib/format";
 import { PHOTOS, tripPhoto } from "@/lib/photos";
 import { requireHousehold } from "@/server/session";
 
 export default async function TripsPage() {
   const { household, store } = await requireHousehold("/trips");
   const trips = (await store.listTrips(household.id)).sort((a, b) => a.from.localeCompare(b.from));
+  const { t: tr, f } = await getT();
   const years = [...new Set(trips.map((t) => t.year))].sort();
   return (
     <Shell>
       <PhotoHero photo={PHOTOS.road.url}>
-        <div><h1 className="text-2xl font-extrabold">I nostri viaggi</h1><p className="text-[13px] text-white/90">{trips.length} viaggi</p></div>
+        <div><h1 className="text-2xl font-extrabold">{tr("Our trips")}</h1><p className="text-[13px] text-white/90">{trips.length === 1 ? tr("1 trip") : tr("{n} trips", { n: trips.length })}</p></div>
       </PhotoHero>
       <div className="mx-auto max-w-7xl space-y-6 px-4 py-4">
         {trips.length === 0 && (
           <Card className="p-6 text-sm">
-            Ancora nessun viaggio. Parti dal <Link className="underline" href="/year">planner dell&apos;anno</Link>: scegli un periodo e crea il viaggio.
+            {rich(tr("No trips yet. Start from the {link}: choose a period and create the trip."), { link: <Link className="underline" href="/year">{tr("year planner")}</Link> })}
           </Card>
         )}
         {years.map((y) => (
@@ -33,9 +36,9 @@ export default async function TripsPage() {
                     <Card className="overflow-hidden hover:border-blue2">
                       <div className="h-20 bg-cover bg-center" style={{ backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0), rgba(11,79,108,.6)), url("${tripPhoto(t, 600).url}")` }} />
                       <div className="p-3 text-[13px]">
-                        <div className="flex items-center justify-between gap-2"><b className="text-sm">{t.title}</b><Pill tone={t.status === "prenotato" || t.status === "fatto" ? "green" : "blue"}>{STATUS_LABEL[t.status]}</Pill></div>
-                        <div className="text-muted">{fmtRange(t.from, t.to)} · {TYPE_LABEL[t.type]}</div>
-                        <div className="mt-1">Budget ~{euro(tot.detailed ?? tot.planned)} · prenotato {euro(tot.booked)}</div>
+                        <div className="flex items-center justify-between gap-2"><b className="text-sm">{t.title}</b><Pill tone={t.status === "prenotato" || t.status === "fatto" ? "green" : "blue"}>{tr(STATUS_LABEL[t.status])}</Pill></div>
+                        <div className="text-muted">{f.range(t.from, t.to)} · {tr(TYPE_LABEL[t.type])}</div>
+                        <div className="mt-1">{tr("Budget ~{budget} · booked {booked}", { budget: f.euro(tot.detailed ?? tot.planned), booked: f.euro(tot.booked) })}</div>
                       </div>
                     </Card>
                   </Link>
@@ -44,7 +47,7 @@ export default async function TripsPage() {
             </div>
           </section>
         ))}
-        <LinkButton href="/year" variant="primary">Pianifica dal calendario</LinkButton>
+        <LinkButton href="/year" variant="primary">{tr("Plan from the calendar")}</LinkButton>
       </div>
     </Shell>
   );

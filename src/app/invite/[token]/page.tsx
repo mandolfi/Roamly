@@ -5,6 +5,7 @@ import { Button, Card } from "@/components/ui";
 import { requireUser } from "@/server/session";
 import { getStore } from "@/server/store";
 import { hashToken } from "@/app/account/actions";
+import { getT } from "@/i18n";
 
 async function accept(token: string) {
   "use server";
@@ -19,21 +20,22 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
   const { token } = await params;
   const { errore } = await searchParams;
   const user = await requireUser(`/invite/${token}`);
+  const { t } = await getT();
   const own = await (await getStore()).householdIdForUser(user.id);
   return (
     <Shell>
       <div className="mx-auto max-w-md px-4 py-10">
         <Card className="p-6 text-sm">
-          <h1 className="text-xl font-extrabold">Invito in famiglia</h1>
-          {errore ? <p className="mt-2">Il link non è valido o è scaduto. Chiedi un nuovo invito.</p> : (
+          <h1 className="text-xl font-extrabold">{t("Invitation to the family")}</h1>
+          {errore ? <p className="mt-2">{t("The link is not valid or has expired. Ask for a new invitation.")}</p> : (
             <>
-              <p className="mt-2">Entrando, vedrai e modificherai gli stessi piani di viaggio di chi ti ha invitato.</p>
+              <p className="mt-2">{t("By joining you will see and edit the same travel plans as the person who invited you.")}</p>
               {own
-                ? <p className="mt-2 text-muted">Questo account ha già una famiglia sua. Per unirti a questa, entra con un altro account Google oppure elimina prima la tua famiglia dalla pagina Account.</p>
-                : <form action={accept.bind(null, token)} className="mt-4"><Button variant="primary">Unisciti</Button></form>}
+                ? <p className="mt-2 text-muted">{t("This account already has its own family. To join this one, sign in with another Google account or first delete your family from the Account page.")}</p>
+                : <form action={accept.bind(null, token)} className="mt-4"><Button variant="primary">{t("Join")}</Button></form>}
             </>
           )}
-          <Link href="/year" className="mt-4 inline-block text-blue2 underline">Torna al planner</Link>
+          <Link href="/year" className="mt-4 inline-block text-blue2 underline">{t("Back to the planner")}</Link>
         </Card>
       </div>
     </Shell>

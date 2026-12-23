@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Shell } from "@/components/shell";
 import { Button, Card, inputCls, LinkButton, Notice, Pill } from "@/components/ui";
 import { FREE_SEARCHES } from "@/domain/billing";
-import { fmtDate } from "@/lib/format";
+import { getT } from "@/i18n";
+import { rich } from "@/i18n/rich";
 import { requireHousehold } from "@/server/session";
 import { deleteAccountAction } from "./actions";
 import { InviteBox } from "./invite-box";
@@ -11,43 +12,44 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const q = await searchParams;
   const { user, household, store } = await requireHousehold("/account");
   const [purchases, members, trips] = await Promise.all([store.listPurchases(household.id), store.members(household.id), store.listTrips(household.id)]);
+  const { t, f } = await getT();
   const year = new Date().getFullYear();
   const used = await store.searchesUsed(household.id, year + (new Date().getMonth() >= 9 ? 1 : 0));
   return (
     <Shell>
       <div className="mx-auto max-w-3xl space-y-4 px-4 py-6">
-        <h1 className="text-2xl font-extrabold">Account</h1>
-        {q.pagato && <Notice tone="info">Acquisto registrato (simulato). Le funzioni sono sbloccate.</Notice>}
+        <h1 className="text-2xl font-extrabold">{t("nav.account")}</h1>
+        {q.pagato && <Notice tone="info">{t("Purchase recorded (simulated). The features are unlocked.")}</Notice>}
         <Card className="p-5 text-[13px]">
-          <h2 className="mb-2 text-sm font-bold">Tu</h2>
+          <h2 className="mb-2 text-sm font-bold">{t("You")}</h2>
           <p>{user.name} · {user.email}</p>
-          <form action="/auth/signout" method="post" className="mt-3"><Button>Esci</Button></form>
+          <form action="/auth/signout" method="post" className="mt-3"><Button>{t("nav.logout")}</Button></form>
         </Card>
         <Card className="p-5 text-[13px]">
-          <div className="mb-2 flex items-center justify-between"><h2 className="text-sm font-bold">Famiglia: {household.name}</h2><LinkButton href="/family">Impostazioni della famiglia</LinkButton></div>
-          <p className="text-muted">{members.length} {members.length === 1 ? "account collegato" : "account collegati"}. Invita il partner: vedrete e modificherete gli stessi piani.</p>
+          <div className="mb-2 flex items-center justify-between"><h2 className="text-sm font-bold">{t("Family: {name}", { name: household.name })}</h2><LinkButton href="/family">{t("Family settings")}</LinkButton></div>
+          <p className="text-muted">{members.length === 1 ? t("1 linked account.") : t("{n} linked accounts.", { n: members.length })} {t("Invite your partner: you will see and edit the same plans.")}</p>
           <div className="mt-3"><InviteBox /></div>
         </Card>
         <Card className="p-5 text-[13px]">
-          <h2 className="mb-2 text-sm font-bold">Piano</h2>
-          {purchases.length === 0 ? <p>Gratis · ricerche con l&apos;agente usate quest&apos;anno: {used} di {FREE_SEARCHES}.</p> : (
+          <h2 className="mb-2 text-sm font-bold">{t("Plan")}</h2>
+          {purchases.length === 0 ? <p>{t("Free · agent searches used this year: {used} of {n}.", { used, n: FREE_SEARCHES })}</p> : (
             <ul className="space-y-1">
               {purchases.map((p) => (
                 <li key={p.id}>
-                  {p.kind === "year" ? `Pass Anno ${p.year}` : `Viaggio singolo: ${trips.find((t) => t.id === p.tripId)?.title ?? "viaggio eliminato"}`} · {p.amount} € · {fmtDate(p.createdAt.slice(0, 10))} {p.simulated && <Pill tone="muted">simulato</Pill>}
+                  {p.kind === "year" ? t("Year Pass {year}", { year: p.year ?? "" }) : t("Single trip: {title}", { title: trips.find((x) => x.id === p.tripId)?.title ?? t("deleted trip") })} · {f.euro(p.amount)} · {f.date(p.createdAt.slice(0, 10))} {p.simulated && <Pill tone="muted">{t("simulated")}</Pill>}
                 </li>
               ))}
             </ul>
           )}
-          <Link className="mt-2 inline-block text-blue2 underline" href="/pricing">Vedi i prezzi</Link>
+          <Link className="mt-2 inline-block text-blue2 underline" href="/pricing">{t("See the prices")}</Link>
         </Card>
         <Card className="p-5 text-[13px]">
-          <h2 className="mb-2 text-sm font-bold">I tuoi dati</h2>
-          <a className="text-blue2 underline" href="/account/export">Scarica tutti i dati (JSON)</a>
+          <h2 className="mb-2 text-sm font-bold">{t("Your data")}</h2>
+          <a className="text-blue2 underline" href="/account/export">{t("Download all data (JSON)")}</a>
           <form action={deleteAccountAction} className="mt-4 space-y-2 border-t border-line pt-4">
-            <p>Elimina il tuo account. Se sei l&apos;ultimo membro della famiglia vengono eliminati anche famiglia, viaggi e acquisti. Scrivi <b>ELIMINA</b> per confermare.</p>
-            {q.errore && <Notice>Scrivi ELIMINA per confermare.</Notice>}
-            <div className="flex gap-2"><input name="confirm" className={`${inputCls} max-w-40`} /><Button variant="danger">Elimina account</Button></div>
+            <p>{rich(t("Delete your account. If you are the last member of the family, the family, trips and purchases are deleted too. Type {word} to confirm."), { word: <b>{t("DELETE")}</b> })}</p>
+            {q.errore && <Notice>{t("Type {word} to confirm.", { word: t("DELETE") })}</Notice>}
+            <div className="flex gap-2"><input name="confirm" className={`${inputCls} max-w-40`} /><Button variant="danger">{t("Delete account")}</Button></div>
           </form>
         </Card>
       </div>

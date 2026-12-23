@@ -21,7 +21,7 @@ export const getUser = cache(async (): Promise<AppUser | null> => {
   }
   if (devMode()) {
     const c = jar.get(DEV_COOKIE)?.value;
-    return c ? { id: c, email: `${c}@localhost`, name: "Sviluppo locale" } : null;
+    return c ? { id: c, email: `${c}@localhost`, name: "Local development" } : null;
   }
   return null;
 });

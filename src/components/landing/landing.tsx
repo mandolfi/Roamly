@@ -135,7 +135,7 @@ export function Landing({ locale }: { locale: Locale }) {
           <Link href="/login" className={`${cta} mt-8`}>{c.cta}</Link>
         </div>
       </section>
-      <p className="px-5 py-4 text-center text-[12px] text-deep/50">Foto: Unsplash</p>
+      <p className="px-5 py-4 text-center text-[12px] text-deep/50">{{ it: "Foto", de: "Fotos", en: "Photos" }[locale]}: Unsplash</p>
     </div>
   );
 }

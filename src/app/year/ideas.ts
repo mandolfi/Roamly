@@ -1,4 +1,5 @@
 "use server";
+import { getT } from "@/i18n";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { TWEAKS_PER_SEARCH } from "@/domain/billing";
@@ -96,7 +97,7 @@ export async function findIdeasAction(t: IdeaTarget, input: { tweak?: TweakId; t
   } catch (e) {
     // A failed run never consumes quota.
     console.error("searchDestinations", e);
-    return { ok: false, error: "agent", message: "The agent did not answer. Try again in a moment: this search was not counted." };
+    return { ok: false, error: "agent", message: (await getT()).t("The agent did not answer. Try again in a moment: this search was not counted.") };
   }
 
   const visited = household.visited.map((v) => v.toLowerCase());
@@ -204,7 +205,8 @@ export async function chooseIdeaAction(t: IdeaTarget, cardId: string): Promise<I
   // The trip hero is wide: take the large version of the place photo, not the card's thumbnail.
   trip.photoUrl = photo.url;
   trip.photoCredit = photo.credit;
-  trip.decisions = [card.own ? `Destination chosen by the family: ${card.name}` : `Destination chosen with the agent: ${card.name}`];
+  const { t: tr } = await getT();
+  trip.decisions = [card.own ? tr("Destination chosen by the family: {name}", { name: card.name }) : tr("Destination chosen with the agent: {name}", { name: card.name })];
   await store.saveTrip(trip);
   b.chosenId = card.id;
   b.tripId = trip.id;
