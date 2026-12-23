@@ -3,10 +3,11 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { TWEAKS_PER_SEARCH } from "@/domain/billing";
 import { estimateVariantBudget } from "@/domain/budget";
-import { diffDays, type ISODate } from "@/domain/calendar/dates";
+import { addDays, diffDays, type ISODate } from "@/domain/calendar/dates";
 import { buildContext } from "@/domain/household/context";
 import type { TripType } from "@/domain/household/types";
 import { findPeriods } from "@/domain/planner/periods";
+import { CUSTOM_OVERFLOW_DAYS } from "@/domain/planner/variants";
 import { boardFor, TWEAKS, type DestinationCard, type DestinationSearch, type TweakId } from "@/domain/search";
 import { newTrip } from "@/domain/trips/factory";
 import { photoForType } from "@/lib/photos";
@@ -31,7 +32,7 @@ async function load(t: IdeaTarget) {
   const s = await requireHousehold();
   const ctx = buildContext(s.household, [t.year - 1, t.year, t.year + 1]);
   const period = findPeriods(s.household, t.year, ctx).find((p) => p.id === t.periodId);
-  if (!period || t.from < period.from || t.to > period.to) return null;
+  if (!period || t.from < addDays(period.from, -CUSTOM_OVERFLOW_DAYS) || t.to > addDays(period.to, CUSTOM_OVERFLOW_DAYS)) return null;
   const now = new Date().toISOString();
   const board: DestinationSearch = boardFor(await s.store.listSearches(s.household.id, t.year), t.periodId) ?? {
     id: randomUUID(), householdId: s.household.id, year: t.year, periodId: t.periodId,

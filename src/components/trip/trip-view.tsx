@@ -20,6 +20,8 @@ export type Home = { lat: number; lng: number; name: string } | null;
 export type TripCtx = {
   trip: Trip;
   update: (patch: TripPatch) => void;
+  /** Replace the trip with a version the server already saved. */
+  replace: (t: Trip) => void;
   runAgent: (kind: "stops" | "pois" | "lodging" | "mission", baseId?: string) => Promise<AgentResult>;
   agentBusy: string | null;
   pass: boolean;
@@ -86,7 +88,7 @@ export function TripView(p: { trip: Trip; rules: BudgetRules; home: Home; pass: 
     return { markers: m, route: r };
   }, [trip, p.home, cats, isTour]);
 
-  const ctx: TripCtx = { trip, update, runAgent, agentBusy, pass: p.pass, agentOn: p.agentOn, rules: p.rules, home: p.home, people: p.people, selected, select };
+  const ctx: TripCtx = { trip, update, replace: setTrip, runAgent, agentBusy, pass: p.pass, agentOn: p.agentOn, rules: p.rules, home: p.home, people: p.people, selected, select };
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-4">

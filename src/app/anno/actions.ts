@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import type { ISODate } from "@/domain/calendar/dates";
 import { buildContext } from "@/domain/household/context";
 import { findPeriods } from "@/domain/planner/periods";
-import { makeVariant, shiftVariant, type Variant } from "@/domain/planner/variants";
+import { addDays, rangeDays } from "@/domain/calendar/dates";
+import { estimateVariantBudget } from "@/domain/budget";
+import { CUSTOM_OVERFLOW_DAYS, makeVariant, shiftVariant, type Variant } from "@/domain/planner/variants";
 import { requireHousehold } from "@/server/session";
 
 const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
@@ -21,6 +23,20 @@ export async function shiftVariantAction(year: number, periodId: string, from: I
   if (!period) return null;
   const v = makeVariant({ from, to }, label, period, household, ctx);
   return shiftVariant(v, Math.sign(weeks), period, household, ctx);
+}
+
+/** Any dates the family picks for a period: leave per adult, school days lost and a rough budget. */
+export async function customVariantAction(year: number, periodId: string, from: ISODate, to: ISODate): Promise<{ variant: Variant; budget: number } | { error: string }> {
+  if (!isDate(from) || !isDate(to) || from >= to) return { error: "Pick at least one night." };
+  const { household, ctx, period } = await periodFor(year, periodId);
+  if (!period) return { error: "Period not found." };
+  if (from < addDays(period.from, -CUSTOM_OVERFLOW_DAYS) || to > addDays(period.to, CUSTOM_OVERFLOW_DAYS)) {
+    return { error: `Stay within the period, at most ${CUSTOM_OVERFLOW_DAYS} days before or after it.` };
+  }
+  const variant = makeVariant({ from, to }, "Custom", period, household, ctx);
+  variant.id = `${period.id}:custom`;
+  const budget = estimateVariantBudget(household.budgetRules, { days: rangeDays({ from, to }), transport: 0, useCar: false, km: 0, lodging: true }).total;
+  return { variant, budget };
 }
 
 /** Adds holidays the family picked in the calendar. Refuses ranges that overlap an existing period. */

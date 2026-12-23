@@ -9,6 +9,8 @@ import { kidsMission, suggestLodging, suggestPois, suggestStops } from "@/server
 import { check } from "@/server/billing";
 import { geocode } from "@/server/geo/geocode";
 import { requireHousehold } from "@/server/session";
+import { rangeDays, type ISODate } from "@/domain/calendar/dates";
+import { buildContext, leaveCost, schoolDaysMissed } from "@/domain/household/context";
 
 async function load(id: string) {
   const s = await requireHousehold();
@@ -86,4 +88,63 @@ export async function agentAction(id: string, kind: AgentKind, baseId?: string):
   }
   await persist(store, trip);
   return { ok: true, trip };
+}
+
+export type DatesImpact = {
+  nights: number;
+  leave: Array<{ name: string; days: number }>;
+  schoolDaysMissed: number;
+  /** Things the family should know before moving the trip. */
+  warnings: string[];
+};
+
+const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
+
+function datesImpact(h: Awaited<ReturnType<typeof load>>["household"], t: Trip, from: ISODate, to: ISODate): DatesImpact {
+  const y = Number(from.slice(0, 4));
+  const ctx = buildContext(h, [y - 1, y, y + 1]);
+  const r = { from, to };
+  const warnings: string[] = [];
+  for (const b of t.bases) {
+    const booked = b.lodgings.find((l) => l.chosen);
+    if (booked && (b.from < from || b.to > to)) warnings.push(`${booked.name} (${b.place.name}) is set for ${b.from} – ${b.to}: check the booking.`);
+  }
+  for (const b of t.bookings) {
+    if (b.status === "prenotato" && b.kind !== "alloggio") warnings.push(`"${b.title}" is already booked: check whether it still fits the new dates.`);
+  }
+  const dropped = t.days.filter((d) => d.date < from || d.date > to).length;
+  if (dropped) warnings.push(`${dropped} planned day(s) fall outside the new dates and will be removed.`);
+  return {
+    nights: rangeDays(r) - 1,
+    leave: h.adults.map((a) => ({ name: a.name, days: leaveCost(a, r, ctx) })),
+    schoolDaysMissed: schoolDaysMissed(h, r, ctx),
+    warnings,
+  };
+}
+
+/** What moving the trip would cost (leave, school) and break (bookings, planned days). Changes nothing. */
+export async function previewTripDatesAction(id: string, from: ISODate, to: ISODate): Promise<DatesImpact | { error: string }> {
+  if (!isDate(from) || !isDate(to) || from >= to) return { error: "Pick at least one night." };
+  const { household, trip } = await load(id);
+  if (from.slice(0, 4) !== String(trip.year) && to.slice(0, 4) !== String(trip.year)) return { error: `Keep the trip in ${trip.year}.` };
+  return datesImpact(household, trip, from, to);
+}
+
+/** Moves the trip: days outside the new dates go, lodging periods follow when they spanned the whole trip. */
+export async function changeTripDatesAction(id: string, from: ISODate, to: ISODate): Promise<{ ok: true; trip: Trip } | { ok: false; error: string }> {
+  if (!isDate(from) || !isDate(to) || from >= to) return { ok: false, error: "Pick at least one night." };
+  const { store, trip } = await load(id);
+  if (from.slice(0, 4) !== String(trip.year) && to.slice(0, 4) !== String(trip.year)) return { ok: false, error: `Keep the trip in ${trip.year}.` };
+  const old = { from: trip.from, to: trip.to };
+  const next: Trip = {
+    ...trip, from, to,
+    days: trip.days.filter((d) => d.date >= from && d.date <= to),
+    bases: trip.bases.map((b) => {
+      // A base that covered the whole trip keeps covering it; others are only clipped.
+      if (b.from <= old.from && b.to >= old.to) return { ...b, from, to };
+      return { ...b, from: b.from < from ? from : b.from, to: b.to > to ? to : b.to };
+    }),
+  };
+  await persist(store, next);
+  return { ok: true, trip: next };
 }
