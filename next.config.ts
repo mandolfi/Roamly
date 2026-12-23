@@ -4,6 +4,8 @@ import type { NextConfig } from "next";
 const OLD_PATHS: Array<[string, string]> = [["anno", "year"], ["viaggi", "trips"], ["prezzi", "pricing"], ["famiglia", "family"], ["invito", "invite"], ["cerca", "search"]];
 
 const nextConfig: NextConfig = {
+  // Confirmations are uploaded as PDF, at most 4 MB (Vercel caps the request at 4.5 MB).
+  experimental: { serverActions: { bodySizeLimit: "4400kb" } },
   async redirects() {
     return [
       { source: "/trips/:id/missione", destination: "/trips/:id/mission", permanent: true },

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Shell } from "@/components/shell";
 import { getT } from "@/i18n";
+import { agentEnabled } from "@/server/agent/core";
 import { requireHousehold } from "@/server/session";
 import { BookingQueue } from "./queue";
 
@@ -21,6 +22,7 @@ export default async function BookPage({ params }: { params: Promise<{ id: strin
         <p className="text-[13px] text-muted">{t("You book and pay on the provider’s site. Roamly never books or pays for you.")}</p>
         <BookingQueue
           trip={trip}
+          agentOn={agentEnabled()}
           home={household.homeCity}
           party={{ adults: household.adults.length, childAges: household.children.map((c) => Math.max(0, trip.year - c.birthYear)) }}
         />

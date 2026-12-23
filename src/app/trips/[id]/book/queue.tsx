@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState, useTransition } from "react";
+import { ReadConfirmation } from "@/components/trip/confirmation";
 import { CalendarButtons } from "@/components/trip/calendar-buttons";
 import { NumIn, TextIn, DateIn } from "@/components/trip/fields";
 import { Button, Card, Notice } from "@/components/ui";
@@ -11,7 +12,7 @@ import type { Booking, Trip } from "@/domain/trips/types";
 import { saveTripAction } from "../../actions";
 import { bookingLinks } from "./links";
 
-export function BookingQueue(p: { trip: Trip; home: string; party: Party }) {
+export function BookingQueue(p: { trip: Trip; home: string; party: Party; agentOn: boolean }) {
   const { t: tr, f } = useT();
   const [trip, setTrip] = useState(p.trip);
   const [booked, setBooked] = useState<string | null>(null);
@@ -60,6 +61,10 @@ export function BookingQueue(p: { trip: Trip; home: string; party: Party }) {
             {where.links.map((l) => <a key={l.url} className="rounded-md border border-blue bg-blue px-3 py-1.5 font-semibold !text-white" href={l.url} target="_blank" rel="noreferrer">{l.label} ↗</a>)}
             {where.mail && <a className="rounded-md border border-line px-3 py-1.5 font-semibold text-blue2" href={where.mail}>{tr("Write email")}</a>}
           </div>
+          {p.agentOn && <details key={b.id} className="border-t border-line pt-3">
+            <summary className="cursor-pointer font-semibold text-blue2">{tr("I have the confirmation: read it")}</summary>
+            <div className="mt-2"><ReadConfirmation tripId={trip.id} bookingId={b.id} onSaved={(t) => { setTrip(t); setBooked(b.id); }} /></div>
+          </details>}
           <div className="flex flex-wrap gap-2 border-t border-line pt-3">
             <Button variant="primary" onClick={() => { setBooked(b.id); set(b.id, { status: "prenotato", skipped: undefined, later: undefined }); }}>{tr("I booked it")}</Button>
             <Button onClick={() => { setBooked(null); set(b.id, { skipped: Date.now() }); }}>{tr("Skip")}</Button>

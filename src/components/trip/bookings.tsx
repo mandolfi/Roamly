@@ -6,6 +6,7 @@ import { useT } from "@/i18n/client";
 import { addDays } from "@/domain/calendar/dates";
 import type { Booking, BookingKind } from "@/domain/trips/types";
 import { DateIn, NumIn, TextIn, uid } from "./fields";
+import { ReadConfirmation } from "./confirmation";
 import { CalendarButtons } from "./calendar-buttons";
 import { BOOKING_KIND } from "./meta";
 import type { TripCtx } from "./trip-view";
@@ -66,6 +67,12 @@ export function BookingsTab({ c }: { c: TripCtx }) {
                 </p>
               )}
               {b.status === "prenotato" && <div className="md:col-start-2"><CalendarButtons trip={t} booking={b} /></div>}
+              {!b.confirmation && c.agentOn && (
+                <details className="md:col-start-2">
+                  <summary className="cursor-pointer text-xs font-semibold text-blue2">{tr("I have the confirmation: read it")}</summary>
+                  <div className="mt-2"><ReadConfirmation tripId={t.id} bookingId={b.id} onSaved={c.replace} /></div>
+                </details>
+              )}
               <div className="md:col-start-2 flex justify-between text-xs">
                 {b.url ? <a href={b.url} target="_blank" rel="noreferrer" className="text-blue2 underline">{tr("Open the link")}</a> : <span />}
                 <button className="text-muted hover:text-hol" onClick={() => c.update({ bookings: t.bookings.filter((x) => x.id !== b.id) })}>{tr("Delete")}</button>
