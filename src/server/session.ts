@@ -21,7 +21,7 @@ export const getUser = cache(async (): Promise<AppUser | null> => {
   }
   if (devMode()) {
     const c = jar.get(DEV_COOKIE)?.value;
-    return c ? { id: c, email: `${c}@localhost`, name: "Sviluppo locale" } : null;
+    return c ? { id: c, email: `${c}@localhost`, name: "Local development" } : null;
   }
   return null;
 });
@@ -45,6 +45,6 @@ export const requireHousehold = cache(async (next = "/"): Promise<HouseholdSessi
 
 /** Only relative in-app paths are allowed as post-login destinations. */
 export function safeNext(next: string | null | undefined): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.includes("\\")) return "/anno";
+  if (!next || !next.startsWith("/") || next.startsWith("//") || next.includes("\\")) return "/year";
   return next;
 }

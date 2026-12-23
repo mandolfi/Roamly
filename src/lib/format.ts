@@ -1,24 +1,15 @@
-const MONTHS = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
-export const MONTHS_LONG = ["Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno", "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"];
+import { formats, msg, type Locale } from "@/i18n/core";
 
-export function fmtDay(d: string): string {
-  return `${Number(d.slice(8, 10))} ${MONTHS[Number(d.slice(5, 7)) - 1]}`;
-}
+/** Italian-style helpers kept for code that has no locale at hand; prefer formats(locale) from @/i18n/core. */
+export const fmtDay = (d: string, loc: Locale = "en") => formats(loc).day(d);
+export const fmtRange = (a: string, b: string, loc: Locale = "en") => formats(loc).range(a, b);
+export const fmtDate = (d: string, loc: Locale = "en") => formats(loc).date(d);
 
-export function fmtRange(a: string, b: string): string {
-  if (a === b) return fmtDay(a);
-  if (a.slice(0, 7) === b.slice(0, 7)) return `${Number(a.slice(8, 10))} – ${fmtDay(b)}`;
-  return `${fmtDay(a)} – ${fmtDay(b)}`;
-}
-
-export function fmtDate(d: string): string {
-  return `${fmtDay(d)} ${d.slice(0, 4)}`;
-}
-
+/** Labels are English source strings: show them with t(). */
 export const STATUS_LABEL: Record<string, string> = {
-  idea: "Idea", scelto: "Scelto", in_pianificazione: "In pianificazione", pianificato: "Pianificato", prenotato: "Prenotato", fatto: "Fatto",
+  idea: msg("Idea"), scelto: msg("Chosen"), in_pianificazione: msg("Planning"), pianificato: msg("Planned"), prenotato: msg("Booked"), fatto: msg("Done"),
 };
 
 export const TYPE_LABEL: Record<string, string> = {
-  citta: "Città", mare: "Mare", montagna: "Montagna", roadtrip: "Road trip", campeggio: "Campeggio", altro: "Altro",
+  citta: msg("City"), mare: msg("Seaside"), montagna: msg("Mountains"), roadtrip: msg("Road trip"), campeggio: msg("Camping"), altro: msg("Other"),
 };

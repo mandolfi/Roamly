@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-const range = z.object({ from: date, to: date }).refine((r) => r.from <= r.to, "Data di fine prima dell'inizio");
+const range = z.object({ from: date, to: date }).refine((r) => r.from <= r.to, "End date before start date");
 const name = z.string().trim().min(1).max(40);
 
 /** Household fields the settings page may change. id, createdAt and coordinates stay server-side. */

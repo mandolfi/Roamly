@@ -1,5 +1,4 @@
-export type Locale = "it" | "de" | "en";
-export const LOCALES: Locale[] = ["it", "de", "en"];
+import type { Locale } from "./core";
 
 const it = {
   "nav.year": "Il nostro anno",

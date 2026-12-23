@@ -15,11 +15,12 @@ export async function createInviteAction(): Promise<{ url: string }> {
   const expires = new Date(Date.now() + 7 * 864e5).toISOString();
   await store.createInvite(household.id, user.id, await hashToken(token), expires);
   const base = process.env.NEXT_PUBLIC_APP_URL ?? "";
-  return { url: `${base}/invito/${token}` };
+  return { url: `${base}/invite/${token}` };
 }
 
 export async function deleteAccountAction(form: FormData) {
-  if (String(form.get("confirm")).trim().toUpperCase() !== "ELIMINA") redirect("/account?errore=conferma");
+  // The confirmation word is shown in the family's language; any of them is accepted.
+  if (!["DELETE", "ELIMINA", "LÖSCHEN"].includes(String(form.get("confirm")).trim().toUpperCase())) redirect("/account?errore=conferma");
   const user = await requireUser("/account");
   await (await getStore()).deleteUser(user.id);
   if (supabaseEnv()) await (await supabaseServer()).auth.signOut();

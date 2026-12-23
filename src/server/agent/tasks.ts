@@ -95,7 +95,7 @@ export async function searchDestinations(i: SearchInput): Promise<SearchOut> {
   const tweak = i.tweak ? TWEAKS.find((t) => t.id === i.tweak)?.label : undefined;
   const lines = [
     `Famiglia: ${family(h, i.year)}. Partenza da ${h.homeCity}.`,
-    `Date: ${fmtRange(i.from, i.to)} ${i.year} (${i.days} giorni). Tipo di viaggio: ${TYPE_LABEL[i.tripType]}.`,
+    `Date: ${fmtRange(i.from, i.to, "it")} ${i.year} (${i.days} giorni). Tipo di viaggio: ${TYPE_LABEL[i.tripType]}.`,
     h.visited.length ? `Già visitati (non riproporli): ${h.visited.join(", ")}.` : "",
     `Regola di budget della famiglia: alloggio ~${h.budgetRules.lodgingPerNight} €/notte, spese ~${h.budgetRules.spendPerDay} €/giorno.`,
     i.discarded.length || i.previous.length
@@ -120,7 +120,7 @@ export async function suggestStops(h: Household, trip: Trip): Promise<StopsOut> 
   const dest = trip.destination!;
   return runAgent({
     system: persona(h),
-    prompt: `Famiglia: ${family(h, trip.year)}. Viaggio in auto da ${h.homeCity} a ${dest.name} (${dest.country ?? ""}), ${fmtRange(trip.from, trip.to)} ${trip.year}.
+    prompt: `Famiglia: ${family(h, trip.year)}. Viaggio in auto da ${h.homeCity} a ${dest.name} (${dest.country ?? ""}), ${fmtRange(trip.from, trip.to, "it")} ${trip.year}.
 Proponi 2 o 3 tappe lungo il percorso (o una piccola deviazione) dove vale la pena fermarsi una notte o qualche ora con i bambini. In ordine di percorso. Poi chiama proponi_tappe.`,
     tool: {
       name: "proponi_tappe",
@@ -143,7 +143,7 @@ export async function suggestPois(h: Household, trip: Trip, place: { name: strin
   if (fakeAgent()) return fake.pois(place);
   const out = await runAgent({
     system: persona(h),
-    prompt: `Famiglia: ${family(h, trip.year)}. Soggiorno a ${place.name} (${place.country ?? ""}), ${fmtRange(trip.from, trip.to)} ${trip.year}.
+    prompt: `Famiglia: ${family(h, trip.year)}. Soggiorno a ${place.name} (${place.country ?? ""}), ${fmtRange(trip.from, trip.to, "it")} ${trip.year}.
 Trova 10-14 cose da fare adatte a questa famiglia: musei, attività, natura, posti dove mangiare, intrattenimento. Controlla che siano aperte in quelle date se possibile (mostre temporanee, eventi). Per ognuna una nota breve (orari, età, prenotazione). Poi chiama proponi_luoghi.`,
     tool: {
       name: "proponi_luoghi",
@@ -223,16 +223,22 @@ const MissionZ = z.object({
   familyChallenge: z.string(),
   packing: z.array(z.string()),
 });
-export type KidsMission = z.infer<typeof MissionZ>;
+/** `lang` is the language the mission was written in (the children may read another language than the app). */
+export type KidsMission = z.infer<typeof MissionZ> & { lang?: Household["locale"] };
 
-export async function kidsMission(h: Household, trip: Trip): Promise<KidsMission> {
-  if (fakeAgent()) return fake.mission(trip);
+export async function kidsMission(h: Household, trip: Trip, lang: Household["locale"] = h.locale): Promise<KidsMission> {
+  if (fakeAgent()) return { ...fake.mission(trip), lang };
+  const out = await missionRun({ ...h, locale: lang }, trip, lang);
+  return { ...out, lang };
+}
+
+function missionRun(h: Household, trip: Trip, lang: Household["locale"]) {
   const places = [trip.destination?.name, ...trip.stops.map((s) => s.name), ...trip.pois.slice(0, 8).map((p) => p.name)].filter(Boolean).join(", ");
   return runAgent({
     system: persona(h),
     prompt: `Bambini: ${h.children.map((c) => `${c.name}, ${trip.year - c.birthYear} anni`).join("; ") || "nessuno"}.
-Viaggio: ${trip.title}, ${fmtRange(trip.from, trip.to)} ${trip.year}. Luoghi: ${places}.
-Scrivi un quaderno "Missione" per i bambini, da stampare: un titolo, un'introduzione come missione segreta, un capitolo per luogo con una piccola storia, 3 sfide da fare sul posto (trovare, contare, disegnare) e 2 curiosità vere. Poi 6 domande di quiz con risposta, 6 prime parole nella lingua locale con pronuncia scritta all'italiana e significato, una sfida da fare tutti insieme in famiglia e una lista di cose da mettere nello zaino. Linguaggio adatto all'età. Poi chiama consegna_missione.`,
+Viaggio: ${trip.title}, ${fmtRange(trip.from, trip.to, "it")} ${trip.year}. Luoghi: ${places}.
+Scrivi un quaderno "Missione" per i bambini, da stampare: un titolo, un'introduzione come missione segreta, un capitolo per luogo con una piccola storia, 3 sfide da fare sul posto (trovare, contare, disegnare) e 2 curiosità vere. Poi 6 domande di quiz con risposta, 6 prime parole nella lingua locale con pronuncia scritta per chi parla ${LANG[lang]} e significato, una sfida da fare tutti insieme in famiglia e una lista di cose da mettere nello zaino. Linguaggio adatto all'età. Poi chiama consegna_missione.`,
     tool: {
       name: "consegna_missione",
       description: "Consegna il quaderno Missione per i bambini.",

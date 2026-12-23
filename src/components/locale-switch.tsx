@@ -1,10 +1,10 @@
 import { setLocale } from "@/app/actions/locale";
-import type { Locale } from "@/i18n/dict";
+import type { Locale } from "@/i18n/core";
 
 export function LocaleSwitch({ current }: { current: Locale }) {
   return (
     <form action={setLocale} className="ml-1 flex gap-0.5">
-      {(["it", "de", "en"] as const).map((l) => (
+      {(["en", "it", "de"] as const).map((l) => (
         <button
           key={l}
           name="locale"

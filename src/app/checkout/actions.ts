@@ -7,21 +7,21 @@ import { requireHousehold } from "@/server/session";
 
 /** Simulated payment: records the purchase so the server-side gates unlock. Swap for Stripe later. */
 export async function buyAction(form: FormData) {
-  const { household, store } = await requireHousehold("/prezzi");
+  const { household, store } = await requireHousehold("/pricing");
   const kind = String(form.get("kind"));
   const now = new Date().toISOString();
   let p: Purchase;
   if (kind === "year") {
     const year = Number(form.get("year"));
-    if (!Number.isInteger(year) || year < 2025 || year > 2035) throw new Error("Anno non valido");
+    if (!Number.isInteger(year) || year < 2025 || year > 2035) throw new Error("Invalid year");
     p = { id: randomUUID(), householdId: household.id, kind: "year", year, amount: PRICES.year, createdAt: now, simulated: true };
   } else if (kind === "trip") {
     const tripId = String(form.get("tripId"));
     const trip = await store.getTrip(household.id, tripId);
-    if (!trip) throw new Error("Viaggio non valido");
+    if (!trip) throw new Error("Invalid trip");
     p = { id: randomUUID(), householdId: household.id, kind: "trip", tripId, year: trip.year, amount: PRICES.trip, createdAt: now, simulated: true };
-  } else throw new Error("Acquisto non valido");
+  } else throw new Error("Invalid purchase");
   await store.addPurchase(p);
   revalidatePath("/", "layout");
-  redirect(p.kind === "trip" ? `/viaggi/${p.tripId}?pagato=1` : `/account?pagato=1`);
+  redirect(p.kind === "trip" ? `/trips/${p.tripId}?pagato=1` : `/account?pagato=1`);
 }

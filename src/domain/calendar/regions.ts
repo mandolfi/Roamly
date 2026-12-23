@@ -1,7 +1,9 @@
+import { msg } from "@/i18n/core";
 export type Country = "DE" | "AT" | "IT";
 export type Region = { code: string; country: Country; name: string };
 
-export const COUNTRIES: Record<Country, string> = { DE: "Germania", AT: "Austria", IT: "Italia" };
+/** English source strings: show them with t(). */
+export const COUNTRIES: Record<Country, string> = { DE: msg("Germany"), AT: msg("Austria"), IT: msg("Italy") };
 
 export const REGIONS: Region[] = [
   { code: "DE-BW", country: "DE", name: "Baden-Württemberg" },

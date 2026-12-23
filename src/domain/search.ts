@@ -1,3 +1,4 @@
+import { msg } from "@/i18n/core";
 import type { ISODate } from "./calendar/dates";
 import type { TripType } from "./household/types";
 
@@ -62,13 +63,13 @@ export type SearchPrefs = { modes: TravelPref[]; maxHours?: number; maxBudget?: 
 export const MAX_HOURS = [3, 5, 8] as const;
 
 export const TWEAKS = [
-  { id: "vicino", label: "Più vicino" },
-  { id: "natura", label: "Più natura" },
-  { id: "economico", label: "Meno caro" },
-  { id: "bambini", label: "Più adatto ai bambini" },
-  { id: "insolito", label: "Più insolito" },
-  { id: "treno", label: "Easier by train" },
-  { id: "novolo", label: "No flights" },
+  { id: "vicino", label: msg("Closer") },
+  { id: "natura", label: msg("More nature") },
+  { id: "economico", label: msg("Cheaper") },
+  { id: "bambini", label: msg("Better for children") },
+  { id: "insolito", label: msg("More unusual") },
+  { id: "treno", label: msg("Easier by train") },
+  { id: "novolo", label: msg("No flights") },
 ] as const;
 export type TweakId = (typeof TWEAKS)[number]["id"];
 

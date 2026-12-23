@@ -13,15 +13,15 @@ export async function Shell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen">
       <header className="sticky top-0 z-40 border-b border-line bg-white/90 backdrop-blur print:hidden">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4">
-          <Link href={user ? "/anno" : "/"} aria-label="Roamly"><Logo /></Link>
+          <Link href={user ? "/year" : "/"} aria-label="Roamly"><Logo /></Link>
           <nav className="flex items-center gap-1 text-[13px] font-semibold">
             {user && (
               <>
-                <Link className="rounded-md px-2.5 py-1.5 hover:bg-weekend" href="/anno">{t("nav.year")}</Link>
-                <Link className="rounded-md px-2.5 py-1.5 hover:bg-weekend" href="/viaggi">{t("nav.trips")}</Link>
+                <Link className="rounded-md px-2.5 py-1.5 hover:bg-weekend" href="/year">{t("nav.year")}</Link>
+                <Link className="rounded-md px-2.5 py-1.5 hover:bg-weekend" href="/trips">{t("nav.trips")}</Link>
               </>
             )}
-            <Link className="rounded-md px-2.5 py-1.5 hover:bg-weekend" href="/prezzi">{t("nav.pricing")}</Link>
+            <Link className="rounded-md px-2.5 py-1.5 hover:bg-weekend" href="/pricing">{t("nav.pricing")}</Link>
             {user ? (
               <Link className="rounded-md px-2.5 py-1.5 hover:bg-weekend" href="/account">{t("nav.account")}</Link>
             ) : (
@@ -33,7 +33,7 @@ export async function Shell({ children }: { children: React.ReactNode }) {
       </header>
       {demoMode() && (
         <div className="bg-leave/30 px-4 py-1 text-center text-xs print:hidden">
-          Versione demo: i dati sono temporanei e possono sparire{fakeAgent() ? "; l'agente dà risposte di esempio, non ricerche vere" : ""}.
+          {fakeAgent() ? t("Demo version: data is temporary and may disappear; the agent gives sample answers, not real searches.") : t("Demo version: data is temporary and may disappear.")}
         </div>
       )}
       {children}
