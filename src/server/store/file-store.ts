@@ -90,6 +90,9 @@ export class FileStore implements Store {
   async cacheGet<T>(key: string) { return ((await this.read()).cache[key] as T) ?? null; }
   async cacheSet(key: string, value: unknown) { await this.update((db) => { db.cache[key] = value; }); }
 
+  async kvGet<T>(key: string) { return this.cacheGet<T>(key); }
+  async kvSet(key: string, value: unknown) { await this.cacheSet(key, value); }
+
   async createInvite(householdId: string, _userId: string, tokenHash: string, expiresAt: string) {
     await this.update((db) => { db.invites[tokenHash] = { householdId, expiresAt }; });
   }

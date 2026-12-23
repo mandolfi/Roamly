@@ -2,6 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import type { z } from "zod";
 import { demoMode } from "@/lib/supabase/env";
+import { meter } from "./meter";
 
 export const MODEL = "claude-opus-5-5";
 
@@ -50,6 +51,14 @@ export async function runAgent<T>(opts: {
       ...(container ? { container } : {}),
     });
     container = res.container?.id ?? container;
+    const used = meter.getStore();
+    if (used) {
+      used.input += res.usage.input_tokens;
+      used.output += res.usage.output_tokens;
+      used.cacheRead += res.usage.cache_read_input_tokens ?? 0;
+      used.cacheWrite += res.usage.cache_creation_input_tokens ?? 0;
+      used.searches += res.usage.server_tool_use?.web_search_requests ?? 0;
+    }
     if (res.stop_reason === "refusal") throw new AgentError("Richiesta rifiutata");
 
     const call = res.content.find((b) => b.type === "tool_use" && b.name === opts.tool.name);

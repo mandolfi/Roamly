@@ -53,3 +53,10 @@ test("a cancellation deadline shows as a notification until dismissed", async ({
   await page.locator("div.flex-wrap", { has: notice }).getByRole("button", { name: "Dismiss" }).click();
   await expect(notice).toHaveCount(0);
 });
+
+test("agent use is shown on the account", async ({ page }) => {
+  const year = await newFamily(page);
+  await newTrip(page, year);
+  await page.goto("/account");
+  await expect(page.getByText(/Agent use this month: 1 runs/)).toBeVisible();
+});

@@ -8,6 +8,7 @@ import { STATUS_ORDER, type Trip } from "@/domain/trips/types";
 import { TripPatchZ, type TripPatch } from "@/domain/trips/schema";
 import { agentEnabled } from "@/server/agent/core";
 import { areaDiagonalKm, inArea, MAX_AREA_KM, validArea, type Area } from "@/domain/trips/lodging";
+import { BudgetError, metered } from "@/server/agent/meter";
 import { kidsMission, suggestLodging, suggestPois, suggestStops } from "@/server/agent/tasks";
 import { check } from "@/server/billing";
 import { geocode } from "@/server/geo/geocode";
@@ -62,10 +63,11 @@ export async function agentAction(id: string, kind: AgentKind, baseId?: string, 
   if (!agentEnabled()) return { ok: false, error: "disabled" };
   const access = await check(store, household.id, kind === "mission" ? "kidsPdf" : kind === "lodging" ? "lodging" : "tripPlanning", trip.year, trip.id);
   if (!access.ok) return { ok: false, error: "paywall" };
+  const run = <T,>(fn: () => Promise<T>) => metered({ store, householdId: household.id, task: kind, tripId: trip.id }, fn);
   try {
     if (kind === "stops") {
       if (!trip.destination) return { ok: false, error: "agent", message: t("Choose the destination first.") };
-      const out = await suggestStops(household, trip);
+      const out = await run(() => suggestStops(household, trip));
       const names = new Set(trip.stops.map((s) => s.name));
       trip.stops = [...trip.stops, ...out.stops.filter((s) => !names.has(s.name)).map((s) => ({ name: s.name, lat: s.lat, lng: s.lng }))];
       trip.openQuestions = [...trip.openQuestions, ...out.stops.map((s) => t("Stop in {place}? {why}", { place: s.name, why: s.why }))].slice(0, 50);
@@ -73,7 +75,7 @@ export async function agentAction(id: string, kind: AgentKind, baseId?: string, 
       const base = trip.bases.find((b) => b.id === baseId);
       const place = base?.place ?? trip.destination;
       if (!place) return { ok: false, error: "agent", message: t("Choose the destination first.") };
-      const out = await suggestPois(household, trip, place);
+      const out = await run(() => suggestPois(household, trip, place));
       const names = new Set(trip.pois.map((p) => p.name));
       trip.pois = [...trip.pois, ...out.filter((p) => !names.has(p.name)).map((p) => ({ ...p, id: randomUUID().slice(0, 8) }))];
     } else if (kind === "lodging") {
@@ -82,17 +84,18 @@ export async function agentAction(id: string, kind: AgentKind, baseId?: string, 
       const box = area && validArea(area) ? area : undefined;
       if (area && (!box || areaDiagonalKm(box) > MAX_AREA_KM)) return { ok: false, error: "agent", message: t("Zoom in on the map: the area is too large to search.") };
       const have = new Set(base.lodgings.map((l) => l.name.toLowerCase()));
-      const out = await suggestLodging(household, trip, { name: base.place.name, country: base.place.country, from: base.from, to: base.to }, box ? { area: box, exclude: [...have] } : undefined);
+      const out = await run(() => suggestLodging(household, trip, { name: base.place.name, country: base.place.country, from: base.from, to: base.to }, box ? { area: box, exclude: [...have] } : undefined));
       // In an area search, only proposals really inside the box count: the agent's coordinates are checked.
       const fresh = out.filter((l) => !have.has(l.name.toLowerCase()) && (!box || inArea(l, box)));
       if (box && !fresh.length) return { ok: false, error: "agent", message: t("Nothing new found inside this area. Try moving the map or zooming out a little.") };
       base.lodgings = [...base.lodgings, ...fresh.map((l) => ({ ...l, id: randomUUID().slice(0, 8) }))].slice(0, 30);
     } else {
       if (STATUS_ORDER.indexOf(trip.status) < STATUS_ORDER.indexOf("pianificato")) return { ok: false, error: "status" };
-      trip.kidsMission = await kidsMission(household, trip, lang && LOCALES.includes(lang) ? lang : household.locale);
+      trip.kidsMission = await run(() => kidsMission(household, trip, lang && LOCALES.includes(lang) ? lang : household.locale));
     }
   } catch (e) {
     console.error("agentAction", kind, e);
+    if (e instanceof BudgetError) return { ok: false, error: "agent", message: t("The agent has reached this month’s limit for your family. It starts again next month.") };
     return { ok: false, error: "agent", message: t("The agent did not answer. Try again in a moment.") };
   }
   await persist(store, trip);
