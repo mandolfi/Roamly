@@ -80,6 +80,9 @@ export type Booking = {
   kind: BookingKind;
   title: string;
   dates?: string;
+  /** First and last day of the booked thing, when they differ from what the trip suggests. */
+  on?: ISODate;
+  until?: ISODate;
   url?: string;
   seenPrice?: number;
   realPrice?: number;

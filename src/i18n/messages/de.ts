@@ -618,4 +618,10 @@ export const de: Record<string, string> = {
   "3 weeks": "3 Wochen",
   "See the {link}.": "Siehe {link}.",
   "Free of charge": "Kostenlos",
+  "Last day to cancel: {title}": "Letzter Tag zum Stornieren: {title}",
+  "Save the event": "Termin speichern",
+  "Save the cancellation deadline": "Stornofrist speichern",
+  "Calendar file": "Kalenderdatei",
+  "From": "Von",
+  "To": "Bis",
 };
