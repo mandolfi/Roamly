@@ -23,7 +23,7 @@ Goal: accept a year plan, let the agent build each trip, then book it step by st
 
 | # | CR | Size | Needs from the owner | Status |
 |---|----|------|----------------------|--------|
-| 1 | CR-09 Browser tests in the repository and in CI | S | nothing | todo |
+| 1 | CR-09 Browser tests in the repository and in CI | S | nothing | done |
 | 2 | CR-10 Save to calendar after each booking | S | nothing | todo |
 | 3 | CR-11 In-app notifications | S | nothing | todo |
 | 4 | CR-12 Measure the agent's cost | S | one SQL script | todo |
