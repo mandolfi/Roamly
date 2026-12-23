@@ -197,6 +197,7 @@ export async function chooseIdeaAction(t: IdeaTarget, cardId: string): Promise<I
   const trip = newTrip({ id: randomUUID(), householdId: household.id, year: t.year, periodId: t.periodId, from: t.from, to: t.to, title: card.name, type: t.type, now: new Date().toISOString() });
   if (card.lat != null && card.lng != null) trip.destination = { name: card.name, country: card.country || undefined, lat: card.lat, lng: card.lng };
   trip.budget = { ...card.budgetInput, lodging: true };
+  if (card.travel.length) trip.travel = card.travel;
   trip.photoUrl = card.photoUrl ?? photo.url;
   trip.photoCredit = card.photoCredit ?? photo.credit;
   trip.decisions = [card.own ? `Destination chosen by the family: ${card.name}` : `Destination chosen with the agent: ${card.name}`];

@@ -92,6 +92,10 @@ export type Trip = {
   status: TripStatus;
   travellers: string[];
   destination?: Place;
+  /** Travel times seen by the agent when the destination was proposed. */
+  travel?: import("../search").TravelOption[];
+  /** How the family decided to get there. */
+  transportMode?: import("./transport").TransportMode;
   /** Route stops for tours (in order, excluding home). */
   stops: Place[];
   bases: Base[];
