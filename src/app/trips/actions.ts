@@ -36,6 +36,12 @@ export async function saveTripAction(id: string, patch: TripPatch): Promise<{ ok
   if (!parsed.success) return { ok: false, error: (await getT()).t("Invalid data: {detail}", { detail: parsed.error.issues[0]?.message ?? "" }) };
   const { store, trip } = await load(id);
   const next = { ...trip, ...parsed.data } as Trip;
+  if (next.plan && parsed.data.bases) {
+    // Remember lodgings the family removed, so the agent does not bring them back.
+    const kept = new Set(next.bases.flatMap((b) => b.lodgings.map((l) => l.name)));
+    const gone = trip.bases.flatMap((b) => b.lodgings.map((l) => l.name)).filter((n) => !kept.has(n));
+    if (gone.length) next.plan = { ...next.plan, seen: [...new Set([...(next.plan.seen ?? []), ...gone])].slice(-100) };
+  }
   await persist(store, next);
   return { ok: true, trip: next };
 }

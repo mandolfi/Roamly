@@ -34,7 +34,7 @@ export const DayZ = z.object({
 });
 
 export const BookingZ = z.object({
-  id: txt(40), kind: z.enum(["volo", "treno", "auto", "alloggio", "biglietti", "assicurazione", "altro"]), title: txt(),
+  id: txt(40), baseId: txt(40).optional(), kind: z.enum(["volo", "treno", "auto", "alloggio", "biglietti", "assicurazione", "altro"]), title: txt(),
   dates: txt(80).optional(), on: date.optional(), until: date.optional(), url: url.optional(), seenPrice: money.optional(), realPrice: money.optional(),
   status: z.enum(["da_prenotare", "prenotato"]), confirmation: txt(80).optional(), cancelBy: date.optional(), bookFrom: date.optional(), note: txt(600).optional(),
 });

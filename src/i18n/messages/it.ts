@@ -668,4 +668,13 @@ export const it: Record<string, string> = {
   "Change the answers": "Cambia le risposte",
   "Each step is saved. You can leave and come back.": "Ogni passo viene salvato. Potete uscire e tornare.",
   "The plan is ready.": "Il piano è pronto.",
+  "Review and accept": "Rivedi e accetta",
+  "Review the plan": "Rivedi il piano",
+  "Itinerary": "Itinerario",
+  "Show 3 others": "Mostrane altri 3",
+  "Tickets to book in advance?": "Biglietti da prenotare in anticipo?",
+  "Tickets: {name}": "Biglietti: {name}",
+  "Everything to book": "Tutto quello da prenotare",
+  "To book: {total} · rough trip budget: {budget}": "Da prenotare: {total} · budget indicativo del viaggio: {budget}",
+  "No other places found.": "Nessun altro posto trovato.",
 };
