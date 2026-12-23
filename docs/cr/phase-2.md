@@ -25,7 +25,7 @@ Goal: accept a year plan, let the agent build each trip, then book it step by st
 |---|----|------|----------------------|--------|
 | 1 | CR-09 Browser tests in the repository and in CI | S | nothing | todo |
 | 2 | CR-10 Save to calendar after each booking | S | nothing | todo |
-| 3 | CR-11 Email reminders | M | mail service account, own domain, one SQL script | todo |
+| 3 | CR-11 In-app notifications | S | nothing | todo |
 | 4 | CR-12 Measure the agent's cost | S | one SQL script | todo |
 | 5 | CR-13 Propose my year | M | nothing | todo |
 | 6 | CR-14 Trip planner agent | L | working Anthropic key | todo |
@@ -47,11 +47,11 @@ Calendar page) that the person saves. Also available later from the bookings lis
 **Rules:** Roamly has no access to calendars or mail; no subscription address. No button for a deadline that does not exist.
 **Accept:** both appointments open with the right dates in Google, Apple and Outlook; they also work for bookings entered by hand.
 
-## CR-11 · Email reminders
-**What:** a daily scheduled job mails: tickets go on sale (that day), free cancellation ends (7 days and 2 days before), a trip
-starts in 14 days with bookings still open. In the family's language, with a link to the trip and a one-click opt-out.
-**Rules:** each reminder is sent once (sent log); the job's address accepts only the scheduler.
-**Accept:** each case sends exactly one mail on the right day; running the job twice sends nothing new; opted-out members get none.
+## CR-11 · In-app notifications
+**What:** a bell in the header with a count, and the list behind it: tickets on sale now (`bookFrom`), free cancellation ending
+(7 days and 2 days before), a trip starting in 14 days with bookings still open. Each links to the trip and can be dismissed.
+**Rules:** no email or push; worked out from the trips when a page opens, so no scheduled job; only the dismissed state is saved.
+**Accept:** each case appears on the right day; a dismissed notification stays away; a booked or cancelled item stops notifying.
 
 ## CR-12 · Measure the agent's cost
 **Why:** a full trip plan takes many agent calls; the 12 EUR single trip must cover them.
