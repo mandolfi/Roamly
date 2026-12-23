@@ -125,6 +125,10 @@ export type Trip = {
   photoUrl?: string;
   photoCredit?: string;
   kidsMission?: unknown;
+  /** What the trip planner was asked and which steps it has finished. */
+  plan?: import("./plan").TripPlan;
+  /** Events on the trip's dates, each with its source. */
+  events?: import("./plan").TripEvent[];
   createdAt: string;
   updatedAt: string;
 };

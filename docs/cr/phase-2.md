@@ -28,7 +28,7 @@ Goal: accept a year plan, let the agent build each trip, then book it step by st
 | 3 | CR-11 In-app notifications | S | nothing | done |
 | 4 | CR-12 Measure the agent's cost | S | one SQL script | done |
 | 5 | CR-13 Propose my year | M | nothing | done |
-| 6 | CR-14 Trip planner agent | L | working Anthropic key | todo |
+| 6 | CR-14 Trip planner agent | L | working Anthropic key | done |
 | 7 | CR-15 Review and accept the plan | M | nothing | todo |
 | 8 | CR-16 Assisted booking, one link at a time | M | nothing | todo |
 | 9 | CR-17 Read a confirmation | M | nothing | todo |

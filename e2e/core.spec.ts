@@ -74,3 +74,18 @@ test("propose my year: nothing exists until the family accepts", async ({ page }
   await page.waitForURL("**/trips");
   await expect(page.locator('a[href^="/trips/"]').first()).toBeVisible();
 });
+
+test("the trip planner fills the trip step by step and keeps it", async ({ page }) => {
+  const year = await newFamily(page);
+  await buyYearPass(page, year);
+  await newTrip(page, year);
+  await tab(page, "Trip planner");
+  await page.getByRole("button", { name: "Plan my trip" }).click();
+  await expect(page.getByText("The plan is ready.")).toBeVisible();
+  await page.reload();
+  await tab(page, "Trip planner");
+  await expect(page.getByText("The plan is ready.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Festa di paese" })).toBeVisible();
+  await tab(page, "Lodging");
+  await expect(page.locator('[id^="lodg-"]')).toHaveCount(3);
+});
