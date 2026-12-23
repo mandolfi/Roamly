@@ -105,3 +105,22 @@ test("accepting the reviewed plan creates the booking list", async ({ page }) =>
   await expect(page.locator('input[value^="Lodging "]')).toHaveCount(1);
   await expect(page.locator('input[value="Travel insurance"]')).toHaveCount(1);
 });
+
+test("assisted booking keeps its progress", async ({ page }) => {
+  const year = await newFamily(page);
+  await buyYearPass(page, year);
+  await newTrip(page, year);
+  await tab(page, "Bookings");
+  await page.click('button:has-text("Add the standard items")');
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Book one at a time" }).click();
+  await expect(page.getByText(/^0 of \d+ booked$/)).toBeVisible();
+  const first = await page.getByRole("heading", { level: 2 }).textContent();
+  await page.getByRole("button", { name: "Skip" }).click();
+  await expect(page.getByRole("heading", { level: 2 })).not.toHaveText(first!);
+  await page.getByRole("button", { name: "I booked it" }).click();
+  await expect(page.getByText(/^1 of \d+ booked$/)).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await page.reload();
+  await expect(page.getByText(/^1 of \d+ booked$/)).toBeVisible();
+});
