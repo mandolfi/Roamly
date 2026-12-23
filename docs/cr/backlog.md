@@ -73,3 +73,6 @@ Locale formats. English paths (/year, /trips, /pricing) with redirects from the 
 
 ## CR-08 · Italian 2027 school calendars
 Verify the 2026/27 and 2027/28 regional calendars against official sources and mark them verified.
+
+## Phase 2
+CR-09 to CR-18 (year proposal, trip planner agent, assisted booking): see [phase-2.md](phase-2.md).
