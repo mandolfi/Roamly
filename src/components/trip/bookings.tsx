@@ -3,6 +3,7 @@ import clsx from "clsx";
 import { Button, Card, euro, inputCls } from "@/components/ui";
 import { addDays } from "@/domain/calendar/dates";
 import type { Booking, BookingKind } from "@/domain/trips/types";
+import { fmtDate } from "@/lib/format";
 import { DateIn, NumIn, TextIn, uid } from "./fields";
 import { BOOKING_KIND } from "./meta";
 import type { TripCtx } from "./trip-view";
@@ -53,6 +54,11 @@ export function BookingsTab({ c }: { c: TripCtx }) {
                 <label className="text-xs text-muted sm:col-span-2">Link<TextIn value={b.url} placeholder="https://…" onCommit={(v) => (v === "" || /^https?:\/\//.test(v)) && set(b.id, { url: v || undefined })} /></label>
                 <label className="text-xs text-muted sm:col-span-2">Note<TextIn value={b.note} placeholder="es. da chiedere all'host…" onCommit={(v) => set(b.id, { note: v || undefined })} /></label>
               </div>
+              {b.bookFrom && b.status !== "prenotato" && (
+                <p className={clsx("md:col-start-2 rounded px-2 py-1 text-xs", b.bookFrom <= today ? "bg-green-soft font-semibold text-[#1d5e4a]" : "bg-[#fff4d6] text-[#8a6500]")}>
+                  {b.bookFrom <= today ? "Tickets are on sale: book now, the cheapest fares go first." : `Tickets go on sale around ${fmtDate(b.bookFrom)}: book then for the best fares.`}
+                </p>
+              )}
               <div className="md:col-start-2 flex justify-between text-xs">
                 {b.url ? <a href={b.url} target="_blank" rel="noreferrer" className="text-blue2 underline">Apri il link</a> : <span />}
                 <button className="text-muted hover:text-hol" onClick={() => c.update({ bookings: t.bookings.filter((x) => x.id !== b.id) })}>Elimina</button>

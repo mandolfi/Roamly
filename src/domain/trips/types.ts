@@ -86,6 +86,8 @@ export type Booking = {
   status: "da_prenotare" | "prenotato";
   confirmation?: string;
   cancelBy?: ISODate;
+  /** When tickets go on sale: a reminder to book as soon as they do. */
+  bookFrom?: ISODate;
   note?: string;
 };
 
@@ -105,6 +107,8 @@ export type Trip = {
   travel?: import("../search").TravelOption[];
   /** How the family decided to get there. */
   transportMode?: import("./transport").TransportMode;
+  /** Car adventure: stops on the way out only, straight home. */
+  returnDirect?: boolean;
   /** Route stops for tours (in order, excluding home). */
   stops: Place[];
   bases: Base[];
