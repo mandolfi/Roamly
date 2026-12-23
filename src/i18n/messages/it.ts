@@ -624,4 +624,11 @@ export const it: Record<string, string> = {
   "Calendar file": "File calendario",
   "From": "Dal",
   "To": "Al",
+  "Notifications": "Notifiche",
+  "Nothing to do right now.": "Niente da fare per ora.",
+  "Tickets are on sale: {title}": "Biglietti in vendita: {title}",
+  "Free cancellation of {title} ends on {date}": "La cancellazione gratuita di {title} scade il {date}",
+  "Trip starts on {date}: {n} still to book": "Il viaggio parte il {date}: {n} ancora da prenotare",
+  "Dismiss": "Ignora",
+  "{n} notifications": "{n} notifiche",
 };

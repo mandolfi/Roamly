@@ -34,3 +34,22 @@ test("a booked item offers the calendar appointments", async ({ page }) => {
   expect(res.headers()["content-type"]).toContain("text/calendar");
   expect(await res.text()).toContain("BEGIN:VEVENT");
 });
+
+test("a cancellation deadline shows as a notification until dismissed", async ({ page }) => {
+  const year = await newFamily(page);
+  await buyYearPass(page, year);
+  await newTrip(page, year);
+  await tab(page, "Bookings");
+  await page.click('button:has-text("Add the standard items")');
+  const row = page.locator("li", { has: page.locator('input[value="Travel insurance"]') });
+  await row.getByRole("checkbox", { name: "Booked" }).check();
+  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  await row.getByLabel("Cancel by").fill(tomorrow);
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await page.goto("/notifications");
+  const notice = page.getByText("Free cancellation of Travel insurance ends on");
+  await expect(notice).toBeVisible();
+  // The trip may be close enough for a second notice, so dismiss this card only.
+  await page.locator("div.flex-wrap", { has: notice }).getByRole("button", { name: "Dismiss" }).click();
+  await expect(notice).toHaveCount(0);
+});

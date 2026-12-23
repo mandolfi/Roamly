@@ -51,10 +51,10 @@ const TABS = [
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
-export function TripView(p: { trip: Trip; rules: BudgetRules; home: Home; pass: boolean; agentOn: boolean; people: number; party: Party; homeCountry: string }) {
+export function TripView(p: { trip: Trip; initialTab?: string; rules: BudgetRules; home: Home; pass: boolean; agentOn: boolean; people: number; party: Party; homeCountry: string }) {
   const { t: tr } = useT();
   const [trip, setTrip] = useState(p.trip);
-  const [tab, setTab] = useState<TabId>("overview");
+  const [tab, setTab] = useState<TabId>(TABS.find((x) => x.id === p.initialTab)?.id ?? "overview");
   const [selected, select] = useState<string | null>(null);
   const [saving, startSave] = useTransition();
   const [error, setError] = useState<string | null>(null);
