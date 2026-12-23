@@ -22,7 +22,7 @@ export async function proposeYearAction(year: number, onlyPeriod?: string): Prom
   const { t } = await getT();
   const { household, store } = await requireHousehold(`/year/${year}/plan`);
   if (!validYear(year) || !agentEnabled()) return { ok: false, message: t("The agent is not active on this installation yet.") };
-  if (!(await check(store, household.id, "tripPlanning", year)).pass) return { ok: false, message: t("This needs the Year Pass or the Single trip.") };
+  if (!(await check(store, household.id, "tripPlanning", year)).pass) return { ok: false, message: t("This needs the Year Pass.") };
 
   const trips = await store.listTrips(household.id);
   const open = openPeriods(household, year, trips);

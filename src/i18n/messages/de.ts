@@ -715,4 +715,5 @@ export const de: Record<string, string> = {
   "Number": "Nummer",
   "Paid": "Bezahlt",
   "This file could not be read: open the original from your mail.": "Diese Datei ließ sich nicht lesen: Öffnet das Original aus eurer Mail.",
+  "This needs the Year Pass.": "Dafür braucht ihr den Year Pass.",
 };

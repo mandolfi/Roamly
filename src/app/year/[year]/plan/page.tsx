@@ -27,7 +27,7 @@ export default async function PlanPage({ params }: { params: Promise<{ year: str
         <h1 className="text-2xl font-extrabold">{t("Propose my year")}</h1>
         <p className="text-[13px] text-muted">{t("One trip per free period, within your leave and without missing school days. Nothing is created until you accept.")}</p>
         {!access.pass
-          ? <Card className="p-4 text-[13px]">{rich(t("This is part of the {link}."), { link: <Link className="underline" href="/pricing">{t("Year Pass or Single trip")}</Link> })}</Card>
+          ? <Card className="p-4 text-[13px]">{rich(t("This is part of the {link}."), { link: <Link className="underline" href="/pricing">{t("Year Pass")}</Link> })}</Card>
           : <YearPlan year={year} view={proposalView(household, year, trips, proposal ?? { items: [], seen: [] }, t)} agentOn={agentEnabled()} />}
       </div>
     </Shell>

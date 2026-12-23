@@ -169,6 +169,7 @@ export class SupabaseStore implements Store {
       const left = must(await admin.from("members").select("user_id").eq("household_id", household_id)) as unknown[];
       if (!left.length) {
         await this.removeFiles(household_id);
+        for (const prefix of ["cost", "yearplan"]) must(await admin.from("agent_cache").delete().like("key", `${prefix}:${household_id}:%`));
         must(await admin.from("households").delete().eq("id", household_id));
       }
     }

@@ -26,13 +26,13 @@ Goal: accept a year plan, let the agent build each trip, then book it step by st
 | 1 | CR-09 Browser tests in the repository and in CI | S | nothing | done |
 | 2 | CR-10 Save to calendar after each booking | S | nothing | done |
 | 3 | CR-11 In-app notifications | S | nothing | done |
-| 4 | CR-12 Measure the agent's cost | S | one SQL script | done |
+| 4 | CR-12 Measure the agent's cost | S | nothing | done |
 | 5 | CR-13 Propose my year | M | nothing | done |
 | 6 | CR-14 Trip planner agent | L | working Anthropic key | done |
 | 7 | CR-15 Review and accept the plan | M | nothing | done |
 | 8 | CR-16 Assisted booking, one link at a time | M | nothing | done |
 | 9 | CR-17 Read a confirmation | M | nothing | done |
-| 10 | CR-18 All confirmations in one PDF | M | private storage bucket (one SQL script) | done |
+| 10 | CR-18 All confirmations in one PDF | M | nothing (the app creates the private bucket) | done |
 
 ## CR-09 · Browser tests in the repository
 **Why:** the end-to-end checks of phase 1 were temporary scripts, now not reusable.
