@@ -36,7 +36,7 @@ export const DayZ = z.object({
 export const BookingZ = z.object({
   id: txt(40), kind: z.enum(["volo", "treno", "auto", "alloggio", "biglietti", "assicurazione", "altro"]), title: txt(),
   dates: txt(80).optional(), url: url.optional(), seenPrice: money.optional(), realPrice: money.optional(),
-  status: z.enum(["da_prenotare", "prenotato"]), confirmation: txt(80).optional(), cancelBy: date.optional(), note: txt(600).optional(),
+  status: z.enum(["da_prenotare", "prenotato"]), confirmation: txt(80).optional(), cancelBy: date.optional(), bookFrom: date.optional(), note: txt(600).optional(),
 });
 
 /** Fields of a trip the client may change. Ids, household and year never come from the client. */
@@ -45,7 +45,8 @@ export const TripPatchZ = z.object({
   status: z.enum(["idea", "scelto", "in_pianificazione", "pianificato", "prenotato", "fatto"]),
   type: z.enum(["citta", "mare", "montagna", "roadtrip", "campeggio", "altro"]),
   destination: PlaceZ.optional(),
-  transportMode: z.enum(["aereo", "treno", "auto", "auto_soste"]).optional(),
+  transportMode: z.enum(["aereo", "treno", "notte", "auto", "auto_soste"]).optional(),
+  returnDirect: z.boolean().optional(),
   stops: z.array(PlaceZ).max(30),
   bases: z.array(BaseZ).max(30),
   pois: z.array(PoiZ).max(200),

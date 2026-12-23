@@ -1,11 +1,11 @@
-import { diffDays, type ISODate } from "../calendar/dates";
+import { addDays, diffDays, type ISODate } from "../calendar/dates";
 import { roadKmEstimate } from "../geo";
 import type { BudgetRules } from "../household/types";
 import type { TravelOption } from "../search";
 import type { Party } from "./lodging";
 
-/** How the family gets there. "auto_soste" is the car as an adventure: stops and a night on the way. */
-export type TransportMode = "aereo" | "treno" | "auto" | "auto_soste";
+/** How the family gets there. "auto_soste" is the car as an adventure: stops and a night on the way. "notte" is a night train. */
+export type TransportMode = "aereo" | "treno" | "notte" | "auto" | "auto_soste";
 
 export type Scenario = {
   mode: TransportMode;
@@ -66,6 +66,10 @@ const r1 = (x: number) => Math.round(x * 10) / 10;
 export function transportScenarios(q: {
   home: Pt; dest: Pt; homeCountry: string; destCountry?: string; from: ISODate; to: ISODate;
   party: Party; rules: BudgetRules; agent?: TravelOption[];
+  /** Stopovers the family planned on the way out (Route tab). */
+  stops?: Pt[];
+  /** Car adventure: stops on the way out only, straight home. */
+  returnDirect?: boolean;
 }): Scenario[] {
   const road = roadKmEstimate(q.home, q.dest);
   const days = Math.max(1, diffDays(q.from, q.to) + 1);
@@ -88,13 +92,21 @@ export function transportScenarios(q: {
   const carCost = carLines.reduce((s, l) => s + l.amount, 0);
 
   // Car adventure: no more than ~6 hours a day with children; each extra driving day is a night on the way.
-  const nightsOnTheWay = drive > 6 ? Math.ceil(drive / 6) - 1 : 1;
-  const stopLodging = nightsOnTheWay * 2 * q.rules.lodgingPerNight;
+  // Planned stopovers decide the nights out; the return is the same unless the family drives straight home.
+  const outNights = q.stops?.length ? q.stops.length : drive > 6 ? Math.ceil(drive / 6) - 1 : 1;
+  const nightsOnTheWay = outNights + (q.returnDirect ? 0 : outNights);
+  const stopLodging = nightsOnTheWay * q.rules.lodgingPerNight;
+  const chain = [q.home, ...(q.stops ?? []), q.dest];
+  const viaStops = chain.slice(1).reduce((km, p, i) => km + roadKmEstimate(chain[i], p), 0);
+  const detour = Math.max(0, viaStops - road);
 
   // Train: ~95 km/h over the rail distance, plus getting to and from the stations. Children under 15 often travel free (DB, ÖBB).
   const rail = road * 1.05;
   const train = seen("treno") ?? r1(rail / 95 + 0.75);
   const trainFare = Math.round(payingTrain * 2 * (rail * 0.1));
+  const night = nightTrain(q.home, q.dest);
+  // A family compartment (couchette, 4-6 berths) one way, both directions.
+  const nightFare = Math.round(2 * (people <= 4 ? 260 : 330) * Math.min(1.4, Math.max(0.8, rail / 900)));
 
   // Plane: airport run, check-in and security, flight, transfer at arrival.
   const air = haversine(q.home, q.dest);
@@ -117,11 +129,23 @@ export function transportScenarios(q: {
         ...(train > 8 ? ["Long journey: a night train saves a day and a hotel night."] : []),
       ],
     },
+    ...(night ? [{
+      mode: "notte" as const, hours: r1(train + 2), cost: round(nightFare), extraDays: 0, sensible: true,
+      lines: [{ label: "Family couchette compartment, both ways (estimate)", amount: nightFare }],
+      notes: [`A night train runs ${night.from} – ${night.to} (${night.operator}): you sleep on board and arrive in the morning, saving a hotel night.`, "Seasonal or not every day: check the timetable for your dates."],
+    }] : []),
     { mode: "auto", hours: drive, cost: round(carCost), km: road * 2, lines: carLines, extraDays: drive > 8 ? 2 : 0, sensible: true, notes: drive > 8 ? ["Over 8 hours with children: consider a night on the way."] : [] },
     {
-      mode: "auto_soste", hours: drive, cost: round(carCost + stopLodging), km: road * 2, extraDays: nightsOnTheWay * 2, sensible: drive >= 4,
-      lines: [...carLines, { label: `${nightsOnTheWay * 2} night${nightsOnTheWay * 2 > 1 ? "s" : ""} on the way`, amount: stopLodging }],
-      notes: ["Towns and sights along the way become part of the holiday: add them in Route."],
+      mode: "auto_soste", hours: r1(drive + detour / 95), cost: round(carCost + stopLodging + (detour * 2 * q.rules.litersPer100 * q.rules.fuelPrice) / 100),
+      km: road * 2 + Math.round(detour) * (q.returnDirect ? 1 : 2), extraDays: nightsOnTheWay, sensible: drive >= 4,
+      lines: [
+        ...carLines,
+        ...(detour > 5 ? [{ label: `Detours for the stops (~${Math.round(detour)} km${q.returnDirect ? "" : " each way"})`, amount: Math.round((detour * (q.returnDirect ? 1 : 2) * q.rules.litersPer100 * q.rules.fuelPrice) / 100) }] : []),
+        { label: `${nightsOnTheWay} night${nightsOnTheWay > 1 ? "s" : ""} on the way${q.returnDirect ? " (outbound only)" : ""}`, amount: stopLodging },
+      ],
+      notes: [
+        q.stops?.length ? `Stops: ${q.stops.map((x) => x.name).join(" → ")}.` : "Ask the agent for stopovers in Route: towns and sights on the way become part of the holiday.",
+      ],
     },
   ];
 }
@@ -139,6 +163,9 @@ export function transportLinks(mode: TransportMode, q: { from: string; to: strin
     const who = `${q.party.adults} adults${kids ? ` and ${kids} children` : ""}`;
     return [{ label: "Google Flights", url: `https://www.google.com/travel/flights?${new URLSearchParams({ q: `Flights from ${q.from} to ${q.to} on ${q.out} through ${q.back} for ${who}` })}` }];
   }
+  if (mode === "notte") {
+    return [{ label: "Nightjet", url: "https://www.nightjet.com/en" }, { label: "European Sleeper", url: "https://www.europeansleeper.eu/" }];
+  }
   if (mode === "treno") {
     return [
       { label: "Connections (Google Maps)", url: maps("transit") },
@@ -147,4 +174,56 @@ export function transportLinks(mode: TransportMode, q: { from: string; to: strin
     ];
   }
   return [{ label: "Route (Google Maps)", url: maps("driving") }];
+}
+
+/** Night-train hubs and the routes between them (Nightjet, EuroNight, European Sleeper; some seasonal). */
+const HUBS: Record<string, Pt> = {
+  München: { lat: 48.14, lng: 11.56, name: "München" }, Wien: { lat: 48.19, lng: 16.38, name: "Wien" }, Zürich: { lat: 47.38, lng: 8.54, name: "Zürich" },
+  Innsbruck: { lat: 47.26, lng: 11.4, name: "Innsbruck" }, Salzburg: { lat: 47.81, lng: 13.05, name: "Salzburg" }, Graz: { lat: 47.07, lng: 15.42, name: "Graz" },
+  Villach: { lat: 46.62, lng: 13.85, name: "Villach" }, Linz: { lat: 48.29, lng: 14.29, name: "Linz" }, Berlin: { lat: 52.52, lng: 13.37, name: "Berlin" },
+  Hamburg: { lat: 53.55, lng: 10.01, name: "Hamburg" }, Amsterdam: { lat: 52.38, lng: 4.9, name: "Amsterdam" }, Bruxelles: { lat: 50.84, lng: 4.34, name: "Bruxelles" },
+  Paris: { lat: 48.86, lng: 2.35, name: "Paris" }, Roma: { lat: 41.9, lng: 12.5, name: "Roma" }, Firenze: { lat: 43.78, lng: 11.25, name: "Firenze" },
+  Bologna: { lat: 44.51, lng: 11.34, name: "Bologna" }, Venezia: { lat: 45.44, lng: 12.32, name: "Venezia" }, Milano: { lat: 45.49, lng: 9.2, name: "Milano" },
+  Verona: { lat: 45.43, lng: 10.98, name: "Verona" }, "La Spezia": { lat: 44.11, lng: 9.83, name: "La Spezia" }, Zagreb: { lat: 45.8, lng: 15.98, name: "Zagreb" },
+  Rijeka: { lat: 45.33, lng: 14.44, name: "Rijeka" }, Split: { lat: 43.51, lng: 16.44, name: "Split" }, Praha: { lat: 50.08, lng: 14.44, name: "Praha" },
+  Budapest: { lat: 47.5, lng: 19.04, name: "Budapest" }, Düsseldorf: { lat: 51.22, lng: 6.79, name: "Düsseldorf" }, Köln: { lat: 50.94, lng: 6.96, name: "Köln" },
+};
+const ROUTES: Array<[string, string[], string]> = [
+  ["München", ["Roma", "Firenze", "Bologna", "Venezia", "Verona", "La Spezia", "Milano", "Zagreb", "Rijeka", "Split", "Paris", "Amsterdam", "Köln", "Düsseldorf", "Budapest"], "Nightjet / EuroNight"],
+  ["Wien", ["Roma", "Firenze", "Bologna", "Venezia", "Milano", "Verona", "Paris", "Bruxelles", "Amsterdam", "Hamburg", "Berlin", "Zürich", "Köln", "Düsseldorf", "Split", "Rijeka", "Zagreb"], "Nightjet / EuroNight"],
+  ["Zürich", ["Hamburg", "Berlin", "Amsterdam", "Köln", "Düsseldorf", "Wien", "Graz", "Praha", "Budapest", "Zagreb", "Roma", "Venezia"], "Nightjet / EuroNight"],
+  ["Innsbruck", ["Amsterdam", "Hamburg", "Köln", "Düsseldorf", "Berlin", "Roma", "Venezia", "Milano"], "Nightjet"],
+  ["Salzburg", ["Venezia", "Roma", "Amsterdam", "Hamburg", "Zagreb", "Split", "Rijeka"], "Nightjet / EuroNight"],
+  ["Linz", ["Roma", "Venezia", "Hamburg", "Amsterdam", "Bruxelles", "Paris"], "Nightjet"],
+  ["Villach", ["Roma", "Firenze", "Bologna", "Venezia", "Milano", "Verona"], "Nightjet"],
+  ["Graz", ["Zürich", "Roma", "Bologna"], "Nightjet"],
+  ["Berlin", ["Paris", "Bruxelles", "Amsterdam", "Praha", "Budapest"], "Nightjet / European Sleeper"],
+  ["Hamburg", ["Innsbruck", "Zürich", "Wien", "München"], "Nightjet"],
+];
+
+/** A night train between hubs within 60 km of home and of the destination, if one runs (either direction). */
+export function nightTrain(home: Pt, dest: Pt): { from: string; to: string; operator: string } | null {
+  const near = (p: Pt) => Object.keys(HUBS).filter((h) => roadKmEstimate(p, HUBS[h]) / 1.25 <= 60);
+  const a = near(home);
+  const b = near(dest);
+  for (const [hub, to, operator] of ROUTES) {
+    for (const x of a) for (const y of b) {
+      if ((x === hub && to.includes(y)) || (y === hub && to.includes(x))) return { from: x, to: y, operator };
+    }
+  }
+  return null;
+}
+
+/** When tickets usually go on sale, counted back from departure. */
+const SALE_DAYS: Partial<Record<TransportMode, { days: number; what: string }>> = {
+  treno: { days: 180, what: "DB and ÖBB saver fares open about 6 months ahead; Trenitalia and Italo about 4" },
+  notte: { days: 180, what: "Nightjet sells about 6 months ahead; family compartments go first" },
+  aereo: { days: 90, what: "European flights are usually cheapest 2-3 months ahead" },
+};
+
+export function bookingWindow(mode: TransportMode, departure: ISODate, today: ISODate): { opens: ISODate; open: boolean; note: string } | null {
+  const w = SALE_DAYS[mode];
+  if (!w) return null;
+  const opens = addDays(departure, -w.days);
+  return { opens, open: opens <= today, note: w.what };
 }
