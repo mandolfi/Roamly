@@ -77,6 +77,8 @@ export type BookingKind = "volo" | "treno" | "auto" | "alloggio" | "biglietti" |
 
 export type Booking = {
   id: string;
+  /** The base this lodging row belongs to. */
+  baseId?: string;
   kind: BookingKind;
   title: string;
   dates?: string;

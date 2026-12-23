@@ -89,3 +89,19 @@ test("the trip planner fills the trip step by step and keeps it", async ({ page 
   await tab(page, "Lodging");
   await expect(page.locator('[id^="lodg-"]')).toHaveCount(3);
 });
+
+test("accepting the reviewed plan creates the booking list", async ({ page }) => {
+  const year = await newFamily(page);
+  await buyYearPass(page, year);
+  await newTrip(page, year);
+  await tab(page, "Trip planner");
+  await page.getByRole("button", { name: "Plan my trip" }).click();
+  await page.getByRole("link", { name: "Review and accept" }).click();
+  await expect(page.getByRole("radio")).toHaveCount(3);
+  await page.getByRole("button", { name: "Show 3 others" }).click();
+  await expect(page.getByRole("button", { name: "Show 3 others" })).toBeEnabled();
+  await page.getByRole("button", { name: "Accept the plan" }).click();
+  await page.waitForURL("**tab=bookings");
+  await expect(page.locator('input[value^="Lodging "]')).toHaveCount(1);
+  await expect(page.locator('input[value="Travel insurance"]')).toHaveCount(1);
+});

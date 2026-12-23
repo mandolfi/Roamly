@@ -3,7 +3,8 @@ import clsx from "clsx";
 import { useEffect, useState } from "react";
 import { Button, Card, inputCls, Pill } from "@/components/ui";
 import { useT } from "@/i18n/client";
-import { msg, type T } from "@/i18n/core";
+import { msg } from "@/i18n/core";
+import { lodgingTitle, withLodging } from "@/domain/trips/booking-list";
 import { diffDays } from "@/domain/calendar/dates";
 import { haversineKm } from "@/domain/geo";
 import { directOfferMail, directSaving, hotelLang, mailtoUrl } from "@/domain/trips/direct";
@@ -43,15 +44,7 @@ export function LodgingTab({ c }: { c: TripCtx }) {
 
   const choose = (b: Base, l: Lodging) => {
     const bases = t.bases.map((x) => (x.id === b.id ? { ...x, lodgings: x.lodgings.map((y) => ({ ...y, chosen: y.id === l.id })) } : x));
-    const title = lodgingTitle(tr, b, l);
-    // Replace the generic or earlier lodging row for this base (also rows written in another language).
-    const prefixes = [tr("Lodging {place}", { place: b.place.name }), `Alloggio ${b.place.name}`];
-    const others = t.bookings.filter((k) => !(k.kind === "alloggio" && k.status === "da_prenotare" && prefixes.some((p) => k.title === p || k.title.startsWith(`${p}:`))));
-    const bookings = others.some((k) => k.title === title) ? others : [...others, {
-      id: uid(), kind: "alloggio" as const, title, dates: f.range(b.from, b.to), url: l.url || undefined,
-      seenPrice: l.priceTotal ?? (l.priceFrom ? l.priceFrom * Math.max(1, diffDays(b.from, b.to)) : undefined),
-      status: "da_prenotare" as const, cancelBy: l.freeCancellationUntil,
-    }];
+    const bookings = withLodging(t.bookings, b, l, { t: tr, range: f.range }, uid);
     c.update({ bases, bookings });
   };
 
@@ -114,10 +107,6 @@ export function LodgingTab({ c }: { c: TripCtx }) {
       )}
     </div>
   );
-}
-
-function lodgingTitle(t: T, b: Base, l: Lodging) {
-  return `${t("Lodging {place}", { place: b.place.name })}: ${l.name}`;
 }
 
 function distanceKm(b: Base, l: Lodging): number | null {

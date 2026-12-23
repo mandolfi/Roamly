@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button, Card } from "@/components/ui";
 import { useT } from "@/i18n/client";
 import { msg } from "@/i18n/core";
-import type { Booking } from "@/domain/trips/types";
+import { transportBookings } from "@/domain/trips/booking-list";
 import { transportBudget } from "@/domain/trips/plan";
 import { bookingWindow, transportLinks, transportScenarios, type Scenario, type TransportMode } from "@/domain/trips/transport";
 import { uid } from "./fields";
@@ -35,25 +35,8 @@ export function HowWeGetThere({ c }: { c: TripCtx }) {
 
   const today = new Date().toISOString().slice(0, 10);
   const choose = (s: Scenario) => {
-    const car = s.mode === "auto" || s.mode === "auto_soste";
     const auto = t.bookings.filter((b) => !b.id.startsWith("tr-"));
-    const rows: Booking[] = car
-      ? [
-        ...s.lines.filter((l) => l.kind === "vignette").map((l): Booking => ({
-          id: `tr-${uid()}`, kind: "auto", title: l.label, status: "da_prenotare", seenPrice: Math.round(l.amount),
-        })),
-        // One lodging per night on the way: at each planned stop, otherwise a generic line.
-        ...(s.mode !== "auto_soste" ? [] : t.stops.length
-          ? [...t.stops, ...(t.returnDirect ? [] : [...t.stops].reverse())].map((p, i): Booking => ({
-            id: `tr-${uid()}`, kind: "alloggio", title: i < t.stops.length ? tr("Night in {place} (outbound)", { place: p.name }) : tr("Night in {place} (return)", { place: p.name }), status: "da_prenotare", seenPrice: c.rules.lodgingPerNight,
-          }))
-          : s.lines.filter((l) => l.kind === "nights").map((l): Booking => ({ id: `tr-${uid()}`, kind: "alloggio", title: l.label, status: "da_prenotare", seenPrice: Math.round(l.amount) }))),
-      ]
-      : [{
-        id: `tr-${uid()}`, kind: s.mode === "aereo" ? "volo" : "treno", status: "da_prenotare", seenPrice: s.cost,
-        title: s.mode === "aereo" ? tr("Flights, return") : s.mode === "notte" ? tr("Night train, return") : tr("Train, return"),
-        bookFrom: bookingWindow(s.mode, t.from, today)?.opens,
-      }];
+    const rows = transportBookings(t, s, { t: tr, today, rules: c.rules }, () => `tr-${uid()}`);
     c.update({ ...transportBudget(t, s), bookings: [...auto, ...rows] });
   };
 

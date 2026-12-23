@@ -1,5 +1,6 @@
 "use client";
 import clsx from "clsx";
+import Link from "next/link";
 import { useState } from "react";
 import { Button, Card, inputCls, Notice } from "@/components/ui";
 import { useT } from "@/i18n/client";
@@ -66,7 +67,7 @@ export function PlannerTab({ c }: { c: TripCtx }) {
             {!running && <Button onClick={() => setAsking(true)}>{tr("Change the answers")}</Button>}
             {running && <span className="text-xs text-muted">{tr("Each step is saved. You can leave and come back.")}</span>}
           </div>
-          {!next && <p className="mt-2 font-bold text-[#1d5e4a]">{tr("The plan is ready.")}</p>}
+          {!next && <p className="mt-2 font-bold text-[#1d5e4a]">{tr("The plan is ready.")} <Link className="ml-2 text-blue2 underline" href={`/trips/${t.id}/review`}>{tr("Review and accept")}</Link></p>}
         </Card>
       )}
       <AgentError r={result} />
