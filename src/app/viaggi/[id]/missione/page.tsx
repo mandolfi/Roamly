@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { PrintBar } from "@/components/print/print-bar";
 import { STATUS_ORDER } from "@/domain/trips/types";
 import { fmtRange } from "@/lib/format";
-import { photoForType } from "@/lib/photos";
+import { tripPhoto } from "@/lib/photos";
 import type { KidsMission } from "@/server/agent/tasks";
 import { check } from "@/server/billing";
 import { requireHousehold } from "@/server/session";
@@ -29,7 +29,7 @@ export default async function MissionPage({ params }: { params: Promise<{ id: st
     <div className="bg-bg text-[13px] leading-relaxed text-ink">
       <PrintBar back={`/viaggi/${t.id}`} />
       <section className="sheet">
-        <div className="h-[80mm] rounded-md bg-cover bg-center" style={{ backgroundImage: `linear-gradient(180deg, rgba(46,139,110,.25), rgba(11,79,108,.8)), url("${t.photoUrl ?? photoForType(t.type).url}")` }}>
+        <div className="h-[80mm] rounded-md bg-cover bg-center" style={{ backgroundImage: `linear-gradient(180deg, rgba(46,139,110,.25), rgba(11,79,108,.8)), url("${tripPhoto(t).url}")` }}>
           <div className="flex h-full flex-col justify-end p-6 text-white">
             <div className="text-sm font-bold uppercase tracking-widest">Top secret</div>
             <h1 className="text-4xl font-extrabold">{m.title}</h1>

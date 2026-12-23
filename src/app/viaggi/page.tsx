@@ -4,7 +4,7 @@ import { Shell } from "@/components/shell";
 import { Card, euro, LinkButton, Pill } from "@/components/ui";
 import { tripTotals } from "@/domain/trips/totals";
 import { fmtRange, STATUS_LABEL, TYPE_LABEL } from "@/lib/format";
-import { PHOTOS, photoForType } from "@/lib/photos";
+import { PHOTOS, tripPhoto } from "@/lib/photos";
 import { requireHousehold } from "@/server/session";
 
 export default async function TripsPage() {
@@ -31,7 +31,7 @@ export default async function TripsPage() {
                 return (
                   <Link key={t.id} href={`/viaggi/${t.id}`}>
                     <Card className="overflow-hidden hover:border-blue2">
-                      <div className="h-20 bg-cover bg-center" style={{ backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0), rgba(11,79,108,.6)), url("${t.photoUrl ?? photoForType(t.type).url}")` }} />
+                      <div className="h-20 bg-cover bg-center" style={{ backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0), rgba(11,79,108,.6)), url("${tripPhoto(t, 600).url}")` }} />
                       <div className="p-3 text-[13px]">
                         <div className="flex items-center justify-between gap-2"><b className="text-sm">{t.title}</b><Pill tone={t.status === "prenotato" || t.status === "fatto" ? "green" : "blue"}>{STATUS_LABEL[t.status]}</Pill></div>
                         <div className="text-muted">{fmtRange(t.from, t.to)} · {TYPE_LABEL[t.type]}</div>
