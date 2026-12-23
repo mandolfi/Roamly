@@ -168,7 +168,7 @@ const tri = (v: (typeof TRI)[number]) => (v === "?" ? null : v === "si");
 const LodgZ = z.object({
   lodgings: z.array(z.object({
     name: z.string(), kind: z.enum(KINDS), url: z.string(), priceFrom: z.number(), central: z.boolean(), breakfast: TriZ,
-    pool: TriZ, parking: TriZ, freeCancellation: TriZ, sleeping: z.string(), rating: z.number(), note: z.string(), lat: z.number(), lng: z.number(),
+    pool: TriZ, parking: TriZ, freeCancellation: TriZ, seenOn: z.string(), officialUrl: z.string(), directPrice: z.number(), email: z.string(), sleeping: z.string(), rating: z.number(), note: z.string(), lat: z.number(), lng: z.number(),
   })).max(6),
 });
 
@@ -177,7 +177,7 @@ export async function suggestLodging(h: Household, trip: Trip, base: { name: str
   const out = await runAgent({
     system: persona(h),
     prompt: `Famiglia: ${family(h, trip.year)}. Cerca alloggi a ${base.name} (${base.country ?? ""}) dal ${base.from} al ${base.to}. Budget indicativo ~${h.budgetRules.lodgingPerNight} €/notte.
-Proponi 4-6 alloggi: hotel o appartamenti familiari, e almeno uno insolito o avventuroso se esiste (casa sull'albero, fattoria, faro...). Per ognuno: link (pagina ufficiale o del portale vista nei risultati), prezzo indicativo a notte "da" per tutta la famiglia, se è in centro, come dormirebbe la famiglia, le coordinate reali. Per colazione inclusa, parcheggio, piscina e cancellazione gratuita rispondi "si" o "no" solo se lo hai visto scritto, altrimenti "?". Il prezzo è indicativo: la famiglia inserirà quello vero. Poi chiama proponi_alloggi.`,
+Proponi 4-6 alloggi: hotel o appartamenti familiari, e almeno uno insolito o avventuroso se esiste (casa sull'albero, fattoria, faro...). Per ognuno: link (pagina ufficiale o del portale vista nei risultati), prezzo indicativo a notte "da" per tutta la famiglia, se è in centro, come dormirebbe la famiglia, le coordinate reali. Per colazione inclusa, parcheggio, piscina e cancellazione gratuita rispondi "si" o "no" solo se lo hai visto scritto, altrimenti "?". Indica su quale sito hai visto il prezzo (seenOn, es. Booking, Airbnb, sito ufficiale). Per gli hotel cerca anche il sito ufficiale (officialUrl) e, se lì si legge un prezzo per le stesse date, mettilo in directPrice (altrimenti 0); se il sito pubblica un indirizzo email di contatto mettilo in email (altrimenti stringa vuota). Non inventare prezzi né indirizzi. Il prezzo è indicativo: la famiglia inserirà quello vero. Poi chiama proponi_alloggi.`,
     tool: {
       name: "proponi_alloggi",
       description: "Consegna gli alloggi proposti.",
@@ -185,7 +185,10 @@ Proponi 4-6 alloggi: hotel o appartamenti familiari, e almeno uno insolito o avv
         lodgings: arr(obj({
           name: str, kind: { type: "string", enum: [...KINDS] }, url: str, priceFrom: num, central: bool,
           breakfast: { type: "string", enum: [...TRI] }, pool: { type: "string", enum: [...TRI] }, parking: { type: "string", enum: [...TRI] },
-          freeCancellation: { type: "string", enum: [...TRI], description: "Cancellazione gratuita possibile per queste date" }, sleeping: str, rating: { ...num, description: "Voto medio su 10 se visto, altrimenti 0" }, note: str, lat: num, lng: num,
+          freeCancellation: { type: "string", enum: [...TRI], description: "Cancellazione gratuita possibile per queste date" },
+          seenOn: { ...str, description: "Sito dove hai visto il prezzo" }, officialUrl: { ...str, description: "Sito ufficiale, stringa vuota se non trovato" },
+          directPrice: { ...num, description: "Prezzo a notte sul sito ufficiale per queste date, 0 se non visibile" },
+          email: { ...str, description: "Email di contatto pubblicata dall'alloggio, stringa vuota se non vista" }, sleeping: str, rating: { ...num, description: "Voto medio su 10 se visto, altrimenti 0" }, note: str, lat: num, lng: num,
         })),
       }),
     },
@@ -196,6 +199,8 @@ Proponi 4-6 alloggi: hotel o appartamenti familiari, e almeno uno insolito o avv
   return out.lodgings.map((l) => ({
     ...l, seenAt, rating: l.rating || undefined,
     breakfast: tri(l.breakfast), pool: tri(l.pool), parking: tri(l.parking), freeCancellation: tri(l.freeCancellation),
+    seenOn: l.seenOn.trim() || undefined, officialUrl: /^https?:\/\//.test(l.officialUrl) ? l.officialUrl : undefined,
+    directPrice: l.directPrice > 0 ? l.directPrice : undefined, email: /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(l.email) ? l.email : undefined,
   }));
 }
 

@@ -18,6 +18,8 @@ export const LodgingZ = z.object({
   priceFrom: money.optional(), priceTotal: money.optional(), seenAt: date.optional(), central: z.boolean().optional(),
   freeCancellationUntil: date.optional(), breakfast: z.boolean().nullable().optional(), pool: z.boolean().nullable().optional(), parking: z.boolean().nullable().optional(),
   freeCancellation: z.boolean().nullable().optional(),
+  seenOn: txt(60).optional(), officialUrl: url.optional(), directPrice: money.optional(), email: z.string().email().max(120).optional().or(z.literal("")),
+  directOffer: z.boolean().optional(),
   sleeping: txt().optional(), rating: z.number().min(0).max(10).optional(), note: txt(600).optional(),
   lat: coord.lat.optional(), lng: coord.lng.optional(), chosen: z.boolean().optional(),
 });

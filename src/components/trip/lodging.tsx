@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Button, Card, euro, inputCls, Pill } from "@/components/ui";
 import { diffDays } from "@/domain/calendar/dates";
 import { haversineKm } from "@/domain/geo";
+import { directOfferMail, directSaving, hotelLang, mailtoUrl } from "@/domain/trips/direct";
 import { budgetFit, lodgingTotal, nightsOf, platformLinks, type Perk } from "@/domain/trips/lodging";
 import type { Base, Lodging } from "@/domain/trips/types";
 import { fmtDate, fmtRange } from "@/lib/format";
@@ -160,7 +161,7 @@ function LodgingCard({ l, nights, c, base, onChoose, onPatch, onRemove }: {
           <div>
             <div className="text-lg font-extrabold leading-tight">{total.exact ? "" : "~"}{euro(total.total)}</div>
             <div className="text-xs text-muted">
-              {nights} night{nights === 1 ? "" : "s"}{total.exact ? " · exact price" : ` · ~${euro(l.priceFrom!)}/night${l.seenAt ? `, seen ${fmtDate(l.seenAt)}` : ""}`}
+              {nights} night{nights === 1 ? "" : "s"}{total.exact ? ` · exact price${l.directOffer ? ", direct offer" : ""}` : ` · ~${euro(l.priceFrom!)}/night${l.seenOn ? ` on ${l.seenOn}` : ""}${l.seenAt ? `, seen ${fmtDate(l.seenAt)}` : ""}`}
             </div>
           </div>
         ) : <div className="text-xs text-muted">No price yet: enter it below.</div>}
@@ -179,13 +180,61 @@ function LodgingCard({ l, nights, c, base, onChoose, onPatch, onRemove }: {
       </div>
       {l.sleeping && <p className="mt-2 rounded bg-[#f3f6f8] px-2 py-1 text-xs">{l.sleeping}</p>}
       {l.note && <p className="mt-2 text-xs text-muted">{l.note}</p>}
-      {l.url && <a href={l.url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs font-semibold text-blue2 underline">Open site ↗</a>}
+      <div className="mt-2 flex flex-wrap gap-x-3 text-xs font-semibold">
+        {l.url && <a href={l.url} target="_blank" rel="noreferrer" className="text-blue2 underline">Open {l.seenOn && l.url !== l.officialUrl ? `on ${l.seenOn}` : "site"} ↗</a>}
+        {l.officialUrl && l.officialUrl !== l.url && <a href={l.officialUrl} target="_blank" rel="noreferrer" className="text-blue2 underline">Official site ↗</a>}
+      </div>
+      <BookDirect l={l} nights={nights} c={c} base={base} onPatch={onPatch} />
 
       <div className="mt-2 grid grid-cols-2 gap-2">
-        <label className="text-xs">Prezzo esatto (totale)<NumIn value={l.priceTotal} onCommit={(v) => onPatch({ priceTotal: v })} /></label>
+        <label className="text-xs">Prezzo esatto (totale)<NumIn value={l.priceTotal} onCommit={(v) => onPatch({ priceTotal: v })} />
+          {l.priceTotal != null && (
+            <span className="mt-0.5 flex items-center gap-1 text-muted">
+              <input type="checkbox" checked={!!l.directOffer} onChange={(e) => onPatch({ directOffer: e.target.checked })} /> offer from the hotel itself
+            </span>
+          )}
+        </label>
         <label className="text-xs">Cancellazione gratis fino al<DateIn value={l.freeCancellationUntil} onCommit={(v) => onPatch({ freeCancellationUntil: v })} /></label>
       </div>
       <button className="mt-2 text-xs text-muted hover:text-hol" onClick={onRemove}>Elimina</button>
+    </div>
+  );
+}
+
+/**
+ * Booking direct is often cheaper: compare with the official site when both prices were seen,
+ * and prepare a request for a direct offer in the hotel's language. Prices are never invented.
+ */
+function BookDirect({ l, nights, c, base, onPatch }: { l: Lodging; nights: number; c: TripCtx; base: Base; onPatch: (p: Partial<Lodging>) => void }) {
+  const [email, setEmail] = useState(l.email ?? "");
+  const [open, setOpen] = useState(false);
+  if (l.kind !== "hotel" && !l.officialUrl && !l.email) return null;
+  const saving = directSaving(l.priceFrom, l.directPrice, nights);
+  const portal = l.priceFrom && l.seenOn && !/ufficiale|official/i.test(l.seenOn) ? { name: l.seenOn, perNight: l.priceFrom } : undefined;
+  const lang = hotelLang(base.place.country);
+  const mail = directOfferMail({ lang, hotel: l.name, from: base.from, to: base.to, nights, party: c.party, room: l.sleeping, portal });
+  return (
+    <div className="mt-2 rounded bg-[#f3f6f8] px-2 py-1.5 text-xs">
+      {l.directPrice ? (
+        <p>
+          <b>Direct: {euro(l.directPrice)}/night</b>
+          {saving ? <span className="text-[#1d5e4a]"> · saves ~{euro(saving)} for the stay</span> : l.priceFrom ? <span className="text-muted"> · no cheaper than {l.seenOn ?? "the portal"}</span> : null}
+        </p>
+      ) : <p className="text-muted">Booking direct is often cheaper or adds breakfast or free cancellation.</p>}
+      {!open ? (
+        <button className="mt-1 font-semibold text-blue2 underline" onClick={() => setOpen(true)}>Ask the hotel for a direct offer</button>
+      ) : (
+        <div className="mt-1 space-y-1">
+          <p className="text-muted">A ready email in {{ it: "Italian", de: "German", en: "English" }[lang]} with your dates, family{portal ? ` and the ${portal.name} price` : ""}. You send it from your own mail.</p>
+          <div className="flex gap-1">
+            <input className={`${inputCls} flex-1 py-1 text-xs`} placeholder="Hotel email" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <a className={clsx("rounded-md border px-2 py-1 font-semibold", email.includes("@") ? "border-blue bg-blue text-white" : "pointer-events-none border-line text-muted")}
+              href={email.includes("@") ? mailtoUrl(email, mail) : undefined}
+              onClick={() => { if (email !== l.email) onPatch({ email }); }}>Write email</a>
+          </div>
+          <details><summary className="cursor-pointer text-muted">Preview</summary><pre className="mt-1 whitespace-pre-wrap font-sans">{mail.subject}{"\n\n"}{mail.body}</pre></details>
+        </div>
+      )}
     </div>
   );
 }

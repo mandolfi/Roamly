@@ -46,7 +46,7 @@ export function pois(place: { name: string; country?: string }): Omit<Poi, "id">
 
 export function lodgings(b: { name: string }): Omit<Lodging, "id">[] {
   return [
-    { name: `Hotel Centrale ${b.name}`, kind: "hotel", url: "https://example.com/hotel", priceFrom: 180, central: true, breakfast: true, parking: false, pool: false, freeCancellation: true, sleeping: "Camera familiare 4 letti", lat: 45.64, lng: 10.65, seenAt: new Date().toISOString().slice(0, 10) },
+    { name: `Hotel Centrale ${b.name}`, kind: "hotel", url: "https://example.com/hotel", priceFrom: 180, seenOn: "Booking", officialUrl: "https://example.com/hotel-centrale", directPrice: 165, email: "info@example.com", central: true, breakfast: true, parking: false, pool: false, freeCancellation: true, sleeping: "Camera familiare 4 letti", lat: 45.64, lng: 10.65, seenAt: new Date().toISOString().slice(0, 10) },
     { name: `Casa sull'albero vicino a ${b.name}`, kind: "insolito", url: "https://example.com/albero", priceFrom: 260, central: false, parking: true, breakfast: null, freeCancellation: null, sleeping: "2 camere", lat: 45.58, lng: 10.6, seenAt: new Date().toISOString().slice(0, 10) },
   ];
 }
