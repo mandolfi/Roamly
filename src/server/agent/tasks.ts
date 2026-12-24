@@ -131,7 +131,7 @@ export async function proposeYear(i: { household: Household; year: number; slots
     ...prefLines(i.prefs),
     "Periodi (le date sono fisse):",
     ...i.slots.map((s) => `- periodId ${s.periodId}: ${s.name}, ${fmtRange(s.from, s.to, "it")} ${i.year} (${s.days} giorni)`),
-    "Proponi una sola meta per ogni periodo, adatta alla stagione e alla durata, variando il tipo di vacanza durante l'anno. Poi chiama proponi_anno.",
+    "Proponi una sola meta per ogni periodo, adatta alla stagione e alla durata, variando il tipo di vacanza durante l'anno. Non indicare date o numero di notti: la durata la sceglie la famiglia nella pagina. Poi chiama proponi_anno.",
   ];
   return runAgent({
     system: persona(h),
