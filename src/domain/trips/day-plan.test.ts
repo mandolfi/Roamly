@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { moveActivity, sameActivity, scheduled } from "./day-plan";
+import { moveActivity, rewriteDays, sameActivity, scheduled } from "./day-plan";
 import type { Trip } from "./types";
 
 const poi = (id: string, name: string) => ({ id, name, category: "museo" as const, lat: 0, lng: 0 });
@@ -22,4 +22,13 @@ test("moving an activity changes both, adding the day if needed", () => {
   const off = moveActivity(trip(), "Skansen", null);
   expect(off.days[1].stops).toEqual(["Vasa Museum"]);
   expect(off.pois[1].day).toBeUndefined();
+});
+
+test("redoing the days keeps the edited ones and frees the activities of the rest", () => {
+  const t = trip();
+  t.days[0].edited = true;
+  t.pois = scheduled(t);
+  const next = rewriteDays(t as Trip, [{ date: "2027-08-14", stops: ["Other"], note: "" }, { date: "2027-08-15", stops: ["Skansen"], note: "" }]);
+  expect(next.days.map((d) => d.stops)).toEqual([["Flight: München – Stockholm"], ["Skansen"]]);
+  expect(next.pois[0].day).toBeUndefined();
 });

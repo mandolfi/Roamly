@@ -7,7 +7,7 @@ import { STATUS_ORDER, type Trip } from "@/domain/trips/types";
 import { TripPatchZ, type TripPatch } from "@/domain/trips/schema";
 import { agentEnabled } from "@/server/agent/core";
 import { areaDiagonalKm, inArea, MAX_AREA_KM, validArea, type Area } from "@/domain/trips/lodging";
-import { BudgetError, metered } from "@/server/agent/meter";
+import { BudgetError, metered, noAnswer } from "@/server/agent/meter";
 import { kidsMission, suggestLodging, suggestPois, suggestStops } from "@/server/agent/tasks";
 import { check } from "@/server/billing";
 import { geocode } from "@/server/geo/geocode";
@@ -105,7 +105,7 @@ export async function agentAction(id: string, kind: AgentKind, baseId?: string, 
   } catch (e) {
     console.error("agentAction", kind, e);
     if (e instanceof BudgetError) return { ok: false, error: "agent", message: t("The agent has reached this month’s limit for your family. It starts again next month.") };
-    return { ok: false, error: "agent", message: t("The agent did not answer. Try again in a moment.") };
+    return { ok: false, error: "agent", message: t(noAnswer(e)) };
   }
   await persist(store, trip);
   return { ok: true, trip };

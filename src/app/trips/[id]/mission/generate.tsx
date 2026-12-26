@@ -23,7 +23,7 @@ export function GenerateMission({ tripId, defaultLang, again }: { tripId: string
   const picker = (
     <label className="inline-flex items-center gap-2">
       {t("Language of the Mission")}
-      <select className={`${inputCls} w-auto`} value={lang} onChange={(e) => setLang(e.target.value as Locale)} disabled={pending}>
+      <select className={`${inputCls} w-auto!`} value={lang} onChange={(e) => setLang(e.target.value as Locale)} disabled={pending}>
         {LOCALES.map((l) => <option key={l} value={l}>{t(LANG_NAME[l])}</option>)}
       </select>
     </label>

@@ -1,5 +1,12 @@
-/** What an agent run costs us. List prices per million tokens of the model in use; an estimate, not the invoice. */
-export const PRICE_PER_M = { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 } as const;
+/** List prices per million tokens of the models we use. */
+const PRICES = {
+  "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
+  "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
+} as const;
+/** Sonnet costs half; ROAMLY_AGENT_MODEL=claude-opus-5-5 goes back to Opus. */
+export const MODEL: keyof typeof PRICES = process.env.ROAMLY_AGENT_MODEL === "claude-opus-5-5" ? "claude-opus-5-5" : "claude-sonnet-5-5";
+/** What an agent run costs us: an estimate, not the invoice. */
+export const PRICE_PER_M = PRICES[MODEL];
 export const PRICE_PER_SEARCH = 0.01;
 /** Default monthly ceiling per family, in USD (override with ROAMLY_AGENT_CAP_USD). */
 export const DEFAULT_CAP_USD = 20;

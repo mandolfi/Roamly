@@ -7,7 +7,7 @@ import type { TripPatch } from "@/domain/trips/schema";
 import type { Scenario } from "@/domain/trips/transport";
 import type { BudgetRules } from "@/domain/household/types";
 import type { Trip } from "@/domain/trips/types";
-import { uid } from "./fields";
+const uid = () => crypto.randomUUID().slice(0, 8);
 
 /** Budget and checklist rows that follow from a way of getting there. Rows already booked are kept. */
 export function transportPatch(trip: Trip, s: Scenario, c: { t: T; rules: BudgetRules; home?: string }): TripPatch {

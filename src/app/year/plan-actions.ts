@@ -6,7 +6,7 @@ import { pickVariants } from "@/domain/planner/year-pick";
 import { yearSummary } from "@/domain/planner/summary";
 import { buildContext } from "@/domain/household/context";
 import { agentEnabled } from "@/server/agent/core";
-import { BudgetError, metered } from "@/server/agent/meter";
+import { BudgetError, metered, noAnswer } from "@/server/agent/meter";
 import { proposeYear } from "@/server/agent/tasks";
 import { check } from "@/server/billing";
 import { toCard, tripFromCard } from "@/server/cards";
@@ -44,7 +44,7 @@ export async function proposeYearAction(year: number, onlyPeriod?: string): Prom
   } catch (e) {
     console.error("proposeYear", e);
     if (e instanceof BudgetError) return { ok: false, message: t("The agent has reached this month’s limit for your family. It starts again next month.") };
-    return { ok: false, message: t("The agent did not answer. Try again in a moment.") };
+    return { ok: false, message: t(noAnswer(e)) };
   }
   const fresh = slots.flatMap((s) => {
     const d = out.items.find((x) => x.periodId === s.periodId);
