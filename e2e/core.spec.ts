@@ -79,12 +79,12 @@ test("the trip planner fills the trip step by step and keeps it", async ({ page 
   const year = await newFamily(page);
   await buyYearPass(page, year);
   await newTrip(page, year);
-  await tab(page, "Trip planner");
+  await page.getByRole("button", { name: "Plan with the agent" }).click();
   await page.getByRole("button", { name: "Plan my trip" }).click();
   await expect(page.getByText("The plan is ready.")).toBeVisible();
   await page.reload();
-  await tab(page, "Trip planner");
   await expect(page.getByText("The plan is ready.")).toBeVisible();
+  await tab(page, "What to see");
   await expect(page.getByRole("link", { name: "Festa di paese" })).toBeVisible();
   await tab(page, "Lodging");
   await expect(page.locator('[id^="lodg-"]')).toHaveCount(3);
@@ -94,7 +94,7 @@ test("accepting the reviewed plan creates the booking list", async ({ page }) =>
   const year = await newFamily(page);
   await buyYearPass(page, year);
   await newTrip(page, year);
-  await tab(page, "Trip planner");
+  await page.getByRole("button", { name: "Plan with the agent" }).click();
   await page.getByRole("button", { name: "Plan my trip" }).click();
   await page.getByRole("link", { name: "Review and accept" }).click();
   await expect(page.getByRole("radio")).toHaveCount(3);
@@ -168,4 +168,21 @@ test("the confirmations come as one PDF, only for the family", async ({ page, br
   await newFamily(other);
   expect((await other.request.get(url)).status()).toBe(404);
   await other.close();
+});
+
+test("trips can be planned or removed from the year list", async ({ page }) => {
+  const year = await newFamily(page);
+  await buyYearPass(page, year);
+  const path = await newTrip(page, year);
+  await page.goto(`/year/${year}`);
+  await page.getByRole("link", { name: /Our trips \(1\)/ }).click();
+  await page.waitForURL("**/trips");
+  await page.getByRole("link", { name: "Plan trip" }).click();
+  await expect(page.getByRole("button", { name: "Plan my trip" })).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe(path);
+  await page.goto(`/year/${year}`);
+  await page.getByRole("button", { name: "List" }).click();
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByRole("link", { name: /Our trips \(0\)/ })).toBeVisible();
 });

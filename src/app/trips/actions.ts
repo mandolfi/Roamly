@@ -3,7 +3,6 @@ import { getT } from "@/i18n";
 import { LOCALES, type Formats, type Locale, type T as TFn } from "@/i18n/core";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { STATUS_ORDER, type Trip } from "@/domain/trips/types";
 import { TripPatchZ, type TripPatch } from "@/domain/trips/schema";
 import { agentEnabled } from "@/server/agent/core";
@@ -12,6 +11,7 @@ import { BudgetError, metered } from "@/server/agent/meter";
 import { kidsMission, suggestLodging, suggestPois, suggestStops } from "@/server/agent/tasks";
 import { check } from "@/server/billing";
 import { geocode } from "@/server/geo/geocode";
+import { withStops } from "@/domain/trips/route";
 import { requireHousehold } from "@/server/session";
 import { rangeDays, type ISODate } from "@/domain/calendar/dates";
 import { buildContext, leaveCost, schoolDaysMissed } from "@/domain/household/context";
@@ -46,12 +46,13 @@ export async function saveTripAction(id: string, patch: TripPatch): Promise<{ ok
   return { ok: true, trip: next };
 }
 
-export async function deleteTripAction(id: string) {
+/** Removes a trip with its saved confirmations; the page stays where it is. */
+export async function removeTripAction(id: string) {
   const { store, household, trip } = await load(id);
   await store.removeFiles(household.id, id);
   await store.deleteTrip(household.id, id);
   revalidatePath(`/year/${trip.year}`);
-  redirect("/trips");
+  revalidatePath("/trips");
 }
 
 export async function geocodeAction(q: string, near?: string): Promise<{ name: string; country?: string; lat: number; lng: number } | null> {
@@ -65,7 +66,9 @@ type AgentKind = "stops" | "pois" | "lodging" | "mission";
 export type AgentResult = { ok: true; trip: Trip } | { ok: false; error: "paywall" | "disabled" | "agent" | "status"; message?: string };
 
 export async function agentAction(id: string, kind: AgentKind, baseId?: string, area?: Area, lang?: Locale): Promise<AgentResult> {
-  const { store, household, trip } = await load(id);
+  const loaded = await load(id);
+  const { store, household } = loaded;
+  let { trip } = loaded;
   const { t } = await getT();
   if (!agentEnabled()) return { ok: false, error: "disabled" };
   const access = await check(store, household.id, kind === "mission" ? "kidsPdf" : kind === "lodging" ? "lodging" : "tripPlanning", trip.year, trip.id);
@@ -75,9 +78,8 @@ export async function agentAction(id: string, kind: AgentKind, baseId?: string, 
     if (kind === "stops") {
       if (!trip.destination) return { ok: false, error: "agent", message: t("Choose the destination first.") };
       const out = await run(() => suggestStops(household, trip));
-      const names = new Set(trip.stops.map((s) => s.name));
-      trip.stops = [...trip.stops, ...out.stops.filter((s) => !names.has(s.name)).map((s) => ({ name: s.name, lat: s.lat, lng: s.lng }))];
-      trip.openQuestions = [...trip.openQuestions, ...out.stops.map((s) => t("Stop in {place}? {why}", { place: s.name, why: s.why }))].slice(0, 50);
+      trip = withStops(trip, out);
+      trip.openQuestions = [...trip.openQuestions, ...[...out.stops, ...out.back].map((s) => t("Stop in {place}? {why}", { place: s.name, why: s.why }))].slice(0, 50);
     } else if (kind === "pois") {
       const base = trip.bases.find((b) => b.id === baseId);
       const place = base?.place ?? trip.destination;

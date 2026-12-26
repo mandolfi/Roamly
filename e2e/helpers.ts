@@ -31,4 +31,5 @@ export async function newTrip(page: Page, year: number): Promise<string> {
   return new URL(page.url()).pathname;
 }
 
-export const tab = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
+// The tabs come after the planner steps, which can carry the same names.
+export const tab = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).last().click();

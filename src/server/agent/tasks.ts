@@ -156,7 +156,8 @@ export async function proposeYear(i: { household: Household; year: number; slots
 
 /* ---------- Stops along the route ---------- */
 
-const StopsZ = z.object({ stops: z.array(z.object({ name: z.string(), lat: z.number(), lng: z.number(), why: z.string() })).max(3) });
+const StopZ = z.object({ name: z.string(), lat: z.number(), lng: z.number(), why: z.string() });
+const StopsZ = z.object({ stops: z.array(StopZ).max(3), back: z.array(StopZ).max(3) });
 export type StopsOut = z.infer<typeof StopsZ>;
 
 export async function suggestStops(h: Household, trip: Trip): Promise<StopsOut> {
@@ -165,11 +166,11 @@ export async function suggestStops(h: Household, trip: Trip): Promise<StopsOut> 
   return runAgent({
     system: persona(h),
     prompt: `Famiglia: ${family(h, trip.year)}. Viaggio in auto da ${h.homeCity} a ${dest.name} (${dest.country ?? ""}), ${fmtRange(trip.from, trip.to, "it")} ${trip.year}.
-Proponi 2 o 3 tappe lungo il percorso (o una piccola deviazione) dove vale la pena fermarsi una notte o qualche ora con i bambini. In ordine di percorso. Poi chiama proponi_tappe.`,
+Proponi 2 o 3 tappe per l’andata e, se si torna con tappe, 1-3 tappe per il ritorno su una strada diversa: luoghi lungo il percorso (o una piccola deviazione) dove vale la pena fermarsi una notte o qualche ora con i bambini. In ordine di percorso. Poi chiama proponi_tappe.${trip.returnDirect ? " Al ritorno si va diretti: lascia vuoto il ritorno." : ""}`,
     tool: {
       name: "proponi_tappe",
-      description: "Consegna 2-3 tappe lungo il percorso, in ordine.",
-      input_schema: obj({ stops: arr(obj({ name: str, lat: num, lng: num, why: str })) }),
+      description: "Consegna le tappe di andata (stops) e di ritorno (back), in ordine di percorso.",
+      input_schema: obj({ stops: arr(obj({ name: str, lat: num, lng: num, why: str })), back: arr(obj({ name: str, lat: num, lng: num, why: str })) }),
     },
     schema: StopsZ,
     maxSearches: 4,

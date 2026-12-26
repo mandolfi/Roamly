@@ -4,10 +4,8 @@ import { useState } from "react";
 import { Button, Card } from "@/components/ui";
 import { useT } from "@/i18n/client";
 import { msg } from "@/i18n/core";
-import { transportBookings } from "@/domain/trips/booking-list";
-import { transportBudget } from "@/domain/trips/plan";
 import { bookingWindow, transportLinks, transportScenarios, type Scenario, type TransportMode } from "@/domain/trips/transport";
-import { uid } from "./fields";
+import { transportPatch } from "./choose-transport";
 import type { TripCtx } from "./trip-view";
 
 const LABEL: Record<TransportMode, string> = { aereo: msg("✈️ Plane"), treno: msg("🚆 Train"), notte: msg("🌙 Night train"), auto: msg("🚗 Car"), auto_soste: msg("🚗 Car with stops") };
@@ -28,17 +26,13 @@ export function HowWeGetThere({ c }: { c: TripCtx }) {
   }
   const scenarios = transportScenarios({
     home: c.home, dest: t.destination, homeCountry: c.homeCountry, destCountry: t.destination.country,
-    from: t.from, to: t.to, party: c.party, rules: c.rules, agent: t.travel, stops: t.stops, returnDirect: t.returnDirect,
+    from: t.from, to: t.to, party: c.party, rules: c.rules, agent: t.travel, stops: t.stops, returnStops: t.returnStops, returnDirect: t.returnDirect,
   }, tr).filter((s) => s.sensible || s.mode === t.transportMode);
   const cheapest = Math.min(...scenarios.map((s) => s.cost));
   const fastest = Math.min(...scenarios.map((s) => s.hours));
 
   const today = new Date().toISOString().slice(0, 10);
-  const choose = (s: Scenario) => {
-    const auto = t.bookings.filter((b) => !b.id.startsWith("tr-"));
-    const rows = transportBookings(t, s, { t: tr, today, rules: c.rules }, () => `tr-${uid()}`);
-    c.update({ ...transportBudget(t, s), bookings: [...auto, ...rows] });
-  };
+  const choose = (s: Scenario) => c.update(transportPatch(t, s, { t: tr, rules: c.rules }));
 
   return (
     <Card className="p-4">
@@ -71,7 +65,7 @@ export function HowWeGetThere({ c }: { c: TripCtx }) {
               <SaleWindow mode={s.mode} departure={t.from} today={today} />
               {s.mode === "auto_soste" && (
                 <div className="mt-2 space-y-1 text-xs">
-                  <label className="flex items-center gap-1"><input type="checkbox" checked={!!t.returnDirect} onChange={(e) => c.update({ returnDirect: e.target.checked })} /> {tr("Stops on the way out, straight home")}</label>
+                  <label className="flex items-center gap-1"><input type="checkbox" checked={!!t.returnDirect} onChange={(e) => c.update({ returnDirect: e.target.checked })} /> {tr("Drive straight home")}</label>
                   {c.agentOn && <button disabled={!!c.agentBusy} onClick={async () => { const r = await c.runAgent("stops"); setStopsMsg(r.ok ? null : r.error === "paywall" ? tr("Stopover suggestions are part of the Year Pass or Single trip.") : r.message ?? tr("The agent did not answer.")); }} className="font-semibold text-blue2 underline disabled:opacity-50">{c.agentBusy === "stops" ? tr("Looking for stopovers…") : t.stops.length ? tr("Suggest more stopovers") : tr("Suggest stopovers with the agent")}</button>}
                   {stopsMsg && <p className="text-hol">{stopsMsg}</p>}
                 </div>

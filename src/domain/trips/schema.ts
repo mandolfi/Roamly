@@ -48,6 +48,7 @@ export const TripPatchZ = z.object({
   transportMode: z.enum(["aereo", "treno", "notte", "auto", "auto_soste"]).optional(),
   returnDirect: z.boolean().optional(),
   stops: z.array(PlaceZ).max(30),
+  returnStops: z.array(PlaceZ).max(30),
   bases: z.array(BaseZ).max(30),
   pois: z.array(PoiZ).max(200),
   days: z.array(DayZ).max(62),

@@ -74,6 +74,8 @@ export function transportScenarios(q: {
   party: Party; rules: BudgetRules; agent?: TravelOption[];
   /** Stopovers the family planned on the way out (Route tab). */
   stops?: Pt[];
+  /** Stopovers on the way back, when the family picked a different way. */
+  returnStops?: Pt[];
   /** Car adventure: stops on the way out only, straight home. */
   returnDirect?: boolean;
 }, t: T = EN): Scenario[] {
@@ -100,11 +102,15 @@ export function transportScenarios(q: {
   // Car adventure: no more than ~6 hours a day with children; each extra driving day is a night on the way.
   // Planned stopovers decide the nights out; the return is the same unless the family drives straight home.
   const outNights = q.stops?.length ? q.stops.length : drive > 6 ? Math.ceil(drive / 6) - 1 : 1;
-  const nightsOnTheWay = outNights + (q.returnDirect ? 0 : outNights);
+  const own = q.returnDirect ? undefined : q.returnStops;
+  const nightsOnTheWay = outNights + (q.returnDirect ? 0 : own ? own.length : outNights);
   const stopLodging = nightsOnTheWay * q.rules.lodgingPerNight;
   const chain = [q.home, ...(q.stops ?? []), q.dest];
-  const viaStops = chain.slice(1).reduce((km, p, i) => km + roadKmEstimate(chain[i], p), 0);
-  const detour = Math.max(0, viaStops - road);
+  const along = (pts: Pt[]) => pts.slice(1).reduce((km, p, i) => km + roadKmEstimate(pts[i], p), 0);
+  const detour = Math.max(0, along(chain) - road);
+  // Both ways together: the way back repeats the way out unless it has its own stops.
+  const backDetour = q.returnDirect ? 0 : own ? Math.max(0, along([q.dest, ...own, q.home]) - road) : detour;
+  const detours = detour + backDetour;
 
   // Train: ~95 km/h over the rail distance, plus getting to and from the stations. Children under 15 often travel free (DB, ÖBB).
   const rail = road * 1.05;
@@ -149,13 +155,13 @@ export function transportScenarios(q: {
     }] : []),
     { mode: "auto", hours: drive, cost: round(carCost), km: road * 2, lines: carLines, extraDays: drive > 8 ? 2 : 0, sensible: true, notes: drive > 8 ? [t("Over 8 hours with children: consider a night on the way.")] : [] },
     {
-      mode: "auto_soste", hours: r1(drive + detour / 95), cost: round(carCost + stopLodging + (detour * 2 * q.rules.litersPer100 * q.rules.fuelPrice) / 100),
-      km: road * 2 + Math.round(detour) * (q.returnDirect ? 1 : 2), extraDays: nightsOnTheWay, sensible: drive >= 4,
+      mode: "auto_soste", hours: r1(drive + detour / 95), cost: round(carCost + stopLodging + (detours * q.rules.litersPer100 * q.rules.fuelPrice) / 100),
+      km: road * 2 + Math.round(detours), extraDays: nightsOnTheWay, sensible: drive >= 4,
       lines: [
         ...carLines,
-        ...(detour > 5 ? [{
-          label: q.returnDirect ? t("Detours for the stops (~{km} km)", { km: Math.round(detour) }) : t("Detours for the stops (~{km} km each way)", { km: Math.round(detour) }),
-          amount: Math.round((detour * (q.returnDirect ? 1 : 2) * q.rules.litersPer100 * q.rules.fuelPrice) / 100), kind: "detour" as const,
+        ...(detours > 5 ? [{
+          label: q.returnDirect || own ? t("Detours for the stops (~{km} km)", { km: Math.round(detours) }) : t("Detours for the stops (~{km} km each way)", { km: Math.round(detour) }),
+          amount: Math.round((detours * q.rules.litersPer100 * q.rules.fuelPrice) / 100), kind: "detour" as const,
         }] : []),
         {
           label: (nightsOnTheWay === 1 ? t("1 night on the way") : t("{n} nights on the way", { n: nightsOnTheWay })) + (q.returnDirect ? ` ${t("(outbound only)")}` : ""),

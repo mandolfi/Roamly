@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PhotoHero } from "@/components/photo-hero";
+import { RemoveTrip } from "@/components/remove-trip";
 import { Shell } from "@/components/shell";
 import { Card, LinkButton, Pill } from "@/components/ui";
 import { getT } from "@/i18n";
@@ -32,16 +33,20 @@ export default async function TripsPage() {
               {trips.filter((t) => t.year === y).map((t) => {
                 const tot = tripTotals(t, household.budgetRules);
                 return (
-                  <Link key={t.id} href={`/trips/${t.id}`}>
-                    <Card className="overflow-hidden hover:border-blue2">
+                  <Card key={t.id} className="flex flex-col overflow-hidden hover:border-blue2">
+                    <Link href={`/trips/${t.id}`} className="block">
                       <div className="h-20 bg-cover bg-center" style={{ backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0), rgba(11,79,108,.6)), url("${tripPhoto(t, 600).url}")` }} />
                       <div className="p-3 text-[13px]">
                         <div className="flex items-center justify-between gap-2"><b className="text-sm">{t.title}</b><Pill tone={t.status === "prenotato" || t.status === "fatto" ? "green" : "blue"}>{tr(STATUS_LABEL[t.status])}</Pill></div>
                         <div className="text-muted">{f.range(t.from, t.to)} · {tr(TYPE_LABEL[t.type])}</div>
                         <div className="mt-1">{tr("Budget ~{budget} · booked {booked}", { budget: f.euro(tot.detailed ?? tot.planned), booked: f.euro(tot.booked) })}</div>
                       </div>
-                    </Card>
-                  </Link>
+                    </Link>
+                    <div className="mt-auto flex gap-2 px-3 pb-3">
+                      <LinkButton href={`/trips/${t.id}?plan=1`} variant="primary">{tr("Plan trip")}</LinkButton>
+                      <RemoveTrip id={t.id} title={t.title} />
+                    </div>
+                  </Card>
                 );
               })}
             </div>
