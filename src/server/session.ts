@@ -34,11 +34,19 @@ export async function requireUser(next = "/"): Promise<AppUser> {
 
 export type HouseholdSession = { user: AppUser; store: Store; household: Household };
 
+/** The signed-in user's family, read once per page render (the page and the header both need it). */
+export const loadHousehold = cache(async (userId: string) => {
+  const store = await getStore();
+  const hid = await store.householdIdForUser(userId);
+  return { store, household: hid ? await store.getHousehold(hid) : null };
+});
+
+/** Trips read once per page render. In server actions `cache` does not memoize, so writes are never hidden. */
+export const loadTrips = cache(async (householdId: string) => (await getStore()).listTrips(householdId));
+
 export const requireHousehold = cache(async (next = "/"): Promise<HouseholdSession> => {
   const user = await requireUser(next);
-  const store = await getStore();
-  const hid = await store.householdIdForUser(user.id);
-  const household = hid ? await store.getHousehold(hid) : null;
+  const { store, household } = await loadHousehold(user.id);
   if (!household) redirect("/onboarding");
   return { user, store, household };
 });

@@ -17,7 +17,8 @@ export async function proxy(request: NextRequest) {
       },
     },
   });
-  await supabase.auth.getUser();
+  // getClaims refreshes an expired session like getUser, but checks the token locally when it can.
+  await supabase.auth.getClaims();
   return response;
 }
 

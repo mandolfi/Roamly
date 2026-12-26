@@ -3,12 +3,12 @@ import { Shell } from "@/components/shell";
 import { Button, Card } from "@/components/ui";
 import { getT } from "@/i18n";
 import { pendingNotices } from "@/server/notifications";
-import { requireHousehold } from "@/server/session";
+import { loadTrips, requireHousehold } from "@/server/session";
 import { dismissAction } from "./actions";
 
 export default async function NotificationsPage() {
-  const { store, household } = await requireHousehold("/notifications");
-  const notices = await pendingNotices(store, household);
+  const { household } = await requireHousehold("/notifications");
+  const notices = pendingNotices(household, await loadTrips(household.id));
   const { t, f } = await getT();
   return (
     <Shell>
