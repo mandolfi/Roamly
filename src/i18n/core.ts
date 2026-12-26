@@ -48,6 +48,8 @@ export function formats(locale: Locale) {
     monthsLong: MONTHS_LONG[locale],
     weekdays: WEEKDAYS[locale],
     day,
+    /** "Wed 24 Mar": the family wants to know whether it is a weekend. */
+    weekdayDay: (d: string) => `${WEEKDAYS[locale][(new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7]} ${day(d)}`,
     range: (a: string, b: string) => {
       if (a === b) return day(a);
       if (a.slice(0, 7) === b.slice(0, 7)) return `${Number(a.slice(8, 10))}${locale === "de" ? "." : ""} – ${day(b)}`;

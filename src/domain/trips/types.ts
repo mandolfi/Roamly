@@ -36,6 +36,7 @@ export type Lodging = {
   pool?: boolean | null;
   parking?: boolean | null;
   freeCancellation?: boolean | null;
+  address?: string;
   /** Where the per-night price was seen (e.g. Booking). */
   seenOn?: string;
   /** The hotel's own site, and its price per night when the agent could read it. */
@@ -54,12 +55,15 @@ export type Lodging = {
 };
 
 /** A place where the family sleeps for consecutive nights. */
+/** An address the family cares about (friends, a fair, the station): lodgings show how far they are. */
+export type Spot = { id: string; name: string; lat: number; lng: number };
+
 export type Base = {
   id: string;
   place: Place;
   from: ISODate;
   to: ISODate;
-  lodgings: Lodging[];
+  spots?: Spot[]; lodgings: Lodging[];
 };
 
 export type TripDay = {
@@ -119,6 +123,8 @@ export type Trip = {
   transportMode?: import("./transport").TransportMode;
   /** Car adventure: stops on the way out only, straight home. */
   returnDirect?: boolean;
+  /** The family set the status; otherwise it follows from their choices. */
+  statusManual?: boolean;
   /** Stops on the way back when they differ from the way out. */
   returnStops?: Place[];
   /** Route stops for tours (in order, excluding home). */

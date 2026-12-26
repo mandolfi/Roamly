@@ -1,3 +1,4 @@
+import { siteName } from "@/domain/trips/lodging";
 import "server-only";
 import { z } from "zod";
 import type { Household, TripType } from "@/domain/household/types";
@@ -239,7 +240,7 @@ Proponi 4-6 alloggi: hotel o appartamenti familiari, e almeno uno insolito o avv
           name: str, kind: { type: "string", enum: [...KINDS] }, url: str, priceFrom: num, central: bool,
           breakfast: { type: "string", enum: [...TRI] }, pool: { type: "string", enum: [...TRI] }, parking: { type: "string", enum: [...TRI] },
           freeCancellation: { type: "string", enum: [...TRI], description: "Cancellazione gratuita possibile per queste date" },
-          seenOn: { ...str, description: "Sito dove hai visto il prezzo" }, officialUrl: { ...str, description: "Sito ufficiale, stringa vuota se non trovato" },
+          seenOn: { ...str, description: "Solo il nome del sito dove hai visto il prezzo, senza commenti" }, officialUrl: { ...str, description: "Sito ufficiale, stringa vuota se non trovato" },
           directPrice: { ...num, description: "Prezzo a notte sul sito ufficiale per queste date, 0 se non visibile" },
           email: { ...str, description: "Email di contatto pubblicata dall'alloggio, stringa vuota se non vista" }, sleeping: str, rating: { ...num, description: "Voto medio su 10 se visto, altrimenti 0" }, note: str, lat: num, lng: num,
         })),
@@ -250,9 +251,9 @@ Proponi 4-6 alloggi: hotel o appartamenti familiari, e almeno uno insolito o avv
   });
   const seenAt = new Date().toISOString().slice(0, 10);
   return out.lodgings.map((l) => ({
-    ...l, seenAt, rating: l.rating || undefined,
+    ...l, seenAt, rating: l.rating || undefined, priceFrom: l.priceFrom > 0 ? l.priceFrom : undefined,
     breakfast: tri(l.breakfast), pool: tri(l.pool), parking: tri(l.parking), freeCancellation: tri(l.freeCancellation),
-    seenOn: l.seenOn.trim() || undefined, officialUrl: /^https?:\/\//.test(l.officialUrl) ? l.officialUrl : undefined,
+    seenOn: siteName(l.seenOn.trim()) || undefined, officialUrl: /^https?:\/\//.test(l.officialUrl) ? l.officialUrl : undefined,
     directPrice: l.directPrice > 0 ? l.directPrice : undefined, email: /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(l.email) ? l.email : undefined,
   }));
 }

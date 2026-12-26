@@ -9,6 +9,7 @@ import { DateIn, NumIn, TextIn, uid } from "./fields";
 import { ReadConfirmation } from "./confirmation";
 import { CalendarButtons } from "./calendar-buttons";
 import { BOOKING_KIND } from "./meta";
+import { TravelHelp } from "./travel-help";
 import type { TripCtx } from "./trip-view";
 
 export function BookingsTab({ c }: { c: TripCtx }) {
@@ -57,8 +58,8 @@ export function BookingsTab({ c }: { c: TripCtx }) {
                 <label className="text-xs text-muted">{tr("Real price")}<NumIn value={b.realPrice} onCommit={(v) => set(b.id, { realPrice: v })} /></label>
                 <label className="text-xs text-muted">{tr("Confirmation no.")}<TextIn value={b.confirmation} onCommit={(v) => set(b.id, { confirmation: v || undefined })} /></label>
                 <label className={clsx("text-xs", soon ? "font-bold text-hol" : "text-muted")}>{tr("Cancel by")}<DateIn value={b.cancelBy} onCommit={(v) => set(b.id, { cancelBy: v })} /></label>
-                <label className="text-xs text-muted">{tr("From")}<DateIn value={b.on} onCommit={(v) => set(b.id, { on: v })} /></label>
-                <label className="text-xs text-muted">{tr("To")}<DateIn value={b.until} onCommit={(v) => set(b.id, { until: v })} /></label>
+                <label className="text-xs text-muted">{tr("From")}<DateIn value={b.on ?? (b.kind === "volo" || b.kind === "treno" ? t.from : undefined)} onCommit={(v) => set(b.id, { on: v })} /></label>
+                <label className="text-xs text-muted">{tr("To")}<DateIn value={b.until ?? (b.kind === "volo" || b.kind === "treno" ? t.to : undefined)} onCommit={(v) => set(b.id, { until: v })} /></label>
                 <label className="text-xs text-muted sm:col-span-2">{tr("Link")}<TextIn value={b.url} placeholder="https://…" onCommit={(v) => (v === "" || /^https?:\/\//.test(v)) && set(b.id, { url: v || undefined })} /></label>
                 <label className="text-xs text-muted sm:col-span-2">{tr("Notes")}<TextIn value={b.note} placeholder={tr("e.g. ask the host…")} onCommit={(v) => set(b.id, { note: v || undefined })} /></label>
               </div>
@@ -67,6 +68,7 @@ export function BookingsTab({ c }: { c: TripCtx }) {
                   {b.bookFrom <= today ? tr("Tickets are on sale: book now, the cheapest fares go first.") : tr("Tickets go on sale around {date}: book then for the best fares.", { date: f.date(b.bookFrom) })}
                 </p>
               )}
+              {(b.kind === "volo" || b.kind === "treno") && b.status !== "prenotato" && <div className="md:col-start-2"><TravelHelp c={c} b={b} /></div>}
               {b.status === "prenotato" && <div className="md:col-start-2"><CalendarButtons trip={t} booking={b} /></div>}
               {!b.confirmation && c.agentOn && (
                 <details className="md:col-start-2">

@@ -1,6 +1,6 @@
 "use client";
 import clsx from "clsx";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Button, Card, inputCls, Pill } from "@/components/ui";
 import { useT } from "@/i18n/client";
 import { msg } from "@/i18n/core";
@@ -8,9 +8,9 @@ import { lodgingTitle, withLodging } from "@/domain/trips/booking-list";
 import { diffDays } from "@/domain/calendar/dates";
 import { haversineKm } from "@/domain/geo";
 import { directOfferMail, directSaving, hotelLang, mailtoUrl } from "@/domain/trips/direct";
-import { budgetFit, lodgingTotal, nightsOf, platformLinks, type Perk } from "@/domain/trips/lodging";
-import type { Base, Lodging } from "@/domain/trips/types";
-import type { AgentResult } from "@/app/trips/actions";
+import { budgetFit, lodgingTotal, nightsOf, platformLinks, siteName, cityName, spotDistances, type Perk } from "@/domain/trips/lodging";
+import type { Base, Lodging, Spot } from "@/domain/trips/types";
+import { geocodeAction, type AgentResult } from "@/app/trips/actions";
 import { AddPlace } from "./add-place";
 import { DateIn, NumIn, TextIn, uid } from "./fields";
 import { LODGING_KIND } from "./meta";
@@ -70,6 +70,7 @@ export function LodgingTab({ c }: { c: TripCtx }) {
               </div>
             </div>
             <div className="space-y-3 p-4">
+              <Spots base={b} onChange={(spots) => setBase(b.id, { spots })} />
               {c.agentOn && (
                 <Button disabled={!!c.agentBusy} onClick={async () => setAr(await c.runAgent("lodging", b.id))}>
                   {c.agentBusy === `lodging${b.id}` ? tr("Looking for lodging… (up to a minute)") : tr("Suggest lodging")}
@@ -80,7 +81,7 @@ export function LodgingTab({ c }: { c: TripCtx }) {
                   <span className="mr-1 text-muted">{tr("Sort by")}</span>
                   {(["price", "distance", "added"] as const).map((k) => (
                     <button key={k} onClick={() => setSort(k)} className={clsx("rounded-md border px-2 py-0.5 font-semibold", sort === k ? "border-blue bg-blue text-white" : "border-line text-muted")}>
-                      {tr({ price: msg("total price"), distance: msg("distance from centre"), added: msg("as found") }[k])}
+                      {tr({ price: msg("total price"), distance: b.spots?.length ? msg("distance from your places") : msg("distance from centre"), added: msg("as found") }[k])}
                     </button>
                   ))}
                 </div>
@@ -93,7 +94,7 @@ export function LodgingTab({ c }: { c: TripCtx }) {
                 ))}
               </div>
               <PlatformButtons c={c} base={b} />
-              <ManualLodging onAdd={(l) => setBase(b.id, { lodgings: [...b.lodgings, l] })} />
+              <ManualLodging near={b.place.name} onAdd={(l) => setBase(b.id, { lodgings: [...b.lodgings, l] })} />
             </div>
           </Card>
         );
@@ -113,9 +114,18 @@ function distanceKm(b: Base, l: Lodging): number | null {
   return l.lat != null && l.lng != null ? haversineKm(b.place, { lat: l.lat, lng: l.lng }) : null;
 }
 
+/** Average distance from the family's addresses when there are any, else from the centre. */
+function sortKm(b: Base, l: Lodging): number | null {
+  if (!b.spots?.length) return distanceKm(b, l);
+  const d = spotDistances(l, b.spots);
+  return d.length ? d.reduce((n, x) => n + x.km, 0) / d.length : null;
+}
+
+const km1 = (km: number) => (km < 10 ? km.toFixed(1) : Math.round(km));
+
 function sortLodgings(b: Base, sort: "price" | "distance" | "added", nights: number): Lodging[] {
   if (sort === "added") return b.lodgings;
-  const key = (l: Lodging) => (sort === "price" ? lodgingTotal(l, nights)?.total : distanceKm(b, l)) ?? Infinity;
+  const key = (l: Lodging) => (sort === "price" ? lodgingTotal(l, nights)?.total : sortKm(b, l)) ?? Infinity;
   return [...b.lodgings].sort((x, y) => key(x) - key(y));
 }
 
@@ -142,6 +152,7 @@ function LodgingCard({ l, nights, c, base, onChoose, onPatch, onRemove }: {
   const id = `lodg-${l.id}`;
   // Free cancellation is known for sure when the family entered a date.
   const freeCancel = l.freeCancellationUntil ? true : l.freeCancellation;
+  const cancel = freeCancel === true ? "yes" : freeCancel === false ? "no" : "unknown";
   return (
     <div id={id} onMouseEnter={() => c.select(id)}
       className={clsx("rounded-md border p-3 text-[13px] transition-shadow", l.chosen ? "border-green bg-green-soft/40" : "border-line", c.selected === id && "ring-2 ring-blue2")}>
@@ -149,11 +160,17 @@ function LodgingCard({ l, nights, c, base, onChoose, onPatch, onRemove }: {
         <div className="min-w-0">
           <div className="font-bold">{l.name}</div>
           <div className="text-xs text-muted">
-            {t(LODGING_KIND[l.kind])}{l.rating ? ` · ${l.rating}/10` : ""}{l.central ? ` · ${t("central")}` : ""}{km != null ? ` · ${t("{km} km from {place}", { km: km < 10 ? km.toFixed(1) : Math.round(km), place: base.place.name })}` : ` · ${t("not on the map")}`}
+            {t(LODGING_KIND[l.kind])}{l.rating ? ` · ${l.rating}/10` : ""}{l.central ? ` · ${t("central")}` : ""}{km != null ? ` · ${t("{km} km from {place}", { km: km1(km), place: base.place.name })}` : ` · ${t("not on the map")}`}
           </div>
         </div>
         {l.chosen ? <Pill>{t("Chosen")}</Pill> : <Button onClick={onChoose}>{t("Choose")}</Button>}
       </div>
+      {!!base.spots?.length && l.lat != null && (
+        <ul className="mt-1 text-xs">
+          {spotDistances(l, base.spots).map((d) => <li key={d.spot.id}>📍 {t("{km} km from {place}", { km: km1(d.km), place: d.spot.name })}</li>)}
+        </ul>
+      )}
+      <Address l={l} near={base.place.name} onPatch={onPatch} />
 
       <div className="mt-2 flex items-end justify-between gap-2 border-y border-line py-2">
         {total ? (
@@ -163,10 +180,10 @@ function LodgingCard({ l, nights, c, base, onChoose, onPatch, onRemove }: {
               {nights === 1 ? t("1 night") : t("{n} nights", { n: nights })}
               {total.exact
                 ? ` · ${l.directOffer ? t("exact price, direct offer") : t("exact price")}`
-                : ` · ${t("~{price}/night", { price: f.euro(l.priceFrom!) })}${l.seenOn ? ` ${t("on {site}", { site: l.seenOn })}` : ""}${l.seenAt ? `, ${t("seen {date}", { date: f.date(l.seenAt) })}` : ""}`}
+                : ` · ${t("~{price}/night", { price: f.euro(l.priceFrom!) })}${l.seenOn ? ` ${t("on {site}", { site: siteName(l.seenOn) })}` : ""}${l.seenAt ? `, ${t("seen {date}", { date: f.date(l.seenAt) })}` : ""}`}
             </div>
           </div>
-        ) : <div className="text-xs text-muted">{t("No price yet: enter it below.")}</div>}
+        ) : <div className="text-xs text-muted">{t("Price not found: enter it below.")}</div>}
         {fit && (
           <span className={clsx("rounded px-2 py-0.5 text-xs font-bold", fit.kind === "within" ? "bg-green-soft text-[#1d5e4a]" : fit.kind === "above" ? "bg-[#fff4d6] text-[#8a6500]" : "bg-[#fde7e3] text-hol")}>
             {fit.kind === "within" ? t("Within budget") : fit.kind === "above" ? t("+{pct} % over budget", { pct: fit.pct }) : t("Over budget (+{pct} %)", { pct: fit.pct })}
@@ -178,12 +195,13 @@ function LodgingCard({ l, nights, c, base, onChoose, onPatch, onRemove }: {
         <PerkChip label={t(PERK_LABEL.breakfast)} v={l.breakfast} />
         <PerkChip label={t(PERK_LABEL.parking)} v={l.parking} />
         <PerkChip label={t(PERK_LABEL.pool)} v={l.pool} />
-        <PerkChip label={l.freeCancellationUntil ? t("Free cancellation until {date}", { date: f.date(l.freeCancellationUntil) }) : t(PERK_LABEL.freeCancellation)} v={freeCancel} />
+        {freeCancel === false ? <span className="rounded bg-[#fde7e3] px-1.5 py-0.5 text-[11px] font-semibold text-hol">{t("Cannot be cancelled")}</span> : <PerkChip label={l.freeCancellationUntil ? t("Free cancellation until {date}", { date: f.date(l.freeCancellationUntil) }) : t(PERK_LABEL.freeCancellation)} v={freeCancel} />}
       </div>
       {l.sleeping && <p className="mt-2 rounded bg-[#f3f6f8] px-2 py-1 text-xs">{l.sleeping}</p>}
       {l.note && <p className="mt-2 text-xs text-muted">{l.note}</p>}
       <div className="mt-2 flex flex-wrap gap-x-3 text-xs font-semibold">
-        {l.url && <a href={l.url} target="_blank" rel="noreferrer" className="text-blue2 underline">{l.seenOn && l.url !== l.officialUrl ? t("Open on {site}", { site: l.seenOn }) : t("Open site")} ↗</a>}
+        {l.url && <a href={l.url} target="_blank" rel="noreferrer" className="text-blue2 underline">{l.seenOn && l.url !== l.officialUrl ? t("Open on {site}", { site: siteName(l.seenOn) }) : t("Open site")} ↗</a>}
+        <a href={platformLinks({ place: `${l.name}, ${cityName(base.place.name)}`, from: base.from, to: base.to, party: c.party })[0].url} target="_blank" rel="noreferrer" className="text-blue2 underline">{t("Search on {site}", { site: "Booking" })} ↗</a>
         {l.officialUrl && l.officialUrl !== l.url && <a href={l.officialUrl} target="_blank" rel="noreferrer" className="text-blue2 underline">{t("Official site")} ↗</a>}
       </div>
       <BookDirect l={l} nights={nights} c={c} base={base} onPatch={onPatch} />
@@ -196,7 +214,17 @@ function LodgingCard({ l, nights, c, base, onChoose, onPatch, onRemove }: {
             </span>
           )}
         </label>
-        <label className="text-xs">{t("Free cancellation until")}<DateIn value={l.freeCancellationUntil} onCommit={(v) => onPatch({ freeCancellationUntil: v })} /></label>
+        <label className="text-xs">{t("Cancellation")}
+          <select className={inputCls} aria-label={t("Cancellation")} value={cancel} onChange={(e) => {
+            const v = e.target.value;
+            onPatch({ freeCancellation: v === "yes" ? true : v === "no" ? false : null, ...(v === "yes" ? {} : { freeCancellationUntil: undefined }) });
+          }}>
+            <option value="unknown">{t("Not known")}</option>
+            <option value="yes">{t("Free cancellation")}</option>
+            <option value="no">{t("Cannot be cancelled")}</option>
+          </select>
+        </label>
+        {cancel !== "no" && <label className="col-start-2 text-xs">{t("Free cancellation until")}<DateIn value={l.freeCancellationUntil} onCommit={(v) => onPatch({ freeCancellationUntil: v })} /></label>}
       </div>
       <button className="mt-2 text-xs text-muted hover:text-hol" onClick={onRemove}>{t("Delete")}</button>
     </div>
@@ -213,7 +241,7 @@ function BookDirect({ l, nights, c, base, onPatch }: { l: Lodging; nights: numbe
   const [open, setOpen] = useState(false);
   if (l.kind !== "hotel" && !l.officialUrl && !l.email) return null;
   const saving = directSaving(l.priceFrom, l.directPrice, nights);
-  const portal = l.priceFrom && l.seenOn && !/ufficiale|official/i.test(l.seenOn) ? { name: l.seenOn, perNight: l.priceFrom } : undefined;
+  const portal = l.priceFrom && l.seenOn && !/ufficiale|official/i.test(l.seenOn) ? { name: siteName(l.seenOn), perNight: l.priceFrom } : undefined;
   const lang = hotelLang(base.place.country);
   const mail = directOfferMail({ lang, hotel: l.name, from: base.from, to: base.to, nights, party: c.party, room: l.sleeping, portal });
   return (
@@ -223,7 +251,7 @@ function BookDirect({ l, nights, c, base, onPatch }: { l: Lodging; nights: numbe
           <b>{t("Direct: {price}/night", { price: f.euro(l.directPrice) })}</b>
           {saving
             ? <span className="text-[#1d5e4a]"> · {t("saves ~{amount} for the stay", { amount: f.euro(saving) })}</span>
-            : l.priceFrom ? <span className="text-muted"> · {t("no cheaper than {site}", { site: l.seenOn ?? t("the portal") })}</span> : null}
+            : l.priceFrom ? <span className="text-muted"> · {t("no cheaper than {site}", { site: l.seenOn ? siteName(l.seenOn) : t("the portal") })}</span> : null}
         </p>
       ) : <p className="text-muted">{t("Booking direct is often cheaper or adds breakfast or free cancellation.")}</p>}
       {!open ? (
@@ -251,7 +279,7 @@ function BookDirect({ l, nights, c, base, onPatch }: { l: Lodging; nights: numbe
 /** Prefilled searches on the platforms: real availability and prices for these dates and this family. */
 function PlatformButtons({ c, base }: { c: TripCtx; base: Base }) {
   const { t } = useT();
-  const links = platformLinks({ place: base.place.country ? `${base.place.name}, ${base.place.country}` : base.place.name, from: base.from, to: base.to, party: c.party });
+  const links = platformLinks({ place: base.place.country ? `${cityName(base.place.name)}, ${base.place.country}` : cityName(base.place.name), from: base.from, to: base.to, party: c.party });
   return (
     <div className="flex flex-wrap items-center gap-1.5 text-xs">
       <span className="text-muted">{t("Real prices for your dates:")}</span>
@@ -262,21 +290,90 @@ function PlatformButtons({ c, base }: { c: TripCtx; base: Base }) {
   );
 }
 
-function ManualLodging({ onAdd }: { onAdd: (l: Lodging) => void }) {
+function Address({ l, near, onPatch }: { l: Lodging; near: string; onPatch: (p: Partial<Lodging>) => void }) {
+  const { t } = useT();
+  const [pending, start] = useTransition();
+  const [missing, setMissing] = useState(false);
+  return (
+    <label className="mt-2 block text-xs">{t("Address")}
+      <TextIn value={l.address} placeholder={t("Street and number")} onCommit={(v) => start(async () => {
+        const address = v.trim();
+        const p = address ? await geocodeAction(address, near) : null;
+        setMissing(!!address && !p);
+        onPatch(p ? { address, lat: p.lat, lng: p.lng } : { address });
+      })} />
+      {pending && <span className="text-muted">{t("Searching…")}</span>}
+      {missing && <span className="text-hol">{t("Address saved, but not found: the map position is unchanged.")}</span>}
+    </label>
+  );
+}
+
+/** Addresses the family wants to be near: friends, a congress, a theme park, the station. */
+function Spots({ base, onChange }: { base: Base; onChange: (s: Spot[]) => void }) {
+  const { t } = useT();
+  const spots = base.spots ?? [];
+  const [name, setName] = useState("");
+  const [address, setAddress] = useState("");
+  const [missing, setMissing] = useState(false);
+  const [pending, start] = useTransition();
+  return (
+    <div className="rounded-md bg-[#f3f6f8] p-2 text-xs">
+      <b>{t("Places you want to be near")}</b>
+      {spots.length > 0 && (
+        <ul className="mt-1">
+          {spots.map((s) => (
+            <li key={s.id} className="flex items-center gap-2">📍 {s.name}
+              <button className="text-muted hover:text-hol" onClick={() => onChange(spots.filter((x) => x.id !== s.id))}>{t("Remove")}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {spots.length < 10 && (
+        <form className="mt-1 flex flex-wrap gap-2" onSubmit={(e) => {
+          e.preventDefault();
+          start(async () => {
+            const p = await geocodeAction(address, base.place.name);
+            if (!p) return setMissing(true);
+            setMissing(false);
+            onChange([...spots, { id: uid(), name: name.trim() || address.trim(), lat: p.lat, lng: p.lng }]);
+            setName("");
+            setAddress("");
+          });
+        }}>
+          <input className={`${inputCls} max-w-40`} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder={t("Name (optional)")} />
+          <input className={`${inputCls} max-w-64`} value={address} maxLength={120} onChange={(e) => setAddress(e.target.value)} placeholder={t("Address or place")} />
+          <Button disabled={pending || !address.trim()}>{pending ? t("Searching…") : t("Add place")}</Button>
+          {missing && <span className="text-hol">{t("Place not found: try adding the city or the country.")}</span>}
+        </form>
+      )}
+      {spots.length > 0 && <p className="mt-1 text-muted">{t("Distances are in a straight line.")}</p>}
+    </div>
+  );
+}
+
+function ManualLodging({ near, onAdd }: { near: string; onAdd: (l: Lodging) => void }) {
   const { t } = useT();
   const [name, setName] = useState("");
+  const [address, setAddress] = useState("");
   const [url, setUrl] = useState("");
+  const [pending, start] = useTransition();
   return (
     <form className="flex flex-wrap gap-2" onSubmit={(e) => {
       e.preventDefault();
       if (!name.trim() || (url && !/^https?:\/\//.test(url))) return;
-      onAdd({ id: uid(), name: name.trim(), url: url.trim(), kind: "hotel", seenAt: new Date().toISOString().slice(0, 10) });
-      setName("");
-      setUrl("");
+      start(async () => {
+        // With no address the name itself often finds the hotel.
+        const p = await geocodeAction(address.trim() || name.trim(), near);
+        onAdd({ id: uid(), name: name.trim(), url: url.trim(), kind: "hotel", address: address.trim() || undefined, lat: p?.lat, lng: p?.lng, seenAt: new Date().toISOString().slice(0, 10) });
+        setName("");
+        setAddress("");
+        setUrl("");
+      });
     }}>
       <input className={`${inputCls} max-w-56`} placeholder={t("Lodging you found yourself")} value={name} onChange={(e) => setName(e.target.value)} />
-      <input className={`${inputCls} max-w-72`} placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} />
-      <Button disabled={!name.trim()}>{t("Add")}</Button>
+      <input className={`${inputCls} max-w-64`} placeholder={t("Address")} maxLength={120} value={address} onChange={(e) => setAddress(e.target.value)} />
+      <input className={`${inputCls} max-w-56`} placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} />
+      <Button disabled={pending || !name.trim()}>{pending ? t("Searching…") : t("Add")}</Button>
     </form>
   );
 }

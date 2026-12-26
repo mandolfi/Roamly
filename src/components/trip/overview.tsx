@@ -64,7 +64,7 @@ export function Overview({ c }: { c: TripCtx }) {
           {t.bookings.length === 0 && <li>{tr("Prepare the booking checklist.")}</li>}
           {STATUS_ORDER.indexOf(t.status) >= STATUS_ORDER.indexOf("pianificato") && t.bookings.some((b) => b.status === "da_prenotare") && <li>{tr("Complete the open bookings.")}</li>}
           {STATUS_ORDER.indexOf(t.status) >= STATUS_ORDER.indexOf("pianificato") && t.bookings.length > 0 && t.bookings.every((b) => b.status === "prenotato") && <li>{tr("Everything booked: download the trip PDF and have a good trip!")}</li>}
-          {STATUS_ORDER.indexOf(t.status) < STATUS_ORDER.indexOf("pianificato") && <li>{tr("When the plan is ready, mark the trip as “Planned”: this unlocks the PDF and the kids’ Mission.")}</li>}
+          {STATUS_ORDER.indexOf(t.status) < STATUS_ORDER.indexOf("pianificato") && <li>{tr("Choose how to get there and where to sleep: the trip becomes “Planned” and unlocks the PDF and the kids’ Mission.")}</li>}
         </ol>
       </Card>
     </div>
