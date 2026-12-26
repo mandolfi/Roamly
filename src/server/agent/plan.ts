@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Household } from "@/domain/household/types";
 import type { PlanPrefs, TripEvent } from "@/domain/trips/plan";
 import type { Trip } from "@/domain/trips/types";
+import { byCar, returnStopsOf } from "@/domain/trips/route";
 import { fmtRange } from "@/lib/format";
 import { fakeAgent, runAgent } from "./core";
 import * as fake from "./fake";
@@ -25,7 +26,7 @@ export async function planRoute(h: Household, trip: Trip, prefs: PlanPrefs): Pro
   const fixed = trip.bases.map((b) => `${b.place.name} dal ${b.from} al ${b.to}`).join("; ");
   return runAgent({
     system: persona(h),
-    prompt: `Famiglia: ${family(h, trip.year)}. Viaggio a ${dest.name} (${dest.country ?? ""}), dal ${trip.from} al ${trip.to} (${fmtRange(trip.from, trip.to, "it")}), partenza da ${h.homeCity}${trip.transportMode ? `, mezzo: ${trip.transportMode}` : ""}.
+    prompt: `Famiglia: ${family(h, trip.year)}. Viaggio a ${dest.name} (${dest.country ?? ""}), dal ${trip.from} al ${trip.to} (${fmtRange(trip.from, trip.to, "it")}), partenza da ${h.homeCity}${trip.transportMode ? `, mezzo: ${trip.transportMode}` : ""}.${byCar(trip.transportMode) && trip.stops.length ? ` Tappe all’andata: ${trip.stops.map((s) => s.name).join(", ")}. Al ritorno: ${returnStopsOf(trip).map((s) => s.name).join(", ") || "diretti a casa"}. I primi e gli ultimi giorni seguono queste tappe.` : ""}
 ${prefsLine(prefs)}
 ${fixed ? `Le basi sono già decise, non cambiarle: ${fixed}.` : "Decidi dove dormire (1 base se la meta è una città; poche basi per un itinerario), con date consecutive che coprono tutto il viaggio."}
 Poi un programma per ogni giorno: 1-4 tappe o visite in ordine e una nota breve. Il primo e l'ultimo giorno tengono conto del viaggio. Chiama proponi_itinerario.`,

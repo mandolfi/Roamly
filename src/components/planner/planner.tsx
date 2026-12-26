@@ -1,6 +1,7 @@
 "use client";
 import clsx from "clsx";
 import Link from "next/link";
+import { RemoveTrip } from "@/components/remove-trip";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { STATUS_ORDER } from "@/domain/trips/types";
@@ -8,7 +9,7 @@ import type { Variant } from "@/domain/planner/variants";
 import { addManualPeriodAction, customVariantAction, removeManualPeriod, shiftVariantAction } from "@/app/year/actions";
 import { addDays, rangeDays } from "@/domain/calendar/dates";
 import { IdeasBoard } from "./ideas";
-import { Button, inputCls, Notice, Pill } from "@/components/ui";
+import { Button, inputCls, Notice, Pill, LinkButton } from "@/components/ui";
 import { STATUS_LABEL, TYPE_LABEL } from "@/lib/format";
 import { useT } from "@/i18n/client";
 import type { T } from "@/i18n/core";
@@ -396,7 +397,13 @@ function PeriodList({ data, onPick }: { data: PlannerData; onPick: (periodId: st
             <div className="text-[13px]">
               <div className="mb-1"><Pill tone={periodStatus(p, data, t).tone}>{periodStatus(p, data, t).label}</Pill></div>
               {trips.length ? trips.map((x) => (
-                <Link key={x.id} href={`/trips/${x.id}`} className="block hover:underline"><b>{x.title}</b> <span className="text-muted">· {f.euro(x.budget)}</span></Link>
+                <div key={x.id} className="mb-1.5">
+                  <Link href={`/trips/${x.id}`} className="block hover:underline"><b>{x.title}</b> <span className="text-muted">· {f.euro(x.budget)}</span></Link>
+                  <div className="mt-1 flex gap-2">
+                    <LinkButton href={`/trips/${x.id}?plan=1`} variant="primary">{t("Plan trip")}</LinkButton>
+                    <RemoveTrip id={x.id} title={x.title} />
+                  </div>
+                </div>
               )) : (data.boards[p.id]?.saved?.length ?? 0) > 0 ? (
                 <button onClick={() => onPick(p.id, "")} className="text-left hover:underline">
                   {data.boards[p.id]!.saved!.map((c) => `★ ${c.name}`).join("  ")}

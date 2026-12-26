@@ -1,14 +1,12 @@
 "use client";
-import clsx from "clsx";
 import { Card, Notice } from "@/components/ui";
 import { useT } from "@/i18n/client";
 import { diffDays, rangeDays } from "@/domain/calendar/dates";
 import { roadKmEstimate } from "@/domain/geo";
+import { hasRoadRoute } from "@/domain/trips/route";
 import { tripTotals } from "@/domain/trips/totals";
 import { STATUS_ORDER } from "@/domain/trips/types";
-import { STATUS_LABEL } from "@/lib/format";
 import { TripDates } from "./dates";
-import { HowWeGetThere } from "./transport";
 import { NumIn } from "./fields";
 import type { TripCtx } from "./trip-view";
 
@@ -20,26 +18,9 @@ export function Overview({ c }: { c: TripCtx }) {
   const today = new Date().toISOString().slice(0, 10);
   const deadlines = t.bookings.filter((b) => b.cancelBy && b.cancelBy >= today && diffDays(today, b.cancelBy) <= 21);
   const oneWay = c.home && t.destination ? roadKmEstimate(c.home, t.destination) : null;
-  const nothingBooked = t.bookings.every((b) => b.status !== "prenotato");
 
   return (
     <div className="space-y-4">
-      <Card className="p-4">
-        <h3 className="mb-2 text-sm font-bold">{tr("Trip status")}</h3>
-        <div className="flex flex-wrap gap-1">
-          {STATUS_ORDER.map((s, i) => {
-            const cur = STATUS_ORDER.indexOf(t.status);
-            return (
-              <button key={s} onClick={() => c.update({ status: s })}
-                className={clsx("rounded-md border px-2.5 py-1 text-[13px] font-semibold", i === cur ? "border-blue bg-blue text-white" : i < cur ? "border-green bg-green-soft text-[#1d5e4a]" : "border-line bg-white text-muted")}>
-                {tr(STATUS_LABEL[s])}
-              </button>
-            );
-          })}
-        </div>
-        {t.status !== "idea" && nothingBooked && <p className="mt-2 text-xs text-muted">{tr("Chosen, but nothing is booked yet.")}</p>}
-      </Card>
-
       {deadlines.map((b) => (
         <Notice key={b.id}>{tr("Free cancellation until")} <b>{f.date(b.cancelBy!)}</b>: {b.title}</Notice>
       ))}
@@ -52,8 +33,6 @@ export function Overview({ c }: { c: TripCtx }) {
       </div>
 
       <TripDates key={`${t.from}:${t.to}`} c={c} />
-
-      <HowWeGetThere c={c} />
 
       <Card className="p-4">
         <h3 className="mb-1 text-sm font-bold">{tr("Rough budget")}</h3>
@@ -79,7 +58,7 @@ export function Overview({ c }: { c: TripCtx }) {
         <h3 className="mb-2 text-sm font-bold">{tr("Next steps")}</h3>
         <ol className="list-decimal space-y-1 pl-5">
           {!t.destination && <li>{tr("Choose the destination (from the planner, with the agent or with your own idea).")}</li>}
-          {(t.type === "roadtrip" || t.stops.length > 0) && t.stops.length === 0 && <li>{tr("Add the stops in Route.")}</li>}
+          {hasRoadRoute(t) && t.stops.length === 0 && <li>{tr("Add the stops in Route.")}</li>}
           {t.bases.length === 0 && <li>{tr("Create the bases and choose the lodging.")}</li>}
           {t.pois.length === 0 && <li>{tr("Add what to see.")}</li>}
           {t.bookings.length === 0 && <li>{tr("Prepare the booking checklist.")}</li>}

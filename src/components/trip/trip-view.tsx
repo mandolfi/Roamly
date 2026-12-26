@@ -6,6 +6,7 @@ import { Notice } from "@/components/ui";
 import { rich, useT } from "@/i18n/client";
 import { msg } from "@/i18n/core";
 import { areaCenter, areaDiagonalKm, MAX_AREA_KM, type Area, type Party } from "@/domain/trips/lodging";
+import { hasRoadRoute, returnStopsOf } from "@/domain/trips/route";
 import { haversineKm } from "@/domain/geo";
 import type { BudgetRules } from "@/domain/household/types";
 import type { TripPatch } from "@/domain/trips/schema";
@@ -17,7 +18,10 @@ import { POI_CAT } from "./meta";
 import { NotesTab } from "./notes";
 import { Overview } from "./overview";
 import { PlacesTab } from "./places";
-import { PlannerTab } from "./planner";
+import { PlanBar } from "./planner";
+import { Events } from "./events";
+import { TripStatusBar } from "./status";
+import { HowWeGetThere } from "./transport";
 import { usePlanner, type Planner } from "./use-planner";
 import { RouteTab } from "./route";
 
@@ -44,18 +48,19 @@ export type TripCtx = {
   select: (id: string | null) => void;
 };
 
+/** In the order a trip is planned. */
 const TABS = [
   { id: "overview", label: msg("Overview") },
-  { id: "planner", label: msg("Trip planner") },
+  { id: "transport", label: msg("Getting there") },
   { id: "route", label: msg("Route and days") },
   { id: "places", label: msg("What to see") },
   { id: "lodging", label: msg("Lodging") },
   { id: "bookings", label: msg("Bookings") },
   { id: "notes", label: msg("Decisions") },
 ] as const;
-type TabId = (typeof TABS)[number]["id"];
+export type TabId = (typeof TABS)[number]["id"];
 
-export function TripView(p: { trip: Trip; initialTab?: string; rules: BudgetRules; home: Home; pass: boolean; agentOn: boolean; people: number; party: Party; homeCountry: string }) {
+export function TripView(p: { trip: Trip; initialTab?: string; openPlan?: boolean; rules: BudgetRules; home: Home; pass: boolean; agentOn: boolean; people: number; party: Party; homeCountry: string }) {
   const { t: tr } = useT();
   const [trip, setTrip] = useState(p.trip);
   const [tab, setTab] = useState<TabId>(TABS.find((x) => x.id === p.initialTab)?.id ?? "overview");
@@ -88,11 +93,18 @@ export function TripView(p: { trip: Trip; initialTab?: string; rules: BudgetRule
 
   const planner = usePlanner(trip, setTrip);
 
-  const isTour = trip.type === "roadtrip" || trip.stops.length > 0;
+  const road = hasRoadRoute(trip);
   const { markers, route } = useMemo(() => {
     const m: MapMarker[] = [];
-    if (p.home) m.push({ id: "home", lat: p.home.lat, lng: p.home.lng, label: `${tr("Home")} · ${p.home.name}`, color: "#14313f", text: "⌂" });
-    trip.stops.forEach((s, i) => m.push({ id: `stop-${i}`, lat: s.lat, lng: s.lng, label: tr("Stop {n}: {name}", { n: i + 1, name: s.name }), color: "#0b4f6c", text: String(i + 1) }));
+    // Flying or by train, the map is about the place itself; home and stops belong to a drive.
+    const back = road ? returnStopsOf(trip) : [];
+    if (road && p.home) m.push({ id: "home", lat: p.home.lat, lng: p.home.lng, label: `${tr("Home")} · ${p.home.name}`, color: "#14313f", text: "⌂" });
+    if (road) {
+      trip.stops.forEach((s, i) => m.push({ id: `stop-${i}`, lat: s.lat, lng: s.lng, label: tr("Stop {n}: {name}", { n: i + 1, name: s.name }), color: "#0b4f6c", text: String(i + 1) }));
+      back.forEach((s, i) => {
+        if (!trip.stops.some((o) => o.name === s.name)) m.push({ id: `back-${i}`, lat: s.lat, lng: s.lng, label: `${tr("Way back")}: ${s.name}`, color: "#7a4fa0", text: String(i + 1) });
+      });
+    }
     if (trip.destination) m.push({ id: "dest", lat: trip.destination.lat, lng: trip.destination.lng, label: trip.destination.name, color: "#e0563b", text: "★" });
     // On the lodging tab every proposal is on the map; elsewhere only the chosen one.
     for (const b of trip.bases) {
@@ -102,19 +114,23 @@ export function TripView(p: { trip: Trip; initialTab?: string; rules: BudgetRule
       }
     }
     for (const poi of trip.pois) if (cats.has(poi.category)) m.push({ id: `poi-${poi.id}`, lat: poi.lat, lng: poi.lng, label: poi.name, color: POI_CAT[poi.category].color });
-    const r = isTour && trip.destination
-      ? [...(p.home ? [p.home] : []), ...trip.stops, trip.destination]
+    const r = road && trip.destination
+      ? [...(p.home ? [p.home] : []), ...trip.stops, trip.destination, ...(p.home ? [...back, p.home] : [])]
       : undefined;
     return { markers: m, route: r };
-  }, [trip, p.home, cats, isTour, tab, tr]);
+  }, [trip, p.home, cats, road, tab, tr]);
 
   const ctx: TripCtx = { trip, update, replace: setTrip, runAgent, agentBusy, pass: p.pass, agentOn: p.agentOn, rules: p.rules, home: p.home, people: p.people, party: p.party, homeCountry: p.homeCountry, planner, selected, select };
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-4">
+      <div className="mb-3 space-y-2">
+        <TripStatusBar c={ctx} />
+        <PlanBar c={ctx} open={!!p.openPlan} goTo={setTab} />
+      </div>
       <div className="mb-3 flex flex-wrap items-center gap-1 border-b border-line">
         {TABS.map((t) => (
-          <button key={t.id} onClick={() => setTab(t.id)} className={clsx("-mb-px border-b-2 px-3 py-2 text-[13px] font-semibold", tab === t.id ? "border-blue text-blue" : "border-transparent text-muted hover:text-ink")}>{tr(t.label)}</button>
+          <button key={t.id} onClick={() => setTab(t.id)} className={clsx("-mb-px border-b-2 px-3 py-2 text-[13px] font-semibold", tab === t.id ? "border-blue text-blue" : "border-transparent text-muted hover:text-ink")}>{tr(t.id === "route" && !road ? msg("Days") : t.label)}</button>
         ))}
         <span className="ml-auto text-xs text-muted">{saving ? tr("Saving…") : tr("Saved")}</span>
       </div>
@@ -122,9 +138,9 @@ export function TripView(p: { trip: Trip; initialTab?: string; rules: BudgetRule
       <div className="grid gap-4 lg:grid-cols-[1fr_420px]">
         <div className="min-w-0">
           {tab === "overview" && <Overview c={ctx} />}
-          {tab === "planner" && <PlannerTab c={ctx} />}
+          {tab === "transport" && <HowWeGetThere c={ctx} />}
           {tab === "route" && <RouteTab c={ctx} />}
-          {tab === "places" && <PlacesTab c={ctx} />}
+          {tab === "places" && <div className="space-y-4"><Events c={ctx} /><PlacesTab c={ctx} /></div>}
           {tab === "lodging" && <LodgingTab c={ctx} />}
           {tab === "bookings" && <BookingsTab c={ctx} />}
           {tab === "notes" && <NotesTab c={ctx} />}

@@ -10,8 +10,9 @@ import { STATUS_ORDER, type Trip } from "@/domain/trips/types";
 import { agentEnabled } from "@/server/agent/core";
 import { BudgetError, metered } from "@/server/agent/meter";
 import { planRoute, prefsLine, suggestEvents } from "@/server/agent/plan";
-import { suggestLodging, suggestPois } from "@/server/agent/tasks";
+import { suggestLodging, suggestPois, suggestStops } from "@/server/agent/tasks";
 import { check } from "@/server/billing";
+import { withStops } from "@/domain/trips/route";
 import { requireHousehold } from "@/server/session";
 
 export type PlanResult = { ok: true; trip: Trip } | { ok: false; error: "paywall" | "disabled" | "agent"; message?: string };
@@ -75,8 +76,16 @@ export async function planStepAction(id: string, step: string): Promise<PlanResu
         if (s) Object.assign(fresh, transportBudget(fresh, s));
       };
     } else if (step === "route") {
-      const out = await run(() => planRoute(household, trip, prefs));
+      const wantsStops = trip.transportMode === "auto_soste" && !trip.stops.length;
+      const found = wantsStops ? await run(() => suggestStops(household, trip)) : null;
+      const out = await run(() => planRoute(household, found ? withStops(trip, found) : trip, prefs));
       apply = (fresh) => {
+        const ctx = scenarioContext(household, fresh.year);
+        if (found && !fresh.stops.length) {
+          Object.assign(fresh, withStops(fresh, found));
+          const s = ctx && scenariosFor(fresh, ctx).find((x) => x.mode === "auto_soste");
+          if (s) Object.assign(fresh, transportBudget(fresh, s));
+        }
         if (!fresh.bases.length) {
           const fitted = fitBases(fresh, out.bases.map((b) => ({ place: { name: b.name, country: b.country || undefined, lat: b.lat, lng: b.lng }, from: b.from, to: b.to })));
           const bases = fitted.length ? fitted : [{ place: fresh.destination!, from: fresh.from, to: fresh.to }];

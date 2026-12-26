@@ -1,3 +1,4 @@
+import { hasRoadRoute } from "@/domain/trips/route";
 import { notFound, redirect } from "next/navigation";
 import { PrintBar } from "@/components/print/print-bar";
 import { STATUS_ORDER } from "@/domain/trips/types";
@@ -29,7 +30,7 @@ export default async function MissionPage({ params }: { params: Promise<{ id: st
   const lang = m.lang ?? "it";
   const tr = bindT(lang);
   const f = formats(lang);
-  const route = [household.homeCity, ...t.stops.map((s) => s.name), t.destination?.name].filter(Boolean) as string[];
+  const route = [household.homeCity, ...(hasRoadRoute(t) ? t.stops.map((s) => s.name) : []), t.destination?.name].filter(Boolean) as string[];
 
   return (
     <div className="bg-bg text-[13px] leading-relaxed text-ink">

@@ -69,7 +69,8 @@ export function confirmation(doc: DocumentInput): RawConfirmation {
 
 export function stops(trip: Trip): StopsOut {
   const d = trip.destination!;
-  return { stops: [{ name: `Tappa verso ${d.name}`, lat: (48.14 + d.lat) / 2, lng: (11.58 + d.lng) / 2, why: "A metà strada, buona per una pausa pranzo." }] };
+  return { stops: [{ name: `Tappa verso ${d.name}`, lat: (48.14 + d.lat) / 2, lng: (11.58 + d.lng) / 2, why: "A metà strada, buona per una pausa pranzo." }],
+    back: trip.returnDirect ? [] : [{ name: `Tappa al ritorno da ${d.name}`, lat: (48.14 + d.lat) / 2 + 1, lng: (11.58 + d.lng) / 2 + 1, why: "Un’altra strada per tornare." }] };
 }
 
 export function pois(place: { name: string; country?: string }): Omit<Poi, "id">[] {

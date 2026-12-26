@@ -30,7 +30,7 @@ export function pickScenario(all: Scenario[], wanted: PlanPrefs["mode"]): Scenar
 
 export function scenariosFor(t: Trip, q: Pick<Parameters<typeof transportScenarios>[0], "home" | "homeCountry" | "party" | "rules">): Scenario[] {
   if (!t.destination) return [];
-  return transportScenarios({ ...q, dest: t.destination, destCountry: t.destination.country, from: t.from, to: t.to, agent: t.travel, stops: t.stops, returnDirect: t.returnDirect });
+  return transportScenarios({ ...q, dest: t.destination, destCountry: t.destination.country, from: t.from, to: t.to, agent: t.travel, stops: t.stops, returnStops: t.returnStops, returnDirect: t.returnDirect });
 }
 
 /** Budget inputs that follow from the chosen way of getting there. */
