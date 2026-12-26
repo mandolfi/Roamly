@@ -6,7 +6,7 @@ import { getT } from "@/i18n";
 import { rich } from "@/i18n/rich";
 import { agentEnabled } from "@/server/agent/core";
 import { check } from "@/server/billing";
-import { requireHousehold } from "@/server/session";
+import { loadTrips, requireHousehold } from "@/server/session";
 import { proposalKey, proposalView, type YearProposal } from "@/server/year-proposal";
 import { YearPlan } from "./year-plan";
 
@@ -18,7 +18,7 @@ export default async function PlanPage({ params }: { params: Promise<{ year: str
   const { household, store } = await requireHousehold(`/year/${year}/plan`);
   const { t } = await getT();
   const [trips, proposal, access] = await Promise.all([
-    store.listTrips(household.id), store.kvGet<YearProposal>(proposalKey(household.id, year)), check(store, household.id, "tripPlanning", year),
+    loadTrips(household.id), store.kvGet<YearProposal>(proposalKey(household.id, year)), check(store, household.id, "tripPlanning", year),
   ]);
   return (
     <Shell>

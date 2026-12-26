@@ -10,7 +10,7 @@ import { getT } from "@/i18n";
 import { rich } from "@/i18n/rich";
 import { PHOTOS } from "@/lib/photos";
 import { plannerData } from "@/server/planner";
-import { requireHousehold } from "@/server/session";
+import { loadTrips, requireHousehold } from "@/server/session";
 import { FREE_SEARCHES } from "@/domain/billing";
 import { agentEnabled } from "@/server/agent/core";
 import { check } from "@/server/billing";
@@ -24,7 +24,7 @@ export default async function YearPage({ params, searchParams }: { params: Promi
   if (!Number.isInteger(year) || year < 2025 || year > 2035) notFound();
   const { household, store } = await requireHousehold(`/year/${year}`);
   const [trips, searches, access] = await Promise.all([
-    store.listTrips(household.id), store.listSearches(household.id, year), check(store, household.id, "destinationSearch", year),
+    loadTrips(household.id), store.listSearches(household.id, year), check(store, household.id, "destinationSearch", year),
   ]);
   const { t, f } = await getT();
   const data = plannerData(household, year, trips, searches, {

@@ -7,11 +7,11 @@ import { rich } from "@/i18n/rich";
 import { tripTotals } from "@/domain/trips/totals";
 import { STATUS_LABEL, TYPE_LABEL } from "@/lib/format";
 import { PHOTOS, tripPhoto } from "@/lib/photos";
-import { requireHousehold } from "@/server/session";
+import { loadTrips, requireHousehold } from "@/server/session";
 
 export default async function TripsPage() {
-  const { household, store } = await requireHousehold("/trips");
-  const trips = (await store.listTrips(household.id)).sort((a, b) => a.from.localeCompare(b.from));
+  const { household } = await requireHousehold("/trips");
+  const trips = [...await loadTrips(household.id)].sort((a, b) => a.from.localeCompare(b.from));
   const { t: tr, f } = await getT();
   const years = [...new Set(trips.map((t) => t.year))].sort();
   return (
