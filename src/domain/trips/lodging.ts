@@ -77,3 +77,11 @@ export function platformLinks(q: { place: string; from: ISODate; to: ISODate; pa
     { id: "vrbo", label: "Vrbo", url: vrbo.toString() },
   ];
 }
+
+type Pt = { lat?: number; lng?: number };
+
+/** Straight-line km from a lodging to each address of interest; empty when the lodging is not on the map. */
+export function spotDistances<S extends { lat: number; lng: number }>(l: Pt, spots: S[] = []): Array<{ spot: S; km: number }> {
+  const { lat, lng } = l;
+  return lat == null || lng == null ? [] : spots.map((spot) => ({ spot, km: haversineKm({ lat, lng }, spot) }));
+}

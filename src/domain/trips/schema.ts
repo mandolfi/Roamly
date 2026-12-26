@@ -20,11 +20,11 @@ export const LodgingZ = z.object({
   freeCancellation: z.boolean().nullable().optional(),
   seenOn: txt(60).optional(), officialUrl: url.optional(), directPrice: money.optional(), email: z.string().email().max(120).optional().or(z.literal("")),
   directOffer: z.boolean().optional(),
-  sleeping: txt().optional(), rating: z.number().min(0).max(10).optional(), note: txt(600).optional(),
+  address: txt().optional(), sleeping: txt().optional(), rating: z.number().min(0).max(10).optional(), note: txt(600).optional(),
   lat: coord.lat.optional(), lng: coord.lng.optional(), chosen: z.boolean().optional(),
 });
 
-export const BaseZ = z.object({ id: txt(40), place: PlaceZ, from: date, to: date, lodgings: z.array(LodgingZ).max(30) });
+export const BaseZ = z.object({ id: txt(40), place: PlaceZ, from: date, to: date, lodgings: z.array(LodgingZ).max(30), spots: z.array(z.object({ id: txt(40), name: txt(), ...coord })).max(10).optional() });
 
 const cost = money.optional();
 export const DayZ = z.object({

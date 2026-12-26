@@ -113,6 +113,7 @@ export function TripView(p: { trip: Trip; initialTab?: string; openPlan?: boolea
         m.push({ id: `lodg-${l.id}`, lat: l.lat, lng: l.lng, label: l.chosen ? `${tr("Chosen")} · ${l.name}` : l.name, color: l.chosen ? "#1e9e72" : "#14313f", text: "🛏" });
       }
     }
+    if (tab === "lodging") for (const b of trip.bases) for (const s of b.spots ?? []) m.push({ id: `spot-${s.id}`, lat: s.lat, lng: s.lng, label: s.name, color: "#c9880c", text: "📍" });
     for (const poi of trip.pois) if (cats.has(poi.category)) m.push({ id: `poi-${poi.id}`, lat: poi.lat, lng: poi.lng, label: poi.name, color: POI_CAT[poi.category].color });
     const r = road && trip.destination
       ? [...(p.home ? [p.home] : []), ...trip.stops, trip.destination, ...(p.home ? [...back, p.home] : [])]

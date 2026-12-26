@@ -186,3 +186,24 @@ test("trips can be planned or removed from the year list", async ({ page }) => {
   await page.getByRole("button", { name: "Remove" }).click();
   await expect(page.getByRole("link", { name: /Our trips \(0\)/ })).toBeVisible();
 });
+
+test("a lodging of one's own has an address, a cancellation rule and distances", async ({ page }) => {
+  const year = await newFamily(page);
+  await buyYearPass(page, year);
+  await newTrip(page, year);
+  await tab(page, "Lodging");
+  await page.getByRole("button", { name: /^Create the base in/ }).click();
+  await page.getByPlaceholder("Address or place").fill("Piazza Grande 1");
+  await page.getByPlaceholder("Name (optional)").fill("Friends");
+  await page.getByRole("button", { name: "Add place" }).click();
+  await page.getByPlaceholder("Lodging you found yourself").fill("Albergo Prova");
+  await page.getByPlaceholder("Address", { exact: true }).fill("Via Roma 12");
+  await page.getByRole("button", { name: "Add", exact: true }).first().click();
+  await expect(page.getByText(/km from Friends/)).toBeVisible();
+  await page.getByLabel("Cancellation", { exact: true }).selectOption("no");
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await tab(page, "Lodging");
+  await expect(page.getByLabel("Cancellation", { exact: true })).toHaveValue("no");
+  await expect(page.getByText(/km from Friends/)).toBeVisible();
+});
