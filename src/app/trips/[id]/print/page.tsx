@@ -1,3 +1,4 @@
+import { hasRoadRoute, returnStopsOf } from "@/domain/trips/route";
 import { notFound, redirect } from "next/navigation";
 import { PrintBar } from "@/components/print/print-bar";
 import { eachDay, rangeDays } from "@/domain/calendar/dates";
@@ -48,7 +49,7 @@ export default async function TripPrint({ params }: { params: Promise<{ id: stri
           ))}
         </div>
         <H>{tr("The trip on one page")}</H>
-        {t.stops.length > 0 && <p><b>{tr("Route")}:</b> {[household.homeCity, ...t.stops.map((s) => s.name), t.destination?.name].filter(Boolean).join(" → ")}</p>}
+        {hasRoadRoute(t) && t.stops.length > 0 && <p><b>{tr("Route")}:</b> {[household.homeCity, ...t.stops.map((s) => s.name), t.destination?.name, ...returnStopsOf(t).map((s) => s.name), household.homeCity].filter(Boolean).join(" → ")}</p>}
         {t.bases.map((b) => {
           const l = b.lodgings.find((x) => x.chosen);
           return <p key={b.id}><b>{b.place.name}</b> · {f.range(b.from, b.to)}{l ? ` · ${l.name}${l.priceTotal ? ` (${f.euro(l.priceTotal)})` : ""}` : ` · ${tr("lodging to choose")}`}</p>;

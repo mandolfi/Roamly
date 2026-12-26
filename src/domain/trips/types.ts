@@ -119,6 +119,8 @@ export type Trip = {
   transportMode?: import("./transport").TransportMode;
   /** Car adventure: stops on the way out only, straight home. */
   returnDirect?: boolean;
+  /** Stops on the way back when they differ from the way out. */
+  returnStops?: Place[];
   /** Route stops for tours (in order, excluding home). */
   stops: Place[];
   bases: Base[];

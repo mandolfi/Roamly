@@ -1,3 +1,4 @@
+import { returnStopsOf } from "./route";
 import type { ISODate } from "../calendar/dates";
 import type { BudgetRules } from "../household/types";
 import { msg, type T } from "@/i18n/core";
@@ -14,7 +15,7 @@ export function transportBookings(trip: Trip, s: Scenario, c: Pick<Ctx, "t" | "t
     const vignettes = s.lines.filter((l) => l.kind === "vignette").map((l) => ({ kind: "auto" as const, title: l.label, seenPrice: Math.round(l.amount) }));
     // One lodging per night on the way: at each planned stop, otherwise a generic line.
     const nights = s.mode !== "auto_soste" ? [] : trip.stops.length
-      ? [...trip.stops, ...(trip.returnDirect ? [] : [...trip.stops].reverse())].map((p, i) => ({
+      ? [...trip.stops, ...returnStopsOf(trip)].map((p, i) => ({
         kind: "alloggio" as const, title: i < trip.stops.length ? tr("Night in {place} (outbound)", { place: p.name }) : tr("Night in {place} (return)", { place: p.name }), seenPrice: c.rules.lodgingPerNight,
       }))
       : s.lines.filter((l) => l.kind === "nights").map((l) => ({ kind: "alloggio" as const, title: l.label, seenPrice: Math.round(l.amount) }));

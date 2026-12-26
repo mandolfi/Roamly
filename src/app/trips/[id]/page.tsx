@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PhotoHero } from "@/components/photo-hero";
+import { RemoveTrip } from "@/components/remove-trip";
 import { Shell } from "@/components/shell";
 import { TripView } from "@/components/trip/trip-view";
 import { STATUS_ORDER } from "@/domain/trips/types";
@@ -10,13 +11,12 @@ import { tripPhoto } from "@/lib/photos";
 import { agentEnabled } from "@/server/agent/core";
 import { check } from "@/server/billing";
 import { requireHousehold } from "@/server/session";
-import { deleteTripAction } from "../actions";
 
 export const maxDuration = 300;
 
-export default async function TripPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
+export default async function TripPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; plan?: string }> }) {
   const { id } = await params;
-  const { tab } = await searchParams;
+  const { tab, plan } = await searchParams;
   const { household, store } = await requireHousehold(`/trips/${id}`);
   const trip = await store.getTrip(household.id, id);
   if (!trip) notFound();
@@ -47,6 +47,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
       <TripView
         trip={trip}
         initialTab={tab}
+        openPlan={plan === "1"}
         rules={household.budgetRules}
         home={home}
         pass={access.pass}
@@ -55,9 +56,9 @@ export default async function TripPage({ params, searchParams }: { params: Promi
         homeCountry={household.regionCode.slice(0, 2)}
         party={{ adults: household.adults.length, childAges: household.children.map((c) => Math.max(0, trip.year - c.birthYear)) }}
       />
-      <form action={deleteTripAction.bind(null, trip.id)} className="mx-auto max-w-7xl px-4 pb-8 text-right">
-        <button className="text-xs text-muted hover:text-hol">{t("Delete this trip")}</button>
-      </form>
+      <div className="mx-auto max-w-7xl px-4 pb-8 text-right">
+        <RemoveTrip id={trip.id} title={trip.title} then="/trips" className="text-xs text-muted hover:text-hol" />
+      </div>
     </Shell>
   );
 }
