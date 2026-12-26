@@ -255,3 +255,19 @@ test("a tour: half days, rental car or train between cities", async ({ page }) =
   await tab(page, "Bookings");
   await expect(page.locator('input[value^="Rental car:"]')).toBeVisible();
 });
+
+test("an activity added to a day shows in the days, and can be moved", async ({ page }) => {
+  const year = await newFamily(page);
+  await buyYearPass(page, year);
+  await newTrip(page, year);
+  await tab(page, "What to see");
+  await page.getByPlaceholder("Add a place, e.g. Science Museum").fill("Skansen");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.locator("select", { hasText: "Add to a day" }).selectOption("0");
+  await expect(page.getByText("Your days")).toBeVisible();
+  await page.getByLabel("Move “Skansen”").selectOption("1");
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await tab(page, "Days");
+  await expect(page.locator("details", { hasText: "Skansen" })).toContainText(/2 Jan/);
+});

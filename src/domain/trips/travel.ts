@@ -19,14 +19,19 @@ export function travelTimes(t: Pick<Trip, "transportMode" | "arriveAt" | "leaveA
 /** A stop that is the journey itself, as the agent or the family writes it. */
 const JOURNEY = /^(night train|train|flight|fly|drive|car|volo|treno|auto|in auto|flug|zug|nachtzug|fahrt|autofahrt)\b/i;
 
+export const isJourney = (stop: string) => JOURNEY.test(stop);
+
+/** The airport or station a transfer just before leads to: the journey home starts there. */
+const HUB = /[–-]\s*([^–-]+?)\s+(airport|flughafen|aeroporto)\b/i;
+
 /** After a change of transport, the first and last day say the new way. Days the family edited stay. */
-export function retravel(days: TripDay[], q: { from: string; to: string; first: string; last: string; label: string }): TripDay[] {
+export function retravel(days: TripDay[], q: { home: string; arrive: string; depart: string; first: string; last: string; label: string }): TripDay[] {
   return days.map((d) => {
     if (d.edited) return d;
     const stops = [...d.stops];
-    if (d.date === q.first && JOURNEY.test(stops[0] ?? "")) stops[0] = `${q.label}: ${q.from} – ${q.to}`;
+    if (d.date === q.first && JOURNEY.test(stops[0] ?? "")) stops[0] = `${q.label}: ${q.home} – ${q.arrive}`;
     const end = stops.length - 1;
-    if (d.date === q.last && JOURNEY.test(stops[end] ?? "")) stops[end] = `${q.label}: ${q.to} – ${q.from}`;
+    if (d.date === q.last && JOURNEY.test(stops[end] ?? "")) stops[end] = `${q.label}: ${stops[end - 1]?.match(HUB)?.[1] ?? q.depart} – ${q.home}`;
     return { ...d, stops };
   });
 }
