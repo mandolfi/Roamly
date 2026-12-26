@@ -43,6 +43,7 @@ export const BookingZ = z.object({
 export const TripPatchZ = z.object({
   title: txt(80).min(1),
   status: z.enum(["idea", "scelto", "in_pianificazione", "pianificato", "prenotato", "fatto"]),
+  statusManual: z.boolean(),
   type: z.enum(["citta", "mare", "montagna", "roadtrip", "campeggio", "altro"]),
   destination: PlaceZ.optional(),
   transportMode: z.enum(["aereo", "treno", "notte", "auto", "auto_soste"]).optional(),

@@ -6,6 +6,7 @@ import { Notice } from "@/components/ui";
 import { rich, useT } from "@/i18n/client";
 import { msg } from "@/i18n/core";
 import { areaCenter, areaDiagonalKm, MAX_AREA_KM, type Area, type Party } from "@/domain/trips/lodging";
+import { withStatus } from "@/domain/trips/status";
 import { hasRoadRoute, returnStopsOf } from "@/domain/trips/route";
 import { haversineKm } from "@/domain/geo";
 import type { BudgetRules } from "@/domain/household/types";
@@ -62,7 +63,9 @@ export type TabId = (typeof TABS)[number]["id"];
 
 export function TripView(p: { trip: Trip; initialTab?: string; openPlan?: boolean; rules: BudgetRules; home: Home; pass: boolean; agentOn: boolean; people: number; party: Party; homeCountry: string }) {
   const { t: tr } = useT();
-  const [trip, setTrip] = useState(p.trip);
+  const [saved, setTrip] = useState(p.trip);
+  // Shown as the server will store it, without waiting for the answer.
+  const trip = useMemo(() => withStatus(saved), [saved]);
   const [tab, setTab] = useState<TabId>(TABS.find((x) => x.id === p.initialTab)?.id ?? "overview");
   const [selected, select] = useState<string | null>(null);
   const [saving, startSave] = useTransition();

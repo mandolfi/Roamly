@@ -135,7 +135,7 @@ export function RouteTab({ c }: { c: TripCtx }) {
           {t.days.map((d, i) => (
             <details key={d.date} className="rounded-md border border-line" open={i === 0 && t.days.length < 4}>
               <summary className="flex cursor-pointer items-center gap-3 px-3 py-2 text-[13px]">
-                <b className="w-20">{f.day(d.date)}</b>
+                <b className="w-24">{f.weekdayDay(d.date)}</b>
                 <span className="flex-1 truncate text-muted">{[d.start, ...d.stops, d.end].filter(Boolean).join(" → ") || "—"}</span>
                 {d.driveHours != null && d.driveHours > 6 && <span className="text-xs font-bold text-hol">{tr("{h} h driving", { h: d.driveHours })}</span>}
                 <span className="tabular-nums">{f.euro(dayTotal(d))}</span>

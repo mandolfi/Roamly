@@ -2,7 +2,7 @@
 import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
 import { Button, Card, inputCls } from "@/components/ui";
-import { eachDay } from "@/domain/calendar/dates";
+import { eachDay, isWeekend } from "@/domain/calendar/dates";
 import type { PoiCategory } from "@/domain/trips/types";
 import { useT } from "@/i18n/client";
 import type { AgentResult } from "@/app/trips/actions";
@@ -67,14 +67,14 @@ export function PlacesTab({ c }: { c: TripCtx }) {
             <ul className="divide-y divide-line">
               {list.map((p) => (
                 <li key={p.id} ref={(el) => { refs.current[`poi-${p.id}`] = el; }} onMouseEnter={() => c.select(`poi-${p.id}`)}
-                  className={clsx("grid gap-2 px-4 py-2 text-[13px] sm:grid-cols-[1fr_150px_auto]", c.selected === `poi-${p.id}` && "bg-[#e3f0f7]")}>
+                  className={clsx("grid gap-2 px-4 py-2 text-[13px] sm:grid-cols-[1fr_220px_auto]", c.selected === `poi-${p.id}` && "bg-[#e3f0f7]")}>
                   <div>
                     <div className="font-semibold">{p.url ? <a className="underline decoration-line" href={p.url} target="_blank" rel="noreferrer">{p.name}</a> : p.name}</div>
                     <TextIn className="mt-1 border-transparent px-0 text-xs text-muted hover:border-line" value={p.note} placeholder={tr("Note (opening hours, ages, book ahead?)")} onCommit={(v) => setPoi(p.id, { note: v || undefined })} />
                   </div>
                   <select className={inputCls} value={p.day ?? ""} onChange={(e) => setPoi(p.id, { day: e.target.value === "" ? undefined : Number(e.target.value) })}>
                     <option value="">{tr("Day?")}</option>
-                    {days.map((d, i) => <option key={d} value={i}>{tr("Day {n}", { n: i + 1 })} · {f.day(d)}</option>)}
+                    {days.map((d, i) => <option key={d} value={i}>{tr("Day {n}", { n: i + 1 })} · {f.weekdayDay(d)}{isWeekend(d) ? ` · ${tr("weekend")}` : ""}</option>)}
                   </select>
                   <Button variant="ghost" onClick={() => c.update({ pois: t.pois.filter((x) => x.id !== p.id) })}>{tr("Remove")}</Button>
                 </li>
@@ -89,7 +89,7 @@ export function PlacesTab({ c }: { c: TripCtx }) {
           <h3 className="mb-2 text-sm font-bold">{tr("By day")}</h3>
           {days.map((d, i) => {
             const list = t.pois.filter((p) => p.day === i);
-            return list.length ? <p key={d}><b>{tr("Day {n}", { n: i + 1 })} · {f.day(d)}:</b> {list.map((p) => p.name).join(", ")}</p> : null;
+            return list.length ? <p key={d}><b>{tr("Day {n}", { n: i + 1 })} · {f.weekdayDay(d)}:</b> {list.map((p) => p.name).join(", ")}</p> : null;
           })}
         </Card>
       )}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { COUNTRY_PHOTO, PLACES } from "./photo-library";
-import { PHOTOS, photoForPlace } from "./photos";
+import { PHOTOS, photoForPlace, tripPhoto } from "./photos";
 
 describe("photoForPlace", () => {
   it("shows Rome for Rome", () => {
@@ -18,4 +18,9 @@ describe("photoForPlace", () => {
     for (const p of PLACES) expect(COUNTRY_PHOTO[p[3]], p[0]).toBeTruthy();
     expect(photoForPlace({ lat: 48.2, lng: 16.37, type: "citta" }).credit).toMatch(/Unsplash|Pexels/);
   });
+});
+
+it("replaces an older size of a generic photo with the destination's", () => {
+  const old = PHOTOS.city.url.replace(/\?.*/, "?w=2000&q=70");
+  expect(tripPhoto({ type: "citta", photoUrl: old, destination: { lat: 41.9, lng: 12.5 } }).url).toBe(photoForPlace({ lat: 41.9, lng: 12.5, type: "citta" }).url);
 });

@@ -44,13 +44,15 @@ export function photoForType(type: string) {
   return { citta: PHOTOS.city, mare: PHOTOS.coast, montagna: PHOTOS.mountains, roadtrip: PHOTOS.road, campeggio: PHOTOS.lake }[type] ?? PHOTOS.lake;
 }
 
-const TYPE_URLS: ReadonlySet<string> = new Set(Object.values(PHOTOS).map((p) => p.url));
+// The same picture at another size is still the generic one: compare without the query.
+const picture = (url: string) => url.split("?")[0];
+const TYPE_PICTURES: ReadonlySet<string> = new Set(Object.values(PHOTOS).map((p) => picture(p.url)));
 
 /**
  * A trip's photo. A photo the family chose is kept; a generic type photo (older trips) is replaced
  * by the destination's photo when the destination is known.
  */
 export function tripPhoto(t: { photoUrl?: string; photoCredit?: string; type: string; destination?: { lat: number; lng: number; country?: string } }, w = 1600): { url: string; credit: string } {
-  if (t.photoUrl && !TYPE_URLS.has(t.photoUrl)) return { url: t.photoUrl, credit: t.photoCredit ?? "" };
+  if (t.photoUrl && !TYPE_PICTURES.has(picture(t.photoUrl))) return { url: t.photoUrl, credit: t.photoCredit ?? "" };
   return photoForPlace({ ...t.destination, type: t.type }, w);
 }

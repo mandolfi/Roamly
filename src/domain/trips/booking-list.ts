@@ -23,6 +23,7 @@ export function transportBookings(trip: Trip, s: Scenario, c: Pick<Ctx, "t" | "t
   }
   return [{
     id: id(0), kind: s.mode === "aereo" ? "volo" : "treno", status: "da_prenotare", seenPrice: s.cost,
+    on: trip.from, until: trip.to,
     title: s.mode === "aereo" ? tr("Flights, return") : s.mode === "notte" ? tr("Night train, return") : tr("Train, return"),
     bookFrom: bookingWindow(s.mode, trip.from, c.today)?.opens,
   }];

@@ -13,7 +13,8 @@ export function nightsOf(from: ISODate, to: ISODate): number {
 /** Total for the stay: the exact price when the family entered it, otherwise the per-night estimate. */
 export function lodgingTotal(l: Lodging, nights: number): { total: number; exact: boolean } | null {
   if (l.priceTotal != null) return { total: l.priceTotal, exact: true };
-  if (l.priceFrom != null) return { total: l.priceFrom * nights, exact: false };
+  // Zero is how a search says "no price found".
+  if (l.priceFrom) return { total: l.priceFrom * nights, exact: false };
   return null;
 }
 
@@ -85,3 +86,9 @@ export function spotDistances<S extends { lat: number; lng: number }>(l: Pt, spo
   const { lat, lng } = l;
   return lat == null || lng == null ? [] : spots.map((spot) => ({ spot, km: haversineKm({ lat, lng }, spot) }));
 }
+
+/** "Madrid – Centro (Sol / …)" is "Madrid" to a booking site: a longer text makes it drop dates and guests. */
+export const cityName = (place: string) => place.split(/\s[–—-]\s|\s\/\s|\(|,/)[0].trim() || place;
+
+/** Only the name of the site, without the remarks a search may add to it. */
+export const siteName = (s: string) => s.split(/[(,;]/)[0].trim() || s;

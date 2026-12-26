@@ -123,6 +123,8 @@ export type Trip = {
   transportMode?: import("./transport").TransportMode;
   /** Car adventure: stops on the way out only, straight home. */
   returnDirect?: boolean;
+  /** The family set the status; otherwise it follows from their choices. */
+  statusManual?: boolean;
   /** Stops on the way back when they differ from the way out. */
   returnStops?: Place[];
   /** Route stops for tours (in order, excluding home). */

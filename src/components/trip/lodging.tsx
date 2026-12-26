@@ -8,7 +8,7 @@ import { lodgingTitle, withLodging } from "@/domain/trips/booking-list";
 import { diffDays } from "@/domain/calendar/dates";
 import { haversineKm } from "@/domain/geo";
 import { directOfferMail, directSaving, hotelLang, mailtoUrl } from "@/domain/trips/direct";
-import { budgetFit, lodgingTotal, nightsOf, platformLinks, spotDistances, type Perk } from "@/domain/trips/lodging";
+import { budgetFit, lodgingTotal, nightsOf, platformLinks, siteName, cityName, spotDistances, type Perk } from "@/domain/trips/lodging";
 import type { Base, Lodging, Spot } from "@/domain/trips/types";
 import { geocodeAction, type AgentResult } from "@/app/trips/actions";
 import { AddPlace } from "./add-place";
@@ -180,10 +180,10 @@ function LodgingCard({ l, nights, c, base, onChoose, onPatch, onRemove }: {
               {nights === 1 ? t("1 night") : t("{n} nights", { n: nights })}
               {total.exact
                 ? ` · ${l.directOffer ? t("exact price, direct offer") : t("exact price")}`
-                : ` · ${t("~{price}/night", { price: f.euro(l.priceFrom!) })}${l.seenOn ? ` ${t("on {site}", { site: l.seenOn })}` : ""}${l.seenAt ? `, ${t("seen {date}", { date: f.date(l.seenAt) })}` : ""}`}
+                : ` · ${t("~{price}/night", { price: f.euro(l.priceFrom!) })}${l.seenOn ? ` ${t("on {site}", { site: siteName(l.seenOn) })}` : ""}${l.seenAt ? `, ${t("seen {date}", { date: f.date(l.seenAt) })}` : ""}`}
             </div>
           </div>
-        ) : <div className="text-xs text-muted">{t("No price yet: enter it below.")}</div>}
+        ) : <div className="text-xs text-muted">{t("Price not found: enter it below.")}</div>}
         {fit && (
           <span className={clsx("rounded px-2 py-0.5 text-xs font-bold", fit.kind === "within" ? "bg-green-soft text-[#1d5e4a]" : fit.kind === "above" ? "bg-[#fff4d6] text-[#8a6500]" : "bg-[#fde7e3] text-hol")}>
             {fit.kind === "within" ? t("Within budget") : fit.kind === "above" ? t("+{pct} % over budget", { pct: fit.pct }) : t("Over budget (+{pct} %)", { pct: fit.pct })}
@@ -200,7 +200,8 @@ function LodgingCard({ l, nights, c, base, onChoose, onPatch, onRemove }: {
       {l.sleeping && <p className="mt-2 rounded bg-[#f3f6f8] px-2 py-1 text-xs">{l.sleeping}</p>}
       {l.note && <p className="mt-2 text-xs text-muted">{l.note}</p>}
       <div className="mt-2 flex flex-wrap gap-x-3 text-xs font-semibold">
-        {l.url && <a href={l.url} target="_blank" rel="noreferrer" className="text-blue2 underline">{l.seenOn && l.url !== l.officialUrl ? t("Open on {site}", { site: l.seenOn }) : t("Open site")} ↗</a>}
+        {l.url && <a href={l.url} target="_blank" rel="noreferrer" className="text-blue2 underline">{l.seenOn && l.url !== l.officialUrl ? t("Open on {site}", { site: siteName(l.seenOn) }) : t("Open site")} ↗</a>}
+        <a href={platformLinks({ place: `${l.name}, ${cityName(base.place.name)}`, from: base.from, to: base.to, party: c.party })[0].url} target="_blank" rel="noreferrer" className="text-blue2 underline">{t("Search on {site}", { site: "Booking" })} ↗</a>
         {l.officialUrl && l.officialUrl !== l.url && <a href={l.officialUrl} target="_blank" rel="noreferrer" className="text-blue2 underline">{t("Official site")} ↗</a>}
       </div>
       <BookDirect l={l} nights={nights} c={c} base={base} onPatch={onPatch} />
@@ -214,7 +215,7 @@ function LodgingCard({ l, nights, c, base, onChoose, onPatch, onRemove }: {
           )}
         </label>
         <label className="text-xs">{t("Cancellation")}
-          <select className={inputCls} value={cancel} onChange={(e) => {
+          <select className={inputCls} aria-label={t("Cancellation")} value={cancel} onChange={(e) => {
             const v = e.target.value;
             onPatch({ freeCancellation: v === "yes" ? true : v === "no" ? false : null, ...(v === "yes" ? {} : { freeCancellationUntil: undefined }) });
           }}>
@@ -240,7 +241,7 @@ function BookDirect({ l, nights, c, base, onPatch }: { l: Lodging; nights: numbe
   const [open, setOpen] = useState(false);
   if (l.kind !== "hotel" && !l.officialUrl && !l.email) return null;
   const saving = directSaving(l.priceFrom, l.directPrice, nights);
-  const portal = l.priceFrom && l.seenOn && !/ufficiale|official/i.test(l.seenOn) ? { name: l.seenOn, perNight: l.priceFrom } : undefined;
+  const portal = l.priceFrom && l.seenOn && !/ufficiale|official/i.test(l.seenOn) ? { name: siteName(l.seenOn), perNight: l.priceFrom } : undefined;
   const lang = hotelLang(base.place.country);
   const mail = directOfferMail({ lang, hotel: l.name, from: base.from, to: base.to, nights, party: c.party, room: l.sleeping, portal });
   return (
@@ -250,7 +251,7 @@ function BookDirect({ l, nights, c, base, onPatch }: { l: Lodging; nights: numbe
           <b>{t("Direct: {price}/night", { price: f.euro(l.directPrice) })}</b>
           {saving
             ? <span className="text-[#1d5e4a]"> · {t("saves ~{amount} for the stay", { amount: f.euro(saving) })}</span>
-            : l.priceFrom ? <span className="text-muted"> · {t("no cheaper than {site}", { site: l.seenOn ?? t("the portal") })}</span> : null}
+            : l.priceFrom ? <span className="text-muted"> · {t("no cheaper than {site}", { site: l.seenOn ? siteName(l.seenOn) : t("the portal") })}</span> : null}
         </p>
       ) : <p className="text-muted">{t("Booking direct is often cheaper or adds breakfast or free cancellation.")}</p>}
       {!open ? (
@@ -278,7 +279,7 @@ function BookDirect({ l, nights, c, base, onPatch }: { l: Lodging; nights: numbe
 /** Prefilled searches on the platforms: real availability and prices for these dates and this family. */
 function PlatformButtons({ c, base }: { c: TripCtx; base: Base }) {
   const { t } = useT();
-  const links = platformLinks({ place: base.place.country ? `${base.place.name}, ${base.place.country}` : base.place.name, from: base.from, to: base.to, party: c.party });
+  const links = platformLinks({ place: base.place.country ? `${cityName(base.place.name)}, ${base.place.country}` : cityName(base.place.name), from: base.from, to: base.to, party: c.party });
   return (
     <div className="flex flex-wrap items-center gap-1.5 text-xs">
       <span className="text-muted">{t("Real prices for your dates:")}</span>

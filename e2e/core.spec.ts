@@ -207,3 +207,23 @@ test("a lodging of one's own has an address, a cancellation rule and distances",
   await expect(page.getByLabel("Cancellation", { exact: true })).toHaveValue("no");
   await expect(page.getByText(/km from Friends/)).toBeVisible();
 });
+
+test("the status follows the choices, days show the weekday, a train gets links", async ({ page }) => {
+  const year = await newFamily(page);
+  await buyYearPass(page, year);
+  await newTrip(page, year);
+  await expect(page.getByText("Destination chosen, nothing planned yet.")).toBeVisible();
+  await page.getByRole("button", { name: "Planned", exact: true }).click();
+  await expect(page.getByText("Set by hand.")).toBeVisible();
+  await page.getByRole("button", { name: "Back to automatic" }).click();
+  await expect(page.getByText("Destination chosen, nothing planned yet.")).toBeVisible();
+  await tab(page, "What to see");
+  await page.getByPlaceholder("Add a place, e.g. Science Museum").fill("Museo");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.locator("option", { hasText: /Day 1 · (Mon|Tue|Wed|Thu|Fri|Sat|Sun) / })).toHaveCount(1);
+  await tab(page, "Bookings");
+  await page.getByRole("button", { name: "Add the standard items" }).click();
+  await page.locator("select").filter({ hasText: "Train" }).first().selectOption("treno");
+  await expect(page.getByRole("button", { name: "Copy the details" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Trainline/ })).toBeVisible();
+});
