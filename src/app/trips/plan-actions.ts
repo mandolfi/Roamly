@@ -94,7 +94,7 @@ export async function planStepAction(id: string, step: string): Promise<PlanResu
         fresh.days = mergeDays(fresh, out.days);
       };
     } else if (step === "sights") {
-      const out = await run(() => suggestPois(household, trip, trip.destination!, prefsLine(prefs)));
+      const out = await run(() => suggestPois(household, trip, trip.destination!, `${prefsLine(prefs)}${trip.days.length ? ` Il programma giorno per giorno contiene già: ${trip.days.flatMap((d) => d.stops).join("; ").slice(0, 1500)}. Includi i luoghi da visitare di quel programma con lo stesso identico nome, più alcune idee in aggiunta.` : ""}`));
       apply = (fresh) => {
         const have = new Set(fresh.pois.map((p) => p.name.toLowerCase()));
         fresh.pois = [...fresh.pois, ...out.filter((p) => !have.has(p.name.toLowerCase())).map((p) => ({ ...p, id: randomUUID().slice(0, 8) }))].slice(0, 200);

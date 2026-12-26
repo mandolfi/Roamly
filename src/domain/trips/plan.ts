@@ -1,3 +1,4 @@
+import { cityName } from "./lodging";
 import type { ISODate } from "../calendar/dates";
 import { addDays } from "../calendar/dates";
 import { transportScenarios, type Scenario, type TransportMode } from "./transport";
@@ -6,7 +7,7 @@ import type { Base, Lodging, Trip, TripDay } from "./types";
 export type Pace = "calm" | "normal" | "full";
 export type PlanPrefs = { pace: Pace; mode: TransportMode | "any"; lodging: Lodging["kind"] | "any"; mustSee: string };
 export type TripPlan = { prefs: PlanPrefs; done: string[]; /** Lodging names already proposed or dismissed: never proposed again. */ seen?: string[] };
-export type TripEvent = { id: string; name: string; date: ISODate; url: string; note?: string };
+export type TripEvent = { id: string; name: string; date: ISODate; url: string; note?: string; place?: string };
 
 /** Lodging proposals wanted per base. */
 export const TOP_LODGINGS = 3;
@@ -71,7 +72,14 @@ export function mergeDays(t: Trip, raw: Array<{ date: ISODate; stops: string[]; 
   return out;
 }
 
+/** The stay an event falls outside of, when it is in one of the trip's cities and dated while the family is in another. */
+export function elsewhere(t: Pick<Trip, "bases">, e: { name: string; date: ISODate; place?: string }): Base | undefined {
+  const where = (e.place || e.name).toLowerCase();
+  const stays = t.bases.filter((b) => where.includes(cityName(b.place.name).toLowerCase()));
+  return stays.some((b) => e.date >= b.from && e.date <= b.to) ? undefined : stays[0];
+}
+
 /** Only events with a source and a date inside the trip. */
 export function validEvents(t: Trip, raw: Array<Omit<TripEvent, "id">>): Array<Omit<TripEvent, "id">> {
-  return raw.filter((e) => e.name.trim() && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && e.date >= t.from && e.date <= t.to && /^https?:\/\/\S+$/.test(e.url));
+  return raw.filter((e) => e.name.trim() && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && e.date >= t.from && e.date <= t.to && /^https?:\/\/\S+$/.test(e.url) && !elsewhere(t, e));
 }

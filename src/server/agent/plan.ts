@@ -50,18 +50,18 @@ Poi un programma per ogni giorno: 1-4 tappe o visite in ordine e una nota breve.
   });
 }
 
-const EventsZ = z.object({ events: z.array(z.object({ name: z.string(), date: z.string(), url: z.string(), note: z.string() })).max(12) });
+const EventsZ = z.object({ events: z.array(z.object({ name: z.string(), place: z.string(), date: z.string(), url: z.string(), note: z.string() })).max(12) });
 
 export async function suggestEvents(h: Household, trip: Trip): Promise<Omit<TripEvent, "id">[]> {
   if (fakeAgent()) return fake.events(trip);
   const places = [...new Set([trip.destination?.name, ...trip.bases.map((b) => b.place.name)].filter(Boolean))].join(", ");
   const out = await runAgent({
     system: persona(h),
-    prompt: `Famiglia: ${family(h, trip.year)}. Cerca eventi a ${places} tra il ${trip.from} e il ${trip.to}: feste, mercati, mostre temporanee, spettacoli adatti ai bambini. Solo eventi di cui hai visto la data in una pagina web: per ognuno la data (AAAA-MM-GG, dentro il viaggio) e l'URL di quella pagina. Se non ne trovi, lista vuota. ${halfDays(trip)} Nel giorno di arrivo e di partenza proponi al massimo un evento, solo se l’orario lo permette. Chiama proponi_eventi.`,
+    prompt: `Famiglia: ${family(h, trip.year)}. Cerca eventi a ${places} tra il ${trip.from} e il ${trip.to}: feste, mercati, mostre temporanee, spettacoli adatti ai bambini. Solo eventi di cui hai visto la data in una pagina web: per ognuno la data (AAAA-MM-GG, dentro il viaggio) e l'URL di quella pagina. Se non ne trovi, lista vuota. In place scrivi la città dell’evento.${trip.bases.length > 1 ? ` La famiglia è a: ${trip.bases.map((b) => `${b.place.name} dal ${b.from} al ${b.to}`).join("; ")}. La data deve essere un giorno in cui è in quella città; per una festa di più giorni scegli il primo giorno utile.` : ""} ${halfDays(trip)} Nel giorno di arrivo e di partenza proponi al massimo un evento, solo se l’orario lo permette. Chiama proponi_eventi.`,
     tool: {
       name: "proponi_eventi",
       description: "Consegna gli eventi con data e fonte.",
-      input_schema: obj({ events: arr(obj({ name: str, date: str, url: str, note: str })) }),
+      input_schema: obj({ events: arr(obj({ name: str, place: str, date: str, url: str, note: str })) }),
     },
     schema: EventsZ,
     maxSearches: 5,

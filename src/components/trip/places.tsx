@@ -6,6 +6,8 @@ import { eachDay, isWeekend } from "@/domain/calendar/dates";
 import type { PoiCategory } from "@/domain/trips/types";
 import { useT } from "@/i18n/client";
 import type { AgentResult } from "@/app/trips/actions";
+import { moveActivity, placeWords, sameActivity, scheduled } from "@/domain/trips/day-plan";
+import { isJourney } from "@/domain/trips/travel";
 import { AddPlace } from "./add-place";
 import { TextIn, uid } from "./fields";
 import { POI_CAT } from "./meta";
@@ -20,6 +22,9 @@ export function PlacesTab({ c }: { c: TripCtx }) {
   const days = eachDay(t.from, t.to);
   const places = [...(t.destination ? [{ id: "", name: t.destination.name }] : []), ...t.bases.filter((b) => b.place.name !== t.destination?.name).map((b) => ({ id: b.id, name: b.place.name }))];
   const near = t.bases.find((b) => b.id === target)?.place.name ?? t.destination?.name;
+  const pois = scheduled(t);
+  const ignore = placeWords(t);
+  const dayName = (i: number) => `${tr("Day {n}", { n: i + 1 })} · ${f.weekdayDay(days[i])}${isWeekend(days[i]) ? ` · ${tr("weekend")}` : ""}${i === 0 ? ` · ${tr("arrival")}` : i === days.length - 1 ? ` · ${tr("departure")}` : ""}`;
   const refs = useRef<Record<string, HTMLLIElement | null>>({});
 
   useEffect(() => {
@@ -56,8 +61,45 @@ export function PlacesTab({ c }: { c: TripCtx }) {
         </div>
       </Card>
 
+      {(t.days.some((d) => d.stops.length) || pois.some((p) => p.day != null)) && (
+        <Card className="overflow-hidden">
+          <h3 className="border-b border-line px-4 py-2 text-sm font-bold">{tr("Your days")}</h3>
+          <ul className="divide-y divide-line">
+            {days.map((d, i) => {
+              const stops = t.days.find((x) => x.date === d)?.stops ?? [];
+              // Activities given a day by hand that the day-by-day text does not name yet.
+              const extra = pois.filter((p) => p.day === i && !stops.some((s) => sameActivity(p.name, s, ignore))).map((p) => p.name);
+              return (
+                <li key={d} className="px-4 py-2 text-[13px]">
+                  <b>{dayName(i)}</b>
+                  <ul className="mt-1 space-y-1">
+                    {[...stops, ...extra].map((s, n) => {
+                      const p = pois.find((x) => sameActivity(x.name, s, ignore));
+                      return (
+                        <li key={`${s}-${n}`} ref={p ? (el) => { refs.current[`poi-${p.id}`] = el; } : undefined} onMouseEnter={() => p && c.select(`poi-${p.id}`)}
+                          className={clsx("flex items-center gap-2 rounded px-1", p && c.selected === `poi-${p.id}` && "bg-[#e3f0f7]")}>
+                          <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: p ? POI_CAT[p.category].color : "#c7d0d6" }} />
+                          <span className="min-w-0 flex-1">{p?.url ? <a className="underline decoration-line" href={p.url} target="_blank" rel="noreferrer">{s}</a> : s}</span>
+                          {!isJourney(s) && (
+                            <select aria-label={tr("Move “{name}”", { name: s })} className={`${inputCls} w-auto py-0.5 text-xs`} value={i} onChange={(e) => c.update(moveActivity(t, s, e.target.value === "" ? null : Number(e.target.value)))}>
+                              {days.map((_, k) => <option key={k} value={k}>{dayName(k)}</option>)}
+                              <option value="">{tr("Take off the days")}</option>
+                            </select>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      )}
+
+      {pois.some((p) => p.day == null) && <h3 className="text-sm font-bold">{tr("More ideas")}</h3>}
       {(Object.keys(POI_CAT) as PoiCategory[]).map((k) => {
-        const list = t.pois.filter((p) => p.category === k);
+        const list = pois.filter((p) => p.category === k && p.day == null);
         if (!list.length) return null;
         return (
           <Card key={k} className="overflow-hidden">
@@ -72,9 +114,9 @@ export function PlacesTab({ c }: { c: TripCtx }) {
                     <div className="font-semibold">{p.url ? <a className="underline decoration-line" href={p.url} target="_blank" rel="noreferrer">{p.name}</a> : p.name}</div>
                     <TextIn className="mt-1 border-transparent px-0 text-xs text-muted hover:border-line" value={p.note} placeholder={tr("Note (opening hours, ages, book ahead?)")} onCommit={(v) => setPoi(p.id, { note: v || undefined })} />
                   </div>
-                  <select className={inputCls} value={p.day ?? ""} onChange={(e) => setPoi(p.id, { day: e.target.value === "" ? undefined : Number(e.target.value) })}>
-                    <option value="">{tr("Day?")}</option>
-                    {days.map((d, i) => <option key={d} value={i}>{tr("Day {n}", { n: i + 1 })} · {f.weekdayDay(d)}{isWeekend(d) ? ` · ${tr("weekend")}` : ""}{i === 0 ? ` · ${tr("arrival")}` : i === days.length - 1 ? ` · ${tr("departure")}` : ""}</option>)}
+                  <select className={inputCls} value="" onChange={(e) => e.target.value !== "" && c.update(moveActivity(t, p.name, Number(e.target.value)))}>
+                    <option value="">{tr("Add to a day")}</option>
+                    {days.map((d, i) => <option key={d} value={i}>{dayName(i)}</option>)}
                   </select>
                   <Button variant="ghost" onClick={() => c.update({ pois: t.pois.filter((x) => x.id !== p.id) })}>{tr("Remove")}</Button>
                 </li>
@@ -83,16 +125,6 @@ export function PlacesTab({ c }: { c: TripCtx }) {
           </Card>
         );
       })}
-
-      {t.pois.some((p) => p.day != null) && (
-        <Card className="p-4 text-[13px]">
-          <h3 className="mb-2 text-sm font-bold">{tr("By day")}</h3>
-          {days.map((d, i) => {
-            const list = t.pois.filter((p) => p.day === i);
-            return list.length ? <p key={d}><b>{tr("Day {n}", { n: i + 1 })} · {f.weekdayDay(d)}:</b> {list.map((p) => p.name).join(", ")}</p> : null;
-          })}
-        </Card>
-      )}
     </div>
   );
 }
