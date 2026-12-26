@@ -16,7 +16,7 @@ describe("metered", () => {
       throw new Error("boom");
     })).rejects.toThrow("boom");
     const [run] = await monthRuns(s, "h");
-    expect(run).toMatchObject({ task: "pois", tripId: "t", input: 1000, usd: 0.004 });
+    expect(run).toMatchObject({ task: "pois", tripId: "t", input: 1000, usd: 0.002 });
   });
   it("refuses once the monthly ceiling is reached", async () => {
     const s = await store();

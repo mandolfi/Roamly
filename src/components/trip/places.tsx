@@ -41,7 +41,7 @@ export function PlacesTab({ c }: { c: TripCtx }) {
           {c.agentOn && places.length > 0 && (
             <div className="flex items-center gap-2">
               {places.length > 1 && (
-                <select className={`${inputCls} w-auto`} value={target} onChange={(e) => setTarget(e.target.value)}>
+                <select className={`${inputCls} w-auto!`} value={target} onChange={(e) => setTarget(e.target.value)}>
                   {places.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
               )}
@@ -54,7 +54,7 @@ export function PlacesTab({ c }: { c: TripCtx }) {
         <AgentError r={ar} />
         <div className="mt-3">
           <AddPlace placeholder={tr("Add a place, e.g. Science Museum")} near={near} onAdd={(p) => c.update({ pois: [...t.pois, { id: uid(), name: p.name, lat: p.lat, lng: p.lng, category: cat }] })}>
-            <select className={`${inputCls} w-auto`} value={cat} onChange={(e) => setCat(e.target.value as PoiCategory)}>
+            <select className={`${inputCls} w-auto!`} value={cat} onChange={(e) => setCat(e.target.value as PoiCategory)}>
               {(Object.keys(POI_CAT) as PoiCategory[]).map((k) => <option key={k} value={k}>{tr(POI_CAT[k].label)}</option>)}
             </select>
           </AddPlace>
@@ -77,12 +77,12 @@ export function PlacesTab({ c }: { c: TripCtx }) {
                       const p = pois.find((x) => sameActivity(x.name, s, ignore));
                       return (
                         <li key={`${s}-${n}`} ref={p ? (el) => { refs.current[`poi-${p.id}`] = el; } : undefined} onMouseEnter={() => p && c.select(`poi-${p.id}`)}
-                          className={clsx("flex items-center gap-2 rounded px-1", p && c.selected === `poi-${p.id}` && "bg-[#e3f0f7]")}>
+                          className={clsx("flex flex-wrap items-center gap-x-2 rounded px-1 sm:flex-nowrap", p && c.selected === `poi-${p.id}` && "bg-[#e3f0f7]")}>
                           <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: p ? POI_CAT[p.category].color : "#c7d0d6" }} />
-                          <span className="min-w-0 flex-1">{p?.url ? <a className="underline decoration-line" href={p.url} target="_blank" rel="noreferrer">{s}</a> : s}</span>
+                          <span className="min-w-[70%] flex-1 sm:min-w-0">{p?.url ? <a className="underline decoration-line" href={p.url} target="_blank" rel="noreferrer">{s}</a> : s}</span>
                           {!isJourney(s) && (
-                            <select aria-label={tr("Move “{name}”", { name: s })} className={`${inputCls} w-auto py-0.5 text-xs`} value={i} onChange={(e) => c.update(moveActivity(t, s, e.target.value === "" ? null : Number(e.target.value)))}>
-                              {days.map((_, k) => <option key={k} value={k}>{dayName(k)}</option>)}
+                            <select aria-label={tr("Move “{name}”", { name: s })} className={`${inputCls} ml-4 w-32! shrink-0 py-0.5 text-xs sm:ml-0`} value={i} onChange={(e) => c.update(moveActivity(t, s, e.target.value === "" ? null : Number(e.target.value)))}>
+                              {days.map((x, k) => <option key={k} value={k}>{f.weekdayDay(x)}</option>)}
                               <option value="">{tr("Take off the days")}</option>
                             </select>
                           )}

@@ -1,4 +1,5 @@
 import { eachDay } from "../calendar/dates";
+import { mergeDays } from "./plan";
 import { cityName } from "./lodging";
 import { isJourney } from "./travel";
 import type { Poi, Trip, TripDay } from "./types";
@@ -49,5 +50,15 @@ export function moveActivity(t: Pick<Trip, "from" | "to" | "days" | "pois" | "de
     days = days.map((d) => (d.date === date ? { ...d, stops: [...d.stops, text].slice(0, 20), edited: true } : d));
   }
   const pois = t.pois.map((p) => (sameActivity(p.name, name, ignore) ? { ...p, day: target ?? undefined } : p));
+  return { days, pois };
+}
+
+/** The agent's new days replace the ones the family did not edit; an empty day keeps its costs. */
+export function rewriteDays(t: Trip, raw: Parameters<typeof mergeDays>[1]): Pick<Trip, "days" | "pois"> {
+  const ignore = placeWords(t);
+  const dropped = t.days.filter((d) => !d.edited).flatMap((d) => d.stops);
+  const days = mergeDays({ ...t, days: t.days.map((d) => (d.edited ? d : { date: d.date, costs: d.costs, km: d.km, driveHours: d.driveHours, stops: [] })) }, raw);
+  // An activity that was only in the old text loses its day.
+  const pois = t.pois.map((p) => (dropped.some((s) => sameActivity(p.name, s, ignore)) ? { ...p, day: undefined } : p));
   return { days, pois };
 }

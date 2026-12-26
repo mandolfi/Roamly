@@ -182,7 +182,7 @@ Proponi 2 o 3 tappe per l’andata e, se si torna con tappe, 1-3 tappe per il ri
 
 const CATS = ["museo", "attivita", "natura", "ristorante", "intrattenimento", "altro"] as const;
 const PoisZ = z.object({
-  pois: z.array(z.object({ name: z.string(), category: z.enum(CATS), lat: z.number(), lng: z.number(), note: z.string(), url: z.string() })).max(16),
+  pois: z.array(z.object({ name: z.string(), category: z.enum(CATS), lat: z.number(), lng: z.number(), note: z.string(), url: z.string() })).max(60),
 });
 
 export async function suggestPois(h: Household, trip: Trip, place: { name: string; country?: string }, wishes = ""): Promise<Omit<Poi, "id">[]> {
@@ -199,9 +199,9 @@ Trova 10-14 cose da fare adatte a questa famiglia: musei, attività, natura, pos
       }),
     },
     schema: PoisZ,
-    maxSearches: 6,
+    maxSearches: 4,
   });
-  return out.pois.map((p) => ({ ...p, url: p.url || undefined }));
+  return out.pois.slice(0, 30).map((p) => ({ ...p, url: p.url || undefined }));
 }
 
 /* ---------- Lodging ---------- */
@@ -247,7 +247,7 @@ Proponi 4-6 alloggi: hotel o appartamenti familiari, e almeno uno insolito o avv
       }),
     },
     schema: LodgZ,
-    maxSearches: 6,
+    maxSearches: 5,
   });
   const seenAt = new Date().toISOString().slice(0, 10);
   return out.lodgings.map((l) => ({

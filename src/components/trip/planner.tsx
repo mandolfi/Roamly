@@ -50,7 +50,7 @@ export function PlanBar({ c, open, goTo }: { c: TripCtx; open: boolean; goTo: (t
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="primary" disabled={!c.agentOn || running} onClick={() => void c.planner.start(prefs, () => setAsking(false))}>{tr("Plan my trip")}</Button>
               <Button onClick={() => setAsking(false)}>{tr("Cancel")}</Button>
-              <p className="text-xs text-muted">{tr("It never changes what you have already filled in or booked.")}</p>
+              <p className="text-xs text-muted">{t.days.length ? tr("It writes again the days you have not edited. Bookings already made stay.") : tr("It never changes what you have already filled in or booked.")}</p>
             </div>
           </div>
         ) : !t.plan ? (

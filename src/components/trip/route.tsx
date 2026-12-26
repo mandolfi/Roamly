@@ -13,7 +13,7 @@ import type { Place, Trip, TripDay } from "@/domain/trips/types";
 import type { AgentResult } from "@/app/trips/actions";
 import { redoDaysAction } from "@/app/trips/plan-actions";
 import { AddPlace } from "./add-place";
-import { transportPatch } from "./choose-transport";
+import { transportPatch } from "@/domain/trips/choose-transport";
 import { NumIn, TextIn } from "./fields";
 import { AgentError, type TripCtx } from "./trip-view";
 
@@ -153,7 +153,7 @@ export function RouteTab({ c }: { c: TripCtx }) {
               <summary className="flex cursor-pointer items-center gap-3 px-3 py-2 text-[13px]">
                 <b className="w-24">{f.weekdayDay(d.date)}</b>
                 {(d.date === t.from || d.date === t.to) && <span className="rounded bg-[#fff4d6] px-1.5 text-[11px] font-semibold text-[#8a6500]">{d.date === t.from ? tr("arrival") : tr("departure")}</span>}
-                <span className="flex-1 truncate text-muted">{[d.start, ...d.stops, d.end].filter(Boolean).join(" → ") || "—"}</span>
+                <span className="min-w-0 flex-1 text-muted">{[d.start, ...d.stops, d.end].filter(Boolean).join(" → ") || "—"}</span>
                 {d.driveHours != null && d.driveHours > 6 && <span className="text-xs font-bold text-hol">{tr("{h} h driving", { h: d.driveHours })}</span>}
                 <span className="tabular-nums">{f.euro(dayTotal(d))}</span>
               </summary>

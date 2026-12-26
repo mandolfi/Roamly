@@ -4,11 +4,13 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getT } from "@/i18n";
 import { scenarioContext } from "@/server/scenario";
-import { fitBases, mergeDays, nextStep, pickScenario, planSteps, scenariosFor, TOP_LODGINGS, transportBudget, validEvents } from "@/domain/trips/plan";
+import { transportPatch } from "@/domain/trips/choose-transport";
+import { rewriteDays } from "@/domain/trips/day-plan";
+import { fitBases, mergeDays, nextStep, pickScenario, planSteps, scenariosFor, TOP_LODGINGS, transportBudget, validEvents, type PlanPrefs, type TripPlan } from "@/domain/trips/plan";
 import { bookingList } from "@/domain/trips/booking-list";
 import { STATUS_ORDER, type Trip } from "@/domain/trips/types";
 import { agentEnabled } from "@/server/agent/core";
-import { BudgetError, metered } from "@/server/agent/meter";
+import { BudgetError, metered, noAnswer } from "@/server/agent/meter";
 import { planRoute, prefsLine, suggestEvents } from "@/server/agent/plan";
 import { suggestLodging, suggestPois, suggestStops } from "@/server/agent/tasks";
 import { check } from "@/server/billing";
@@ -41,6 +43,18 @@ async function persist(l: Awaited<ReturnType<typeof load>>, t: Trip) {
   revalidatePath(`/trips/${t.id}`);
 }
 
+/** Which steps run again. What the new answers cannot change stays done, so it is not paid for twice. */
+function restart(t: Trip, prefs: PlanPrefs): TripPlan {
+  const before = t.plan;
+  if (!before) return { prefs, done: [], redo: t.days.length > 0 };
+  const same = (k: keyof PlanPrefs) => before.prefs[k] === prefs[k];
+  const events = t.events ?? [];
+  const done = before.done.filter((s) => (s === "sights" && same("pace") && same("mustSee") && t.pois.length > 0)
+    || (s === "events" && events.length > 0 && events.every((e) => e.date >= t.from && e.date <= t.to))
+    || (s.startsWith("lodging") && same("lodging")));
+  return { ...before, prefs, done, redo: t.days.length > 0 };
+}
+
 /** Saves the answers and starts over: finished steps run again, but never replace what the family has. */
 export async function startPlanAction(id: string, prefs: unknown): Promise<PlanResult> {
   const l = await load(id);
@@ -48,7 +62,7 @@ export async function startPlanAction(id: string, prefs: unknown): Promise<PlanR
   if (blocked) return blocked;
   const p = PrefsZ.safeParse(prefs);
   if (!p.success || !l.trip.destination) return { ok: false, error: "agent", message: (await getT()).t("Choose the destination first.") };
-  const trip: Trip = { ...l.trip, plan: { prefs: p.data, done: [] }, status: l.trip.status === "scelto" || l.trip.status === "idea" ? "in_pianificazione" : l.trip.status };
+  const trip: Trip = { ...l.trip, plan: restart(l.trip, p.data), status: l.trip.status === "scelto" || l.trip.status === "idea" ? "in_pianificazione" : l.trip.status };
   await persist(l, trip);
   return { ok: true, trip };
 }
@@ -71,9 +85,16 @@ export async function planStepAction(id: string, step: string): Promise<PlanResu
     if (step === "transport") {
       apply = (fresh) => {
         const ctx = scenarioContext(household, fresh.year);
-        if (fresh.transportMode || !ctx) return;
-        const s = pickScenario(scenariosFor(fresh, ctx), prefs.mode);
-        if (s) Object.assign(fresh, transportBudget(fresh, s));
+        if (!ctx) return;
+        const all = scenariosFor(fresh, ctx);
+        if (!fresh.transportMode) {
+          const s = pickScenario(all, prefs.mode);
+          if (s) Object.assign(fresh, transportBudget(fresh, s));
+          return;
+        }
+        // A way asked for now replaces the earlier choice, with its bookings, budget and journey lines.
+        const s = all.find((x) => x.mode === prefs.mode);
+        if (s && s.mode !== fresh.transportMode) Object.assign(fresh, transportPatch(fresh, s, { t, rules: household.budgetRules, home: household.homeCity }));
       };
     } else if (step === "route") {
       const wantsStops = trip.transportMode === "auto_soste" && !trip.stops.length;
@@ -91,7 +112,8 @@ export async function planStepAction(id: string, step: string): Promise<PlanResu
           const bases = fitted.length ? fitted : [{ place: fresh.destination!, from: fresh.from, to: fresh.to }];
           fresh.bases = bases.map((b) => ({ ...b, id: randomUUID().slice(0, 8), lodgings: [] }));
         }
-        fresh.days = mergeDays(fresh, out.days);
+        if (fresh.plan?.redo) Object.assign(fresh, rewriteDays(fresh, out.days));
+        else fresh.days = mergeDays(fresh, out.days);
       };
     } else if (step === "sights") {
       const out = await run(() => suggestPois(household, trip, trip.destination!, `${prefsLine(prefs)}${trip.days.length ? ` Il programma giorno per giorno contiene già: ${trip.days.flatMap((d) => d.stops).join("; ").slice(0, 1500)}. Includi i luoghi da visitare di quel programma con lo stesso identico nome, più alcune idee in aggiunta.` : ""}`));
@@ -125,7 +147,7 @@ export async function planStepAction(id: string, step: string): Promise<PlanResu
   } catch (e) {
     console.error("planStep", step, e);
     if (e instanceof BudgetError) return { ok: false, error: "agent", message: t("The agent has reached this month’s limit for your family. It starts again next month.") };
-    return { ok: false, error: "agent", message: t("The agent did not answer. Try again in a moment.") };
+    return { ok: false, error: "agent", message: t(noAnswer(e)) };
   }
 
   const fresh = (await store.getTrip(household.id, id))!;
@@ -156,7 +178,7 @@ export async function moreLodgingAction(id: string, baseId: string): Promise<Pla
   } catch (e) {
     console.error("moreLodging", e);
     if (e instanceof BudgetError) return { ok: false, error: "agent", message: t("The agent has reached this month’s limit for your family. It starts again next month.") };
-    return { ok: false, error: "agent", message: t("The agent did not answer. Try again in a moment.") };
+    return { ok: false, error: "agent", message: t(noAnswer(e)) };
   }
   const fresh = (await store.getTrip(household.id, id))!;
   const b = fresh.bases.find((x) => x.id === baseId)!;
@@ -202,11 +224,10 @@ export async function redoDaysAction(id: string): Promise<PlanResult> {
   } catch (e) {
     console.error("redoDays", e);
     if (e instanceof BudgetError) return { ok: false, error: "agent", message: t("The agent has reached this month’s limit for your family. It starts again next month.") };
-    return { ok: false, error: "agent", message: t("The agent did not answer. Try again in a moment.") };
+    return { ok: false, error: "agent", message: t(noAnswer(e)) };
   }
   const fresh = (await store.getTrip(household.id, id))!;
-  // Only what the agent wrote is emptied; an empty day keeps its costs and takes the new text.
-  fresh.days = mergeDays({ ...fresh, days: fresh.days.map((d) => (d.edited ? d : { date: d.date, costs: d.costs, km: d.km, driveHours: d.driveHours, stops: [] })) }, out.days);
+  Object.assign(fresh, rewriteDays(fresh, out.days));
   await persist(l, fresh);
   return { ok: true, trip: fresh };
 }

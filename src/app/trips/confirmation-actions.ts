@@ -6,7 +6,7 @@ import { confirmationWarnings, MAX_PDF_BYTES, MAX_TEXT, type Confirmation, type 
 import type { Trip } from "@/domain/trips/types";
 import { agentEnabled } from "@/server/agent/core";
 import { readConfirmation, type DocumentInput } from "@/server/agent/confirmation";
-import { BudgetError, metered } from "@/server/agent/meter";
+import { BudgetError, metered, noAnswer } from "@/server/agent/meter";
 import { check } from "@/server/billing";
 import { fileName } from "@/server/confirmation-files";
 import { requireHousehold } from "@/server/session";
@@ -51,7 +51,7 @@ export async function readConfirmationAction(tripId: string, bookingId: string, 
   } catch (e) {
     console.error("readConfirmation", e);
     if (e instanceof BudgetError) return { ok: false, message: t("The agent has reached this month’s limit for your family. It starts again next month.") };
-    return { ok: false, message: t("The agent did not answer. Try again in a moment.") };
+    return { ok: false, message: t(noAnswer(e)) };
   }
 }
 

@@ -6,7 +6,7 @@ import type { Base, Lodging, Trip, TripDay } from "./types";
 
 export type Pace = "calm" | "normal" | "full";
 export type PlanPrefs = { pace: Pace; mode: TransportMode | "any"; lodging: Lodging["kind"] | "any"; mustSee: string };
-export type TripPlan = { prefs: PlanPrefs; done: string[]; /** Lodging names already proposed or dismissed: never proposed again. */ seen?: string[] };
+export type TripPlan = { prefs: PlanPrefs; done: string[]; /** Lodging names already proposed or dismissed: never proposed again. */ seen?: string[]; /** The answers changed: the route step writes the days again. */ redo?: boolean };
 export type TripEvent = { id: string; name: string; date: ISODate; url: string; note?: string; place?: string };
 
 /** Lodging proposals wanted per base. */
