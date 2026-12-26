@@ -61,7 +61,7 @@ export function YearPlan({ year, view, agentOn }: { year: number; view: Proposal
             <p className="text-base font-extrabold">{row.card.name} <span className="text-xs font-normal text-muted">{row.card.country}</span></p>
             <p>{row.card.why}</p>
             <div className="flex flex-wrap items-center gap-2">
-              <select aria-label={t("Dates")} className={clsx(inputCls, "w-auto")} value={option.id} onChange={(e) => setPick({ ...pick, [row.periodId]: e.target.value })}>
+              <select aria-label={t("Dates")} className={clsx(inputCls, "w-auto!")} value={option.id} onChange={(e) => setPick({ ...pick, [row.periodId]: e.target.value })}>
                 {row.options.map((o) => <option key={o.id} value={o.id}>{o.label}: {f.range(o.from, o.to)}</option>)}
               </select>
               <span className="text-muted">{view.adults.map((a) => `${a.name}: ${option.leave[a.id] ?? 0}`).join(" · ")} · ~{f.euro(option.budget)}</span>

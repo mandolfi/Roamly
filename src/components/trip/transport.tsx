@@ -5,7 +5,7 @@ import { Button, Card } from "@/components/ui";
 import { useT } from "@/i18n/client";
 import { msg } from "@/i18n/core";
 import { bookingWindow, transportLinks, transportScenarios, type Scenario, type TransportMode } from "@/domain/trips/transport";
-import { transportPatch } from "./choose-transport";
+import { transportPatch } from "@/domain/trips/choose-transport";
 import type { TripCtx } from "./trip-view";
 
 const LABEL: Record<TransportMode, string> = { aereo: msg("✈️ Plane"), treno: msg("🚆 Train"), notte: msg("🌙 Night train"), auto: msg("🚗 Car"), auto_soste: msg("🚗 Car with stops") };

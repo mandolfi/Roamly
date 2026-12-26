@@ -1,10 +1,11 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import type { z } from "zod";
+import { MODEL } from "@/domain/agent-cost";
 import { demoMode } from "@/lib/supabase/env";
 import { meter } from "./meter";
 
-export const MODEL = "claude-opus-5-5";
+export { MODEL };
 
 /** Canned answers for local development without an API key. Never in production. */
 export const fakeAgent = () =>

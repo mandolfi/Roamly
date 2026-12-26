@@ -1,9 +1,17 @@
 import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { capUsd, noUsage, totalUsd, usd, type AgentRun, type Usage } from "@/domain/agent-cost";
+import { msg } from "@/i18n/core";
 import type { Store } from "@/server/store";
 
 export class BudgetError extends Error {}
+
+/** What to tell the family when a run failed: a refused key or an empty account will not mend by trying again. */
+export function noAnswer(e: unknown) {
+  const status = (e as { status?: number } | null)?.status;
+  const unavailable = status === 401 || status === 403 || (status === 400 && /credit balance/i.test((e as Error).message));
+  return unavailable ? msg("The agent is not available at the moment. Trying again now will not help.") : msg("The agent did not answer. Try again in a moment.");
+}
 
 /** The run being measured; runAgent adds what each model response used. */
 export const meter = new AsyncLocalStorage<Usage>();

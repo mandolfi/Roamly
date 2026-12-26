@@ -789,4 +789,6 @@ export const it: Record<string, string> = {
   "Take off the days": "Togli dai giorni",
   "Move “{name}”": "Sposta “{name}”",
   "You are in {city} {range}: check the date": "Siete a {city} {range}: controlla la data",
+  "The agent is not available at the moment. Trying again now will not help.": "L’agente al momento non è disponibile. Riprovare adesso non serve.",
+  "It writes again the days you have not edited. Bookings already made stay.": "Riscrive i giorni che non avete modificato. Le prenotazioni già fatte restano.",
 };

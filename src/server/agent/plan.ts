@@ -46,7 +46,7 @@ Poi un programma per ogni giorno: 1-4 tappe o visite in ordine e una nota breve.
       }),
     },
     schema: RouteZ,
-    maxSearches: 4,
+    maxSearches: 3,
   });
 }
 
@@ -64,7 +64,7 @@ export async function suggestEvents(h: Household, trip: Trip): Promise<Omit<Trip
       input_schema: obj({ events: arr(obj({ name: str, place: str, date: str, url: str, note: str })) }),
     },
     schema: EventsZ,
-    maxSearches: 5,
+    maxSearches: 4,
   });
   return out.events.map((e) => ({ ...e, note: e.note || undefined }));
 }
