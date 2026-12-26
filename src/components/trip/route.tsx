@@ -11,6 +11,7 @@ import { scenariosFor } from "@/domain/trips/plan";
 import type { TripPatch } from "@/domain/trips/schema";
 import type { Place, Trip, TripDay } from "@/domain/trips/types";
 import type { AgentResult } from "@/app/trips/actions";
+import { redoDaysAction } from "@/app/trips/plan-actions";
 import { AddPlace } from "./add-place";
 import { transportPatch } from "./choose-transport";
 import { NumIn, TextIn } from "./fields";
@@ -35,7 +36,7 @@ export function RouteTab({ c }: { c: TripCtx }) {
     if (!byCar(t.transportMode) || !c.home || !t.destination) return c.update(patch);
     const mode = next.stops.length || returnStopsOf(next).length ? "auto_soste" : "auto";
     const scenario = scenariosFor(next, { home: c.home, homeCountry: c.homeCountry, party: c.party, rules: c.rules }).find((x) => x.mode === mode);
-    c.update(scenario ? { ...patch, ...transportPatch(next, scenario, { t: tr, rules: c.rules }) } : patch);
+    c.update(scenario ? { ...patch, ...transportPatch(next, scenario, { t: tr, rules: c.rules, home: c.home.name }) } : patch);
   };
 
   const list = (items: Place[], key: "out" | "back", save: (next: Place[]) => void) => items.map((s, i) => {
@@ -60,7 +61,9 @@ export function RouteTab({ c }: { c: TripCtx }) {
     );
   });
 
-  const setDay = (i: number, patch: Partial<TripDay>) => c.update({ days: t.days.map((d, k) => (k === i ? { ...d, ...patch } : d)) });
+  const [redoing, setRedoing] = useState(false);
+  const [redoError, setRedoError] = useState<string | null>(null);
+  const setDay = (i: number, patch: Partial<TripDay>) => c.update({ days: t.days.map((d, k) => (k === i ? { ...d, ...patch, edited: true } : d)) });
   const makeDays = () => {
     const have = new Map(t.days.map((d) => [d.date, d]));
     c.update({ days: eachDay(t.from, t.to).map((date) => have.get(date) ?? { date, stops: [], costs: {} }) });
@@ -128,14 +131,28 @@ export function RouteTab({ c }: { c: TripCtx }) {
       <Card className="p-4">
         <div className="mb-2 flex items-center justify-between">
           <h3 className="text-sm font-bold">{tr("Day by day")}</h3>
-          <Button onClick={makeDays}>{t.days.length ? tr("Align with the dates") : tr("Create the days")}</Button>
+          <span className="flex flex-wrap gap-2">
+            {c.agentOn && t.destination && t.days.length > 0 && (
+              <Button disabled={redoing} onClick={async () => {
+                if (!window.confirm(tr("The agent writes the days again. Days you edited and your costs stay."))) return;
+                setRedoing(true);
+                const r = await redoDaysAction(t.id);
+                if (r.ok) c.replace(r.trip);
+                else setRedoError(r.message ?? tr("The agent did not answer. Try again in a moment."));
+                setRedoing(false);
+              }}>{redoing ? tr("Searching… (up to a minute)") : tr("Redo the days")}</Button>
+            )}
+            <Button onClick={makeDays}>{t.days.length ? tr("Align with the dates") : tr("Create the days")}</Button>
+          </span>
         </div>
+        {redoError && <p className="mb-2 text-xs text-hol">{redoError}</p>}
         {t.days.length === 0 && <p className="text-[13px] text-muted">{tr("One row per day, like your trip planner: departure, stops, arrival, km, driving hours and costs.")}</p>}
         <div className="space-y-2">
           {t.days.map((d, i) => (
             <details key={d.date} className="rounded-md border border-line" open={i === 0 && t.days.length < 4}>
               <summary className="flex cursor-pointer items-center gap-3 px-3 py-2 text-[13px]">
                 <b className="w-24">{f.weekdayDay(d.date)}</b>
+                {(d.date === t.from || d.date === t.to) && <span className="rounded bg-[#fff4d6] px-1.5 text-[11px] font-semibold text-[#8a6500]">{d.date === t.from ? tr("arrival") : tr("departure")}</span>}
                 <span className="flex-1 truncate text-muted">{[d.start, ...d.stops, d.end].filter(Boolean).join(" → ") || "—"}</span>
                 {d.driveHours != null && d.driveHours > 6 && <span className="text-xs font-bold text-hol">{tr("{h} h driving", { h: d.driveHours })}</span>}
                 <span className="tabular-nums">{f.euro(dayTotal(d))}</span>

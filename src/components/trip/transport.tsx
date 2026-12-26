@@ -32,7 +32,7 @@ export function HowWeGetThere({ c }: { c: TripCtx }) {
   const fastest = Math.min(...scenarios.map((s) => s.hours));
 
   const today = new Date().toISOString().slice(0, 10);
-  const choose = (s: Scenario) => c.update(transportPatch(t, s, { t: tr, rules: c.rules }));
+  const choose = (s: Scenario) => c.update(transportPatch(t, s, { t: tr, rules: c.rules, home: c.home!.name }));
 
   return (
     <Card className="p-4">

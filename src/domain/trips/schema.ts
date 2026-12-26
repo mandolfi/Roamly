@@ -30,7 +30,7 @@ const cost = money.optional();
 export const DayZ = z.object({
   date, start: txt().optional(), stops: z.array(txt()).max(20), end: txt().optional(),
   km: z.number().min(0).max(5000).optional(), driveHours: z.number().min(0).max(48).optional(),
-  costs: z.object({ fuel: cost, tolls: cost, parking: cost, food: cost, activities: cost, other: cost }), note: txt(1000).optional(),
+  costs: z.object({ fuel: cost, tolls: cost, parking: cost, food: cost, activities: cost, other: cost }), note: txt(1000).optional(), edited: z.boolean().optional(),
 });
 
 export const BookingZ = z.object({
@@ -44,6 +44,9 @@ export const TripPatchZ = z.object({
   title: txt(80).min(1),
   status: z.enum(["idea", "scelto", "in_pianificazione", "pianificato", "prenotato", "fatto"]),
   statusManual: z.boolean(),
+  arriveAt: z.string().regex(/^(\d{2}:\d{2})?$/),
+  leaveAt: z.string().regex(/^(\d{2}:\d{2})?$/),
+  localTransport: z.enum(["noleggio", "treno"]),
   type: z.enum(["citta", "mare", "montagna", "roadtrip", "campeggio", "altro"]),
   destination: PlaceZ.optional(),
   transportMode: z.enum(["aereo", "treno", "notte", "auto", "auto_soste"]).optional(),

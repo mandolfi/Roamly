@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Household } from "@/domain/household/types";
 import type { PlanPrefs, TripEvent } from "@/domain/trips/plan";
 import type { Trip } from "@/domain/trips/types";
+import { travelTimes } from "@/domain/trips/travel";
 import { byCar, returnStopsOf } from "@/domain/trips/route";
 import { fmtRange } from "@/lib/format";
 import { fakeAgent, runAgent } from "./core";
@@ -20,6 +21,12 @@ const RouteZ = z.object({
 });
 export type RouteOut = z.infer<typeof RouteZ>;
 
+/** The first and last day are mostly travel: said to the agent with the times. */
+function halfDays(trip: Trip): string {
+  const { arrive, leave } = travelTimes(trip);
+  return `La famiglia arriva il ${trip.from} verso le ${arrive} e riparte il ${trip.to} verso le ${leave}: il primo giorno al massimo 1-2 cose leggere dopo l’arrivo e vicino all’alloggio (nessuna se arrivano la sera), l’ultimo solo ciò che sta comodo prima della partenza.`;
+}
+
 export async function planRoute(h: Household, trip: Trip, prefs: PlanPrefs): Promise<RouteOut> {
   if (fakeAgent()) return fake.route(trip);
   const dest = trip.destination!;
@@ -29,7 +36,7 @@ export async function planRoute(h: Household, trip: Trip, prefs: PlanPrefs): Pro
     prompt: `Famiglia: ${family(h, trip.year)}. Viaggio a ${dest.name} (${dest.country ?? ""}), dal ${trip.from} al ${trip.to} (${fmtRange(trip.from, trip.to, "it")}), partenza da ${h.homeCity}${trip.transportMode ? `, mezzo: ${trip.transportMode}` : ""}.${byCar(trip.transportMode) && trip.stops.length ? ` Tappe all’andata: ${trip.stops.map((s) => s.name).join(", ")}. Al ritorno: ${returnStopsOf(trip).map((s) => s.name).join(", ") || "diretti a casa"}. I primi e gli ultimi giorni seguono queste tappe.` : ""}
 ${prefsLine(prefs)}
 ${fixed ? `Le basi sono già decise, non cambiarle: ${fixed}.` : "Decidi dove dormire (1 base se la meta è una città; poche basi per un itinerario), con date consecutive che coprono tutto il viaggio."}
-Poi un programma per ogni giorno: 1-4 tappe o visite in ordine e una nota breve. Il primo e l'ultimo giorno tengono conto del viaggio. Chiama proponi_itinerario.`,
+Poi un programma per ogni giorno: 1-4 tappe o visite in ordine e una nota breve. ${halfDays(trip)} Se la meta è un paese o una regione, le basi sono città vere, con arrivo e partenza scelti per non rifare la stessa strada. Chiama proponi_itinerario.`,
     tool: {
       name: "proponi_itinerario",
       description: "Consegna basi e programma giorno per giorno. Date in formato AAAA-MM-GG.",
@@ -50,7 +57,7 @@ export async function suggestEvents(h: Household, trip: Trip): Promise<Omit<Trip
   const places = [...new Set([trip.destination?.name, ...trip.bases.map((b) => b.place.name)].filter(Boolean))].join(", ");
   const out = await runAgent({
     system: persona(h),
-    prompt: `Famiglia: ${family(h, trip.year)}. Cerca eventi a ${places} tra il ${trip.from} e il ${trip.to}: feste, mercati, mostre temporanee, spettacoli adatti ai bambini. Solo eventi di cui hai visto la data in una pagina web: per ognuno la data (AAAA-MM-GG, dentro il viaggio) e l'URL di quella pagina. Se non ne trovi, lista vuota. Chiama proponi_eventi.`,
+    prompt: `Famiglia: ${family(h, trip.year)}. Cerca eventi a ${places} tra il ${trip.from} e il ${trip.to}: feste, mercati, mostre temporanee, spettacoli adatti ai bambini. Solo eventi di cui hai visto la data in una pagina web: per ognuno la data (AAAA-MM-GG, dentro il viaggio) e l'URL di quella pagina. Se non ne trovi, lista vuota. ${halfDays(trip)} Nel giorno di arrivo e di partenza proponi al massimo un evento, solo se l’orario lo permette. Chiama proponi_eventi.`,
     tool: {
       name: "proponi_eventi",
       description: "Consegna gli eventi con data e fonte.",

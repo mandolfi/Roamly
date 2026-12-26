@@ -187,3 +187,26 @@ export async function acceptPlanAction(id: string, raw: unknown): Promise<PlanRe
   await persist(l, trip);
   return { ok: true, trip };
 }
+
+/** Asks the agent for a fresh day-by-day plan, e.g. after the way there changed. Edited days are kept. */
+export async function redoDaysAction(id: string): Promise<PlanResult> {
+  const l = await load(id);
+  const blocked = await gate(l);
+  if (blocked) return blocked;
+  const { household, store, trip } = l;
+  const { t } = await getT();
+  if (!trip.destination) return { ok: false, error: "agent", message: t("Choose the destination first.") };
+  let out;
+  try {
+    out = await metered({ store, householdId: household.id, task: "plan-route", tripId: id }, () => planRoute(household, trip, trip.plan?.prefs ?? { pace: "normal", mode: "any", lodging: "any", mustSee: "" }));
+  } catch (e) {
+    console.error("redoDays", e);
+    if (e instanceof BudgetError) return { ok: false, error: "agent", message: t("The agent has reached this month’s limit for your family. It starts again next month.") };
+    return { ok: false, error: "agent", message: t("The agent did not answer. Try again in a moment.") };
+  }
+  const fresh = (await store.getTrip(household.id, id))!;
+  // Only what the agent wrote is emptied; an empty day keeps its costs and takes the new text.
+  fresh.days = mergeDays({ ...fresh, days: fresh.days.map((d) => (d.edited ? d : { date: d.date, costs: d.costs, km: d.km, driveHours: d.driveHours, stops: [] })) }, out.days);
+  await persist(l, fresh);
+  return { ok: true, trip: fresh };
+}
