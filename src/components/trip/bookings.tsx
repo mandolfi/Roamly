@@ -9,6 +9,7 @@ import { DateIn, NumIn, TextIn, uid } from "./fields";
 import { ReadConfirmation } from "./confirmation";
 import { CalendarButtons } from "./calendar-buttons";
 import { BOOKING_KIND } from "./meta";
+import { LOCAL_ID } from "@/domain/trips/travel";
 import { TravelHelp } from "./travel-help";
 import type { TripCtx } from "./trip-view";
 
@@ -68,7 +69,7 @@ export function BookingsTab({ c }: { c: TripCtx }) {
                   {b.bookFrom <= today ? tr("Tickets are on sale: book now, the cheapest fares go first.") : tr("Tickets go on sale around {date}: book then for the best fares.", { date: f.date(b.bookFrom) })}
                 </p>
               )}
-              {(b.kind === "volo" || b.kind === "treno") && b.status !== "prenotato" && <div className="md:col-start-2"><TravelHelp c={c} b={b} /></div>}
+              {(b.kind === "volo" || b.kind === "treno") && b.status !== "prenotato" && !b.id.startsWith(LOCAL_ID) && <div className="md:col-start-2"><TravelHelp c={c} b={b} /></div>}
               {b.status === "prenotato" && <div className="md:col-start-2"><CalendarButtons trip={t} booking={b} /></div>}
               {!b.confirmation && c.agentOn && (
                 <details className="md:col-start-2">

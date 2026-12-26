@@ -74,7 +74,7 @@ export function PlacesTab({ c }: { c: TripCtx }) {
                   </div>
                   <select className={inputCls} value={p.day ?? ""} onChange={(e) => setPoi(p.id, { day: e.target.value === "" ? undefined : Number(e.target.value) })}>
                     <option value="">{tr("Day?")}</option>
-                    {days.map((d, i) => <option key={d} value={i}>{tr("Day {n}", { n: i + 1 })} · {f.weekdayDay(d)}{isWeekend(d) ? ` · ${tr("weekend")}` : ""}</option>)}
+                    {days.map((d, i) => <option key={d} value={i}>{tr("Day {n}", { n: i + 1 })} · {f.weekdayDay(d)}{isWeekend(d) ? ` · ${tr("weekend")}` : ""}{i === 0 ? ` · ${tr("arrival")}` : i === days.length - 1 ? ` · ${tr("departure")}` : ""}</option>)}
                   </select>
                   <Button variant="ghost" onClick={() => c.update({ pois: t.pois.filter((x) => x.id !== p.id) })}>{tr("Remove")}</Button>
                 </li>

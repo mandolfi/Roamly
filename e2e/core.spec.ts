@@ -1,3 +1,4 @@
+import { readFileSync, writeFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { buyYearPass, newFamily, newTrip, tab } from "./helpers";
 
@@ -226,4 +227,31 @@ test("the status follows the choices, days show the weekday, a train gets links"
   await page.locator("select").filter({ hasText: "Train" }).first().selectOption("treno");
   await expect(page.getByRole("button", { name: "Copy the details" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Trainline/ })).toBeVisible();
+});
+
+test("a tour: half days, rental car or train between cities", async ({ page }) => {
+  const year = await newFamily(page);
+  await buyYearPass(page, year);
+  const path = await newTrip(page, year);
+  // The stand-in geocoder knows one spot only: the two cities are written into the demo data.
+  const file = "/tmp/roamly-demo/db.json";
+  const data = JSON.parse(readFileSync(file, "utf8"));
+  const walk = (o: unknown) => {
+    if (!o || typeof o !== "object") return;
+    const x = o as Record<string, unknown>;
+    if (x.destination && x.bases) {
+      const city = (name: string, lat: number, lng: number, from: unknown, to: unknown) => ({ id: name, place: { name, lat, lng }, from, to, lodgings: [] });
+      x.bases = [city("Stockholm", 59.33, 18.07, x.from, "2027-01-02"), city("Malmö", 55.6, 13.0, "2027-01-02", x.to)];
+    }
+    Object.values(x).forEach(walk);
+  };
+  walk(data);
+  writeFileSync(file, JSON.stringify(data));
+  await page.goto(path);
+  await tab(page, "Getting there");
+  await page.getByRole("button", { name: "Choose", exact: true }).first().click();
+  await expect(page.getByText("Arrival and departure")).toBeVisible();
+  await page.getByText("🚗 Rental car").locator("..").getByRole("button", { name: "Choose" }).click();
+  await tab(page, "Bookings");
+  await expect(page.locator('input[value^="Rental car:"]')).toBeVisible();
 });

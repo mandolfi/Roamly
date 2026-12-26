@@ -73,7 +73,7 @@ export type TripDay = {
   end?: string;
   km?: number;
   driveHours?: number;
-  costs: { fuel?: number; tolls?: number; parking?: number; food?: number; activities?: number; other?: number };
+  /** Written by the family: never rewritten. */ edited?: boolean; costs: { fuel?: number; tolls?: number; parking?: number; food?: number; activities?: number; other?: number };
   note?: string;
 };
 
@@ -123,6 +123,11 @@ export type Trip = {
   transportMode?: import("./transport").TransportMode;
   /** Car adventure: stops on the way out only, straight home. */
   returnDirect?: boolean;
+  /** When they get there on the first day and leave on the last, "HH:MM". */
+  arriveAt?: string;
+  leaveAt?: string;
+  /** How they move between places once there. */
+  localTransport?: "noleggio" | "treno";
   /** The family set the status; otherwise it follows from their choices. */
   statusManual?: boolean;
   /** Stops on the way back when they differ from the way out. */
