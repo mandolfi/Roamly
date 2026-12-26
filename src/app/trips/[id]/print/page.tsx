@@ -1,3 +1,4 @@
+import { scheduled } from "@/domain/trips/day-plan";
 import { hasRoadRoute, returnStopsOf } from "@/domain/trips/route";
 import { notFound, redirect } from "next/navigation";
 import { PrintBar } from "@/components/print/print-bar";
@@ -89,7 +90,7 @@ export default async function TripPrint({ params }: { params: Promise<{ id: stri
         <H>{tr("Day by day")}</H>
         {dates.map((d, i) => {
           const day = t.days.find((x) => x.date === d);
-          const pois = t.pois.filter((p) => p.day === i);
+          const pois = scheduled(t).filter((p) => p.day === i);
           const cost = day ? Object.values(day.costs).reduce<number>((s, x) => s + (x ?? 0), 0) : 0;
           return (
             <div key={d} className="mb-2 break-inside-avoid border-l-4 border-green pl-3">
@@ -101,9 +102,9 @@ export default async function TripPrint({ params }: { params: Promise<{ id: stri
             </div>
           );
         })}
-        {t.pois.some((p) => p.day == null) && <>
+        {scheduled(t).some((p) => p.day == null) && <>
           <H>{tr("Other ideas")}</H>
-          <p>{t.pois.filter((p) => p.day == null).map((p) => p.name).join(" · ")}</p>
+          <p>{scheduled(t).filter((p) => p.day == null).map((p) => p.name).join(" · ")}</p>
         </>}
         <p className="mt-6 text-[10px] text-muted">{tr("Prices and availability are those seen on the date shown: confirm them again. Photo: {credit}. Made with Roamly.", { credit: t.photoCredit ?? "Unsplash" })}</p>
       </section>

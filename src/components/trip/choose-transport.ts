@@ -24,7 +24,7 @@ export function transportPatch(trip: Trip, s: Scenario, c: { t: T; rules: Budget
     if (c.home && trip.days.length) {
       const ends = travelEnds(trip);
       const label = c.t({ aereo: msg("Flight"), treno: msg("Train"), notte: msg("Night train"), auto: msg("Drive"), auto_soste: msg("Drive") }[s.mode]);
-      patch.days = retravel(trip.days, { from: c.home, to: ends.arrive, first: trip.from, last: trip.to, label });
+      patch.days = retravel(trip.days, { home: c.home, ...ends, first: trip.from, last: trip.to, label });
     }
   }
   return patch;
