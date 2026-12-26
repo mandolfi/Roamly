@@ -1,6 +1,7 @@
 "use client";
 import { Card } from "@/components/ui";
 import { useT } from "@/i18n/client";
+import { travelTimes } from "@/domain/trips/travel";
 import type { TripCtx } from "./trip-view";
 
 export function Events({ c }: { c: TripCtx }) {
@@ -13,7 +14,8 @@ export function Events({ c }: { c: TripCtx }) {
       <ul className="space-y-1">
         {t.events.map((e) => (
           <li key={e.id} className="flex flex-wrap items-baseline gap-2">
-            <b>{f.date(e.date)}</b><a className="text-blue2 underline" href={e.url} target="_blank" rel="noreferrer">{e.name}</a>
+            <b>{f.date(e.date)}</b>
+            {(e.date === t.from || e.date === t.to) && <span className="rounded bg-[#fff4d6] px-1.5 text-[11px] font-semibold text-[#8a6500]">{e.date === t.from ? tr("arrival day, from about {time}", { time: travelTimes(t).arrive }) : tr("departure day, until about {time}", { time: travelTimes(t).leave })}</span>}<a className="text-blue2 underline" href={e.url} target="_blank" rel="noreferrer">{e.name}</a>
             <span className="text-muted">{e.note}</span>
             <button className="ml-auto text-xs text-muted hover:text-hol" onClick={() => c.update({ events: t.events!.filter((x) => x.id !== e.id) })}>{tr("Remove")}</button>
           </li>

@@ -23,6 +23,7 @@ import { PlanBar } from "./planner";
 import { Events } from "./events";
 import { TripStatusBar } from "./status";
 import { HowWeGetThere } from "./transport";
+import { GettingAround, TravelTimes } from "./getting-around";
 import { usePlanner, type Planner } from "./use-planner";
 import { RouteTab } from "./route";
 
@@ -108,7 +109,10 @@ export function TripView(p: { trip: Trip; initialTab?: string; openPlan?: boolea
         if (!trip.stops.some((o) => o.name === s.name)) m.push({ id: `back-${i}`, lat: s.lat, lng: s.lng, label: `${tr("Way back")}: ${s.name}`, color: "#7a4fa0", text: String(i + 1) });
       });
     }
-    if (trip.destination) m.push({ id: "dest", lat: trip.destination.lat, lng: trip.destination.lng, label: trip.destination.name, color: "#e0563b", text: "★" });
+    // A country's centre is in the middle of nowhere: with bases far from it, the star only misleads.
+    const lost = trip.destination && trip.bases.length > 0 && trip.bases.every((b) => haversineKm(b.place, trip.destination!) > 80);
+    if (lost) trip.bases.forEach((b) => m.push({ id: `base-${b.id}`, lat: b.place.lat, lng: b.place.lng, label: b.place.name, color: "#e0563b", text: "★" }));
+    if (trip.destination && !lost) m.push({ id: "dest", lat: trip.destination.lat, lng: trip.destination.lng, label: trip.destination.name, color: "#e0563b", text: "★" });
     // On the lodging tab every proposal is on the map; elsewhere only the chosen one.
     for (const b of trip.bases) {
       for (const l of b.lodgings) {
@@ -142,7 +146,7 @@ export function TripView(p: { trip: Trip; initialTab?: string; openPlan?: boolea
       <div className="grid gap-4 lg:grid-cols-[1fr_420px]">
         <div className="min-w-0">
           {tab === "overview" && <Overview c={ctx} />}
-          {tab === "transport" && <HowWeGetThere c={ctx} />}
+          {tab === "transport" && <div className="space-y-4"><HowWeGetThere c={ctx} /><TravelTimes c={ctx} /><GettingAround c={ctx} /></div>}
           {tab === "route" && <RouteTab c={ctx} />}
           {tab === "places" && <div className="space-y-4"><Events c={ctx} /><PlacesTab c={ctx} /></div>}
           {tab === "lodging" && <LodgingTab c={ctx} />}
