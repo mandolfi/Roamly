@@ -186,6 +186,10 @@ test("trips can be planned or removed from the year list", async ({ page }) => {
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Remove" }).click();
   await expect(page.getByRole("link", { name: /Our trips \(0\)/ })).toBeVisible();
+  // The period is open again: the idea can be chosen or dropped.
+  await page.goto(`/year/${year}`);
+  await expect(page.locator('aside button:has-text("Choose this destination")').first()).toBeVisible();
+  await expect(page.locator('aside a:has-text("Plan the trip")')).toHaveCount(0);
 });
 
 test("a lodging of one's own has an address, a cancellation rule and distances", async ({ page }) => {

@@ -81,7 +81,10 @@ export function plannerData(
     }),
     boards: Object.fromEntries(periods.flatMap((p) => {
       const b = boardFor(searches, p.id);
-      return b ? [[p.id, b]] : [];
+      if (!b) return [];
+      // A choice whose trip was deleted no longer holds: the period is open again.
+      const gone = b.tripId && !trips.some((t) => t.id === b.tripId);
+      return [[p.id, gone ? { ...b, tripId: undefined, chosenId: undefined } : b]];
     })),
     ...opts,
     searchPrefs: h.searchPrefs,
