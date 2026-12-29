@@ -12,7 +12,7 @@ export const PRICE_PER_SEARCH = 0.01;
 export const DEFAULT_CAP_USD = 20;
 
 export type Usage = { input: number; output: number; cacheRead: number; cacheWrite: number; searches: number };
-export type AgentRun = Usage & { task: string; tripId?: string; at: string; ms: number; usd: number };
+export type AgentRun = Usage & { task: string; tripId?: string; at: string; ms: number; usd: number; /** Paid with the family’s own key. */ own?: boolean };
 
 export const noUsage = (): Usage => ({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0, searches: 0 });
 

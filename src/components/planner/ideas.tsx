@@ -125,7 +125,7 @@ export function IdeasBoard({ target, board: initial, agent, searchesLeft, trip, 
           <div className="mt-4 rounded-md border border-line bg-white p-3">
             <div className="text-[13px] font-bold">{tr("Ask the agent")}</div>
             {!agent ? (
-              <p className="mt-1 text-xs text-muted">{tr("The agent is not active on this installation yet.")}</p>
+              <p className="mt-1 text-xs text-muted">{tr("The agent buttons are off. See how you use the AI in Account.")}</p>
             ) : (
               <>
                 {fresh || editPrefs ? (

@@ -9,7 +9,7 @@ import { rewriteDays } from "@/domain/trips/day-plan";
 import { fitBases, mergeDays, nextStep, pickScenario, planSteps, scenariosFor, TOP_LODGINGS, transportBudget, validEvents, type PlanPrefs, type TripPlan } from "@/domain/trips/plan";
 import { bookingList } from "@/domain/trips/booking-list";
 import { STATUS_ORDER, type Trip } from "@/domain/trips/types";
-import { agentEnabled } from "@/server/agent/core";
+import { agentOn } from "@/server/agent/on";
 import { BudgetError, metered, noAnswer } from "@/server/agent/meter";
 import { planRoute, prefsLine, suggestEvents } from "@/server/agent/plan";
 import { suggestLodging, suggestPois, suggestStops } from "@/server/agent/tasks";
@@ -32,7 +32,7 @@ async function load(id: string) {
 }
 
 async function gate(l: Awaited<ReturnType<typeof load>>): Promise<PlanResult | null> {
-  if (!agentEnabled()) return { ok: false, error: "disabled" };
+  if (!(await agentOn(l.store, l.household.id))) return { ok: false, error: "disabled" };
   if (!(await check(l.store, l.household.id, "tripPlanning", l.trip.year, l.trip.id)).ok) return { ok: false, error: "paywall" };
   return null;
 }

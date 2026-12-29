@@ -190,7 +190,7 @@ export function AgentError({ r }: { r: AgentResult | null }) {
   if (!r || r.ok) return null;
   const text = {
     paywall: <>{rich(t("This is part of the {link}."), { link: <a className="underline" href="/pricing">{t("Year Pass or Single trip")}</a> })}</>,
-    disabled: <>{t("The agent is not active on this installation yet.")}</>,
+    disabled: <>{t("The agent buttons are off. See how you use the AI in Account.")}</>,
     status: <>{t("Available once the trip is planned.")}</>,
     agent: <>{r.message}</>,
   }[r.error];

@@ -275,3 +275,45 @@ test("an activity added to a day shows in the days, and can be moved", async ({ 
   await tab(page, "Days");
   await expect(page.locator("details", { hasText: "Skansen" })).toContainText(/2 Jan/);
 });
+
+test("the family's own Claude plans a trip through MCP; their own key can be saved", async ({ page, request }) => {
+  const year = await newFamily(page);
+  await buyYearPass(page, year);
+  const path = await newTrip(page, year);
+  const tripId = path.split("/").pop()!;
+  await page.goto("/account");
+  await page.getByRole("radio", { name: /Your own API key/ }).check();
+  await page.getByLabel("Anthropic API key").fill("sk-ant-test-0000000000000000000000abcd");
+  await page.getByRole("button", { name: "Save key" }).click();
+  await expect(page.getByText("Key saved, ending in abcd.")).toBeVisible();
+  await page.getByRole("radio", { name: /Your Claude/ }).check();
+  await page.getByRole("button", { name: "Create an access token" }).click();
+  const address = await page.locator("code").first().innerText();
+  const token = new URL(address).searchParams.get("token")!;
+
+  expect((await request.post("/api/mcp", { data: { jsonrpc: "2.0", id: 1, method: "ping" } })).status()).toBe(401);
+  const rpc = async (method: string, params?: object) =>
+    (await (await request.post("/api/mcp", { headers: { authorization: `Bearer ${token}` }, data: { jsonrpc: "2.0", id: 1, method, params } })).json()).result;
+  expect((await rpc("tools/list")).tools.map((t: { name: string }) => t.name)).toContain("save_plan");
+  const trip = JSON.parse((await rpc("tools/call", { name: "get_trip", arguments: { tripId } })).content[0].text);
+  const saved = await rpc("tools/call", {
+    name: "save_plan",
+    arguments: {
+      tripId,
+      bases: [{ name: "Riva", lat: 45.88, lng: 10.84, from: trip.from, to: trip.to }],
+      days: [{ date: trip.from, stops: ["Castle of Arco"] }],
+      lodgings: [{ base: "Riva", name: "Hotel Example", kind: "hotel", url: "https://example.com/hotel" }],
+    },
+  });
+  expect(saved.isError).toBeUndefined();
+
+  await page.goto(path);
+  await expect(page.getByText(`trip id ${tripId}`)).toBeVisible();
+  await tab(page, "Days");
+  await expect(page.locator("details", { hasText: "Castle of Arco" })).toBeVisible();
+  await tab(page, "Lodging");
+  await expect(page.locator('input[value="Hotel Example"]').or(page.getByText("Hotel Example")).first()).toBeVisible();
+  await page.screenshot({ path: "/tmp/claude-0/s/419929680621/scratchpad/mcp-trip.png" });
+  await page.goto("/account");
+  await page.screenshot({ path: "/tmp/claude-0/s/419929680621/scratchpad/account.png", fullPage: true });
+});

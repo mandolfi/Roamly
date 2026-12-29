@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { STATUS_ORDER, type Trip } from "@/domain/trips/types";
 import { TripPatchZ, type TripPatch } from "@/domain/trips/schema";
-import { agentEnabled } from "@/server/agent/core";
+import { agentOn } from "@/server/agent/on";
 import { areaDiagonalKm, inArea, MAX_AREA_KM, validArea, type Area } from "@/domain/trips/lodging";
 import { BudgetError, metered, noAnswer } from "@/server/agent/meter";
 import { kidsMission, suggestLodging, suggestPois, suggestStops } from "@/server/agent/tasks";
@@ -70,7 +70,7 @@ export async function agentAction(id: string, kind: AgentKind, baseId?: string, 
   const { store, household } = loaded;
   let { trip } = loaded;
   const { t } = await getT();
-  if (!agentEnabled()) return { ok: false, error: "disabled" };
+  if (!(await agentOn(store, household.id))) return { ok: false, error: "disabled" };
   const access = await check(store, household.id, kind === "mission" ? "kidsPdf" : kind === "lodging" ? "lodging" : "tripPlanning", trip.year, trip.id);
   if (!access.ok) return { ok: false, error: "paywall" };
   const run = <T,>(fn: () => Promise<T>) => metered({ store, householdId: household.id, task: kind, tripId: trip.id }, fn);
