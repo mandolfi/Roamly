@@ -11,7 +11,7 @@ import { findPeriods } from "@/domain/planner/periods";
 import { CUSTOM_OVERFLOW_DAYS } from "@/domain/planner/variants";
 import { applyPrefs, boardFor, MAX_HOURS, TRAVEL_PREFS, TWEAKS, type DestinationCard, type DestinationSearch, type SearchPrefs, type TweakId } from "@/domain/search";
 import { photoForPlace } from "@/lib/photos";
-import { agentEnabled } from "@/server/agent/core";
+import { agentOn } from "@/server/agent/on";
 import { BudgetError, metered } from "@/server/agent/meter";
 import { searchDestinations } from "@/server/agent/tasks";
 import { toCard, tripFromCard } from "@/server/cards";
@@ -70,7 +70,7 @@ export async function findIdeasAction(t: IdeaTarget, input: { tweak?: TweakId; t
   if (!l) return { ok: false, error: "invalid" };
   const { household, store, period, board: b } = l;
   if (b.chosenId) return { ok: false, error: "chosen" };
-  if (!agentEnabled()) return { ok: false, error: "disabled" };
+  if (!(await agentOn(store, household.id))) return { ok: false, error: "disabled" };
 
   const first = b.cards.length === 0 && b.discarded.length === 0;
   const access = await check(store, household.id, "destinationSearch", t.year);

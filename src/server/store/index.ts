@@ -22,3 +22,10 @@ export async function getStore(): Promise<Store> {
   if (devMode()) return autoStatus(new FileStore(demoMode() ? "/tmp/roamly-demo/db.json" : undefined));
   throw new Error("Database not configured");
 }
+
+/** For requests with no signed-in user (the family's own Claude): callers must scope every read by household. */
+export function getServiceStore(): Store {
+  if (supabaseEnv()) return autoStatus(new SupabaseStore(supabaseAdmin(), supabaseAdmin));
+  if (devMode()) return autoStatus(new FileStore(demoMode() ? "/tmp/roamly-demo/db.json" : undefined));
+  throw new Error("Database not configured");
+}

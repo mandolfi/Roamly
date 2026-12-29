@@ -8,7 +8,8 @@ import { STATUS_ORDER } from "@/domain/trips/types";
 import { getT } from "@/i18n";
 import { STATUS_LABEL, TYPE_LABEL } from "@/lib/format";
 import { tripPhoto } from "@/lib/photos";
-import { agentEnabled } from "@/server/agent/core";
+import { aiSettings } from "@/server/agent/settings";
+import { agentOn } from "@/server/agent/on";
 import { check } from "@/server/billing";
 import { requireHousehold } from "@/server/session";
 
@@ -44,6 +45,12 @@ export default async function TripPage({ params, searchParams }: { params: Promi
           )}
         </div>
       </PhotoHero>
+      {(await aiSettings(store, household.id)).mode === "claude" && (
+        <div className="mx-auto max-w-7xl px-4 pt-3 text-[13px]">
+          <p>{t("Ask your Claude, then reload this page:")}</p>
+          <code className="block rounded-md border border-line bg-white px-2.5 py-1.5 text-xs select-all">{t("Plan the trip “{name}” in Roamly (trip id {id}).", { name: trip.title, id: trip.id })}</code>
+        </div>
+      )}
       <TripView
         trip={trip}
         initialTab={tab}
@@ -51,7 +58,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
         rules={household.budgetRules}
         home={home}
         pass={access.pass}
-        agentOn={agentEnabled()}
+        agentOn={(await agentOn(store, household.id))}
         people={trip.travellers.length || household.adults.length + household.children.length}
         homeCountry={household.regionCode.slice(0, 2)}
         party={{ adults: household.adults.length, childAges: household.children.map((c) => Math.max(0, trip.year - c.birthYear)) }}

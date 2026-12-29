@@ -3,7 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { z } from "zod";
 import { MODEL } from "@/domain/agent-cost";
 import { demoMode } from "@/lib/supabase/env";
-import { meter } from "./meter";
+import { meter, ownKey } from "./meter";
 
 export { MODEL };
 
@@ -33,8 +33,9 @@ export async function runAgent<T>(opts: {
   /** Only the submit tool: nothing in a document can make the agent go elsewhere. */
   noSearch?: boolean;
 }): Promise<T> {
-  if (!process.env.ANTHROPIC_API_KEY) throw new AgentError("Agente non configurato");
-  const client = new Anthropic();
+  const apiKey = ownKey.getStore();
+  if (!apiKey && !process.env.ANTHROPIC_API_KEY) throw new AgentError("Agente non configurato");
+  const client = new Anthropic(apiKey ? { apiKey } : {});
   const submit = { ...opts.tool, strict: true };
   const tools = opts.noSearch ? [submit] : [{ type: "web_search_20260318" as const, name: "web_search" as const, max_uses: opts.maxSearches ?? 5 }, submit];
   const doc = opts.document;

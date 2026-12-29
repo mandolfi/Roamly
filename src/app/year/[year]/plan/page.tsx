@@ -4,7 +4,7 @@ import { Shell } from "@/components/shell";
 import { Card } from "@/components/ui";
 import { getT } from "@/i18n";
 import { rich } from "@/i18n/rich";
-import { agentEnabled } from "@/server/agent/core";
+import { agentOn } from "@/server/agent/on";
 import { check } from "@/server/billing";
 import { loadTrips, requireHousehold } from "@/server/session";
 import { proposalKey, proposalView, type YearProposal } from "@/server/year-proposal";
@@ -28,7 +28,7 @@ export default async function PlanPage({ params }: { params: Promise<{ year: str
         <p className="text-[13px] text-muted">{t("One trip per free period, within your leave and without missing school days. Nothing is created until you accept.")}</p>
         {!access.pass
           ? <Card className="p-4 text-[13px]">{rich(t("This is part of the {link}."), { link: <Link className="underline" href="/pricing">{t("Year Pass")}</Link> })}</Card>
-          : <YearPlan year={year} view={proposalView(household, year, trips, proposal ?? { items: [], seen: [] }, t)} agentOn={agentEnabled()} />}
+          : <YearPlan year={year} view={proposalView(household, year, trips, proposal ?? { items: [], seen: [] }, t)} agentOn={(await agentOn(store, household.id))} />}
       </div>
     </Shell>
   );

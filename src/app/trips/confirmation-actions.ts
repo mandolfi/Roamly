@@ -4,7 +4,7 @@ import { z } from "zod";
 import { getT } from "@/i18n";
 import { confirmationWarnings, MAX_PDF_BYTES, MAX_TEXT, type Confirmation, type Warning } from "@/domain/trips/confirmation";
 import type { Trip } from "@/domain/trips/types";
-import { agentEnabled } from "@/server/agent/core";
+import { agentOn } from "@/server/agent/on";
 import { readConfirmation, type DocumentInput } from "@/server/agent/confirmation";
 import { BudgetError, metered, noAnswer } from "@/server/agent/meter";
 import { check } from "@/server/billing";
@@ -37,7 +37,7 @@ export type ReadResult = { ok: true; data: Confirmation; warnings: Warning[] } |
 export async function readConfirmationAction(tripId: string, bookingId: string, form: FormData): Promise<ReadResult> {
   const { store, household, trip, booking } = await load(tripId, bookingId);
   const { t } = await getT();
-  if (!agentEnabled()) return { ok: false, message: t("The agent is not active on this installation yet.") };
+  if (!(await agentOn(store, household.id))) return { ok: false, message: t("The agent buttons are off. See how you use the AI in Account.") };
   if (!(await check(store, household.id, "tripPlanning", trip.year, trip.id)).ok) return { ok: false, message: t("This needs the Year Pass or the Single trip.") };
   const doc = await document(form);
   if (doc === "big") return { ok: false, message: t("The file is too large: at most 4 MB.") };

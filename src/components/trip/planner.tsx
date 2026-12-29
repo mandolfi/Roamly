@@ -84,7 +84,7 @@ export function PlanBar({ c, open, goTo }: { c: TripCtx; open: boolean; goTo: (t
           </div>
         )}
       </Card>
-      {!c.agentOn && <Notice>{tr("The agent is not active on this installation yet.")}</Notice>}
+      {!c.agentOn && <Notice>{tr("The agent buttons are off. See how you use the AI in Account.")}</Notice>}
       <AgentError r={result} />
     </div>
   );

@@ -12,7 +12,7 @@ import { PHOTOS } from "@/lib/photos";
 import { plannerData } from "@/server/planner";
 import { loadTrips, requireHousehold } from "@/server/session";
 import { FREE_SEARCHES } from "@/domain/billing";
-import { agentEnabled } from "@/server/agent/core";
+import { agentOn } from "@/server/agent/on";
 import { check } from "@/server/billing";
 
 // The agent's destination search runs as a server action of this page.
@@ -28,7 +28,7 @@ export default async function YearPage({ params, searchParams }: { params: Promi
   ]);
   const { t, f } = await getT();
   const data = plannerData(household, year, trips, searches, {
-    searchesLeft: access.pass ? null : Math.max(0, FREE_SEARCHES - access.searchesUsed), agent: agentEnabled(),
+    searchesLeft: access.pass ? null : Math.max(0, FREE_SEARCHES - access.searchesUsed), agent: (await agentOn(store, household.id)),
   }, t);
   const region = regionByCode(household.regionCode);
   return (

@@ -37,7 +37,7 @@ export function Review(p: { trip: Trip; scenario?: Scenario; rules: BudgetRules;
     start(async () => {
       const r = await fn();
       if (r.ok) done(r.trip);
-      else setError(r.error === "paywall" ? paywall : r.message ?? tr("The agent is not active on this installation yet."));
+      else setError(r.error === "paywall" ? paywall : r.message ?? tr("The agent buttons are off. See how you use the AI in Account."));
       setBusy(null);
     });
   };

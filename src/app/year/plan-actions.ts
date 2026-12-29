@@ -5,7 +5,7 @@ import { getT } from "@/i18n";
 import { pickVariants } from "@/domain/planner/year-pick";
 import { yearSummary } from "@/domain/planner/summary";
 import { buildContext } from "@/domain/household/context";
-import { agentEnabled } from "@/server/agent/core";
+import { agentOn } from "@/server/agent/on";
 import { BudgetError, metered, noAnswer } from "@/server/agent/meter";
 import { proposeYear } from "@/server/agent/tasks";
 import { check } from "@/server/billing";
@@ -21,7 +21,7 @@ export type PlanResult = { ok: true } | { ok: false; message: string };
 export async function proposeYearAction(year: number, onlyPeriod?: string): Promise<PlanResult> {
   const { t } = await getT();
   const { household, store } = await requireHousehold(`/year/${year}/plan`);
-  if (!validYear(year) || !agentEnabled()) return { ok: false, message: t("The agent is not active on this installation yet.") };
+  if (!validYear(year) || !(await agentOn(store, household.id))) return { ok: false, message: t("The agent buttons are off. See how you use the AI in Account.") };
   if (!(await check(store, household.id, "tripPlanning", year)).pass) return { ok: false, message: t("This needs the Year Pass.") };
 
   const trips = await store.listTrips(household.id);
