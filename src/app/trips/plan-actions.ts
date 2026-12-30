@@ -146,7 +146,7 @@ export async function planStepAction(id: string, step: string): Promise<PlanResu
     }
   } catch (e) {
     console.error("planStep", step, e);
-    if (e instanceof BudgetError) return { ok: false, error: "agent", message: t("The agent has reached this month’s limit for your family. It starts again next month.") };
+    if (e instanceof BudgetError) return { ok: false, error: "agent", message: t(e.message) };
     return { ok: false, error: "agent", message: t(noAnswer(e)) };
   }
 
@@ -177,7 +177,7 @@ export async function moreLodgingAction(id: string, baseId: string): Promise<Pla
       { exclude: [...base.lodgings.map((x) => x.name), ...(trip.plan?.seen ?? [])], kind: kind && kind !== "any" ? kind : undefined }));
   } catch (e) {
     console.error("moreLodging", e);
-    if (e instanceof BudgetError) return { ok: false, error: "agent", message: t("The agent has reached this month’s limit for your family. It starts again next month.") };
+    if (e instanceof BudgetError) return { ok: false, error: "agent", message: t(e.message) };
     return { ok: false, error: "agent", message: t(noAnswer(e)) };
   }
   const fresh = (await store.getTrip(household.id, id))!;
@@ -223,7 +223,7 @@ export async function redoDaysAction(id: string): Promise<PlanResult> {
     out = await metered({ store, householdId: household.id, task: "plan-route", tripId: id }, () => planRoute(household, trip, trip.plan?.prefs ?? { pace: "normal", mode: "any", lodging: "any", mustSee: "" }));
   } catch (e) {
     console.error("redoDays", e);
-    if (e instanceof BudgetError) return { ok: false, error: "agent", message: t("The agent has reached this month’s limit for your family. It starts again next month.") };
+    if (e instanceof BudgetError) return { ok: false, error: "agent", message: t(e.message) };
     return { ok: false, error: "agent", message: t(noAnswer(e)) };
   }
   const fresh = (await store.getTrip(household.id, id))!;

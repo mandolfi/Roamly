@@ -286,6 +286,15 @@ test("the family's own Claude plans a trip through MCP; their own key can be sav
   await page.getByLabel("Anthropic API key").fill("sk-ant-test-0000000000000000000000abcd");
   await page.getByRole("button", { name: "Save key" }).click();
   await expect(page.getByText("Key saved, ending in abcd.")).toBeVisible();
+  await page.getByLabel("Model").selectOption("claude-haiku-5-5");
+  await page.getByLabel("Monthly spending limit ($)").fill("5");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Model")).toHaveValue("claude-haiku-5-5");
+  await page.getByRole("button", { name: "Save", exact: true }).waitFor();
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: "/tmp/claude-0/s/419929680621/scratchpad/model.png" , fullPage: true });
   await page.getByRole("radio", { name: /Your Claude/ }).check();
   await page.getByRole("button", { name: "Create an access token" }).click();
   const address = await page.locator("code").first().innerText();

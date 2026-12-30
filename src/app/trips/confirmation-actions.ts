@@ -50,7 +50,7 @@ export async function readConfirmationAction(tripId: string, bookingId: string, 
     return { ok: true, data, warnings };
   } catch (e) {
     console.error("readConfirmation", e);
-    if (e instanceof BudgetError) return { ok: false, message: t("The agent has reached this month’s limit for your family. It starts again next month.") };
+    if (e instanceof BudgetError) return { ok: false, message: t(e.message) };
     return { ok: false, message: t(noAnswer(e)) };
   }
 }
