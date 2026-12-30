@@ -825,4 +825,5 @@ export const de: Record<string, string> = {
   "No limit of your own": "Kein eigenes Limit",
   "Spent this month: about {amount} $.": "Diesen Monat ausgegeben: etwa {amount} $.",
   "Costs are estimates; the exact amount is on your Anthropic bill.": "Die Kosten sind Schätzungen; den genauen Betrag zeigt die Anthropic-Rechnung.",
+  "No hotel could be checked on the map near {place}. Try another area, or enter one yourself.": "Kein Hotel konnte auf der Karte nahe {place} geprüft werden. Versuche ein anderes Gebiet oder trag selbst eines ein.",
 };

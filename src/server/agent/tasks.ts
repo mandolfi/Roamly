@@ -7,6 +7,8 @@ import { TWEAKS, type SearchPrefs } from "@/domain/search";
 import type { Area } from "@/domain/trips/lodging";
 import type { Lodging, Poi, Trip } from "@/domain/trips/types";
 import { TYPE_LABEL, fmtRange } from "@/lib/format";
+import { haversineKm } from "@/domain/geo";
+import { geocode } from "@/server/geo/geocode";
 import { fakeAgent, runAgent } from "./core";
 import * as fake from "./fake";
 
@@ -219,8 +221,29 @@ const LodgZ = z.object({
   })).max(6),
 });
 
+/** A proposal must be on the map, near the stay, and called what the agent said it is. */
+const MAX_FROM_BASE_KM = 25;
+const PLACEHOLDER = /\b(example|esempio|placeholder|lorem|ipsum|actual)\b/i;
+const pause = () => new Promise((r) => setTimeout(r, 1100)); // the map service asks for one request a second
+
+export async function verifyLodgings(items: Omit<Lodging, "id">[], base: { name: string; lat?: number; lng?: number }): Promise<Omit<Lodging, "id">[]> {
+  const kept: Omit<Lodging, "id">[] = [];
+  for (const l of items) {
+    if (PLACEHOLDER.test(l.name)) continue;
+    const hit = await geocode(`${l.name}, ${base.name}`);
+    await pause();
+    if (!hit) continue;
+    const words = l.name.toLowerCase().split(/\W+/).filter((w) => w.length > 3);
+    if (words.length && !words.some((w) => hit.name.toLowerCase().includes(w))) continue;
+    if (base.lat != null && base.lng != null && haversineKm({ lat: base.lat, lng: base.lng }, hit) > MAX_FROM_BASE_KM) continue;
+    // The map's position replaces the one the agent wrote: that one was often invented.
+    kept.push({ ...l, lat: hit.lat, lng: hit.lng });
+  }
+  return kept;
+}
+
 export async function suggestLodging(
-  h: Household, trip: Trip, base: { name: string; country?: string; from: string; to: string },
+  h: Household, trip: Trip, base: { name: string; country?: string; from: string; to: string; lat?: number; lng?: number },
   opts?: { area?: Area; exclude: string[]; kind?: Lodging["kind"] },
 ): Promise<Omit<Lodging, "id">[]> {
   if (fakeAgent()) return fake.lodgings(base, opts?.area, opts?.exclude);
@@ -250,12 +273,13 @@ Proponi 4-6 alloggi: hotel o appartamenti familiari, e almeno uno insolito o avv
     maxSearches: 5,
   });
   const seenAt = new Date().toISOString().slice(0, 10);
-  return out.lodgings.map((l) => ({
+  const mapped = out.lodgings.map((l) => ({
     ...l, seenAt, rating: l.rating || undefined, priceFrom: l.priceFrom > 0 ? l.priceFrom : undefined,
     breakfast: tri(l.breakfast), pool: tri(l.pool), parking: tri(l.parking), freeCancellation: tri(l.freeCancellation),
     seenOn: siteName(l.seenOn.trim()) || undefined, officialUrl: /^https?:\/\//.test(l.officialUrl) ? l.officialUrl : undefined,
     directPrice: l.directPrice > 0 ? l.directPrice : undefined, email: /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(l.email) ? l.email : undefined,
   }));
+  return verifyLodgings(mapped, base);
 }
 
 /* ---------- Kids mission ---------- */
