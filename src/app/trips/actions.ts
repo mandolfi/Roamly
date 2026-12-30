@@ -93,10 +93,11 @@ export async function agentAction(id: string, kind: AgentKind, baseId?: string, 
       const box = area && validArea(area) ? area : undefined;
       if (area && (!box || areaDiagonalKm(box) > MAX_AREA_KM)) return { ok: false, error: "agent", message: t("Zoom in on the map: the area is too large to search.") };
       const have = new Set(base.lodgings.map((l) => l.name.toLowerCase()));
-      const out = await run(() => suggestLodging(household, trip, { name: base.place.name, country: base.place.country, from: base.from, to: base.to }, box ? { area: box, exclude: [...have] } : undefined));
+      const out = await run(() => suggestLodging(household, trip, { name: base.place.name, country: base.place.country, from: base.from, to: base.to, lat: base.place.lat, lng: base.place.lng }, box ? { area: box, exclude: [...have] } : undefined));
       // In an area search, only proposals really inside the box count: the agent's coordinates are checked.
       const fresh = out.filter((l) => !have.has(l.name.toLowerCase()) && (!box || inArea(l, box)));
       if (box && !fresh.length) return { ok: false, error: "agent", message: t("Nothing new found inside this area. Try moving the map or zooming out a little.") };
+      if (!box && !fresh.length) return { ok: false, error: "agent", message: t("No hotel could be checked on the map near {place}. Try another area, or enter one yourself.", { place: base.place.name }) };
       base.lodgings = [...base.lodgings, ...fresh.map((l) => ({ ...l, id: randomUUID().slice(0, 8) }))].slice(0, 30);
     } else {
       if (STATUS_ORDER.indexOf(trip.status) < STATUS_ORDER.indexOf("pianificato")) return { ok: false, error: "status" };
