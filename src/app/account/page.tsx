@@ -5,7 +5,7 @@ import { Button, Card, inputCls, LinkButton, Notice, Pill } from "@/components/u
 import { FREE_SEARCHES } from "@/domain/billing";
 import { getT } from "@/i18n";
 import { rich } from "@/i18n/rich";
-import { totalUsd } from "@/domain/agent-cost";
+import { DEFAULT_MODEL, totalUsd } from "@/domain/agent-cost";
 import { aiSettings } from "@/server/agent/settings";
 import { monthRuns } from "@/server/agent/meter";
 import { requireHousehold } from "@/server/session";
@@ -42,7 +42,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         </Card>
         <Card className="p-5 text-[13px]">
           <h2 className="mb-2 text-sm font-bold">{t("How you use the AI")}</h2>
-          <AiChoice mode={ai.mode} keyLast4={ai.keyLast4} tokenDate={ai.tokenHash ? ai.tokenDate : undefined} mcpUrl={mcpUrl} />
+          <AiChoice model={ai.model ?? DEFAULT_MODEL} limitUsd={ai.limitUsd} spent={totalUsd(runs)} mode={ai.mode} keyLast4={ai.keyLast4} tokenDate={ai.tokenHash ? ai.tokenDate : undefined} mcpUrl={mcpUrl} />
         </Card>
         <Card className="p-5 text-[13px]">
           <h2 className="mb-2 text-sm font-bold">{t("Plan")}</h2>

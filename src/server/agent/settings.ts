@@ -1,5 +1,6 @@
 import "server-only";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import type { ModelId } from "@/domain/agent-cost";
 import { demoMode, devMode, serviceKey } from "@/lib/supabase/env";
 import type { Store } from "@/server/store";
 
@@ -10,7 +11,7 @@ import type { Store } from "@/server/store";
  *  - claude:   no AI calls from Roamly; their own Claude works through /api/mcp
  */
 export type AiMode = "included" | "own" | "claude";
-export type AiSettings = { mode: AiMode; keyEnc?: string; keyLast4?: string; tokenHash?: string; tokenDate?: string };
+export type AiSettings = { mode: AiMode; model?: ModelId; /** The family’s own monthly ceiling, in USD. */ limitUsd?: number; keyEnc?: string; keyLast4?: string; tokenHash?: string; tokenDate?: string };
 
 // Server-only records (the kv table has no client access).
 const settingsKey = (hid: string) => `ai:${hid}:settings`;

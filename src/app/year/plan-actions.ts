@@ -43,7 +43,7 @@ export async function proposeYearAction(year: number, onlyPeriod?: string): Prom
     out = await metered({ store, householdId: household.id, task: "year" }, () => proposeYear({ household, year, slots, avoid: [...seen, ...trips.map((x) => x.title)], prefs }));
   } catch (e) {
     console.error("proposeYear", e);
-    if (e instanceof BudgetError) return { ok: false, message: t("The agent has reached this month’s limit for your family. It starts again next month.") };
+    if (e instanceof BudgetError) return { ok: false, message: t(e.message) };
     return { ok: false, message: t(noAnswer(e)) };
   }
   const fresh = slots.flatMap((s) => {

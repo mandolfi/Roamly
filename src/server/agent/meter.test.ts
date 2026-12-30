@@ -51,3 +51,13 @@ describe("how a family uses the AI", () => {
     await expect(metered({ store: s, householdId: "h", task: "x" }, async () => 1)).rejects.toThrow();
   });
 });
+
+describe("the family's model and limit", () => {
+  it("runs with the chosen model and stops at their own limit", async () => {
+    const s = await store();
+    await saveAiSettings(s, "h", { mode: "own", keyEnc: encryptKey("sk-ant-theirs"), model: "claude-haiku-5-5" });
+    expect(await metered({ store: s, householdId: "h", task: "x" }, async () => meter.getStore()?.model)).toBe("claude-haiku-5-5");
+    await saveAiSettings(s, "h", { mode: "own", keyEnc: encryptKey("sk-ant-theirs"), limitUsd: 0 });
+    await expect(metered({ store: s, householdId: "h", task: "x" }, async () => 1)).rejects.toThrow(BudgetError);
+  });
+});

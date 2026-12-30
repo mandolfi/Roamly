@@ -98,7 +98,7 @@ export async function findIdeasAction(t: IdeaTarget, input: { tweak?: TweakId; t
   } catch (e) {
     // A failed run never consumes quota.
     console.error("searchDestinations", e);
-    if (e instanceof BudgetError) return { ok: false, error: "agent", message: (await getT()).t("The agent has reached this month’s limit for your family. It starts again next month.") };
+    if (e instanceof BudgetError) return { ok: false, error: "agent", message: (await getT()).t(e.message) };
     return { ok: false, error: "agent", message: (await getT()).t("The agent did not answer. Try again in a moment: this search was not counted.") };
   }
 

@@ -104,7 +104,7 @@ export async function agentAction(id: string, kind: AgentKind, baseId?: string, 
     }
   } catch (e) {
     console.error("agentAction", kind, e);
-    if (e instanceof BudgetError) return { ok: false, error: "agent", message: t("The agent has reached this month’s limit for your family. It starts again next month.") };
+    if (e instanceof BudgetError) return { ok: false, error: "agent", message: t(e.message) };
     return { ok: false, error: "agent", message: t(noAnswer(e)) };
   }
   await persist(store, trip);

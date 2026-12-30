@@ -1,6 +1,6 @@
 import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { capUsd, noUsage, totalUsd, usd, type AgentRun, type Usage } from "@/domain/agent-cost";
+import { capUsd, DEFAULT_MODEL, noUsage, totalUsd, usd, type AgentRun, type Usage } from "@/domain/agent-cost";
 import { msg } from "@/i18n/core";
 import { aiSettings, decryptKey } from "./settings";
 import type { Store } from "@/server/store";
@@ -33,9 +33,11 @@ export async function metered<T>(ctx: { store: Store; householdId: string; task:
   const ai = await aiSettings(ctx.store, ctx.householdId);
   if (ai.mode === "claude") throw new Error("This family uses its own Claude");
   const theirs = ai.mode === "own" && ai.keyEnc ? decryptKey(ai.keyEnc) : undefined;
-  // The ceiling protects our account, so runs on the family's key do not count.
-  if (!theirs && totalUsd((await monthRuns(ctx.store, ctx.householdId, month)).filter((r) => !r.own)) >= capUsd()) throw new BudgetError("Monthly agent ceiling reached");
-  const usage = noUsage();
+  const runs = await monthRuns(ctx.store, ctx.householdId, month);
+  if (ai.limitUsd !== undefined && totalUsd(runs) >= ai.limitUsd) throw new BudgetError(msg("You have reached the monthly spending limit you set. Raise it in Account."));
+  // Our ceiling protects our account, so runs on the family's key do not count.
+  if (!theirs && totalUsd(runs.filter((r) => !r.own)) >= capUsd()) throw new BudgetError(msg("The agent has reached this month’s limit for your family. It starts again next month."));
+  const usage = noUsage(ai.model ?? DEFAULT_MODEL);
   const started = Date.now();
   try {
     return await meter.run(usage, () => (theirs ? ownKey.run(theirs, fn) : fn()));
